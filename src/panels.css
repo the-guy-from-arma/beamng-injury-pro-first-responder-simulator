@@ -1,0 +1,47 @@
+.cip-seat-overlay .cip-seat-panel {
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.injury-effects-age,
+.injury-effects-graphics {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #485562;
+  border-radius: 6px;
+  background: #1e252e;
+  color: #e9edf1;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.injury-effects-age label {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 62px 18px;
+  align-items: center;
+  gap: 7px;
+}
+
+.injury-effects-age input {
+  width: 100%;
+  padding: 4px 5px;
+  border: 1px solid #697986;
+  border-radius: 4px;
+  background: #151c24;
+  color: #f1f4f7;
+  font: inherit;
+}
+
+.injury-effects-age p {
+  margin: 0;
+  color: #b9c5d1;
+}
+
+.injury-effects-graphics label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
