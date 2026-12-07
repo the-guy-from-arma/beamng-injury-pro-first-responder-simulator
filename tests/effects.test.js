@@ -29,6 +29,7 @@ test('the blackout lasts through unconsciousness and shock, then leaves the fata
   assert.equal(effects.blackoutActive({ ...state, unconsciousFadeActive: false, shockBlackoutVisible: true }), true);
   assert.equal(effects.blackoutActive({ ...state, deathFadeActive: true }), false);
   assert.equal(effects.blackoutActive({ ...state, injuryDriverView: false }), false);
+  assert.equal(effects.blackoutActive({ ...state, fullscreen: true }), false);
   assert.equal(effects.blackoutActive({ ...state, settings: { blackoutEnabled: false } }), false);
 });
 

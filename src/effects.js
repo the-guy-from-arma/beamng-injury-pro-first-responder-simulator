@@ -132,7 +132,7 @@
   }
 
   function blackoutActive(state) {
-    return state.injuryDriverView === true && !!state.realisticMode && !state.deathFadeActive &&
+    return state.injuryDriverView === true && !!state.realisticMode && !state.deathFadeActive && !state.fullscreen &&
       !(state.settings && (state.settings.blackoutEnabled === false || state.settings.blackoutOpacity === 0)) &&
       !!(state.unconsciousFadeActive || state.shockBlackoutVisible);
   }
