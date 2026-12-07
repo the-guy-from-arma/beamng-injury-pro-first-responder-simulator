@@ -4,6 +4,8 @@ BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamn
 
 ## Install on Windows
 
+Tested with BeamNG.drive 0.40.6 and Pityxa's Injury Mod 1.05. Install both before running the companion installer.
+
 1. Install Pityxa's **Injury Mod 1.05** through BeamNG's Repository and add **Crash Injury Pro** to your **UI Apps** layout. If you installed the ZIP manually, keep it in your active user folder's `mods` directory.
 2. Download this repository as a ZIP and extract it. Open PowerShell 7 in the extracted directory.
 3. Run:
@@ -16,7 +18,13 @@ BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamn
 4. Launch BeamNG. If it is already running in Freeroam, press **F5** to refresh the UI.
 5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. Open **Injury settings** to control the corner splatter, pulse, ringing, and ringing volume. The installer accepts `-EnableGraphicEffects` to enable splatter on a fresh profile.
 
-The installer uses the Injury Mod already on your computer. It applies two local UI overrides, installs a vehicle repair listener, and backs up existing loose overrides. It preserves your seat hardware controls and uses saved preset values as defaults where available.
+The installer uses the Injury Mod already on your computer. It applies two local UI overrides, installs the repair and replay extensions, and backs up existing loose overrides. It preserves the seat controls and uses saved preset values as defaults where available.
+
+## Update
+
+1. Close BeamNG.drive. From the previous companion download, run `.\Install.ps1 -Uninstall` using the same user folder as before.
+2. Extract the new download and follow the install steps again. Pass `-EnableGraphicEffects` if you want to enable splatter on a fresh profile.
+3. Start BeamNG. Use **Freeroam → UI Apps** to add **Crash Injury Pro** if your current layout does not show it.
 
 ## Occupant profiles
 
@@ -58,6 +66,6 @@ Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFold
 
 ## Development
 
-Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, and medical and repair estimate totals. The Windows installer has also been exercised against stock 1.05 and a customized installation.
+Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, estimates, impact reconstruction, vitals, and replay controls. The Windows installer has also been exercised against stock 1.05 and a customized installation.
 
 See [credits and references](CREDITS.md) for the upstream dependency and the procedural rendering references.
