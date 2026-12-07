@@ -23,11 +23,12 @@ test('head or face injuries leave a compact mark on the impact side', () => {
 });
 
 test('the blackout lasts through unconsciousness and shock, then leaves the fatal screen to the simulator', () => {
-  const state = { realisticMode: true, unconsciousFadeVisible: true, unconsciousFadeActive: true };
+  const state = { injuryDriverView: true, realisticMode: true, unconsciousFadeVisible: true, unconsciousFadeActive: true };
   assert.equal(effects.blackoutActive(state), true);
   assert.equal(effects.blackoutActive({ ...state, unconsciousFadeActive: false }), false);
   assert.equal(effects.blackoutActive({ ...state, unconsciousFadeActive: false, shockBlackoutVisible: true }), true);
   assert.equal(effects.blackoutActive({ ...state, deathFadeActive: true }), false);
+  assert.equal(effects.blackoutActive({ ...state, injuryDriverView: false }), false);
   assert.equal(effects.blackoutActive({ ...state, settings: { blackoutEnabled: false } }), false);
 });
 
@@ -39,46 +40,60 @@ test('the driving readout uses native electrics for speed, automatic gear, RPM a
     { speed: 11, gear: 'R', rpm: 0, revs: 0, coolant: null, oil: null, fuel: null });
 });
 
-test('tinnitus uses the selected volume and cancels playback when disabled', async () => {
-  let resolveBuffer;
+test('tinnitus uses a 4 kHz tone, retains pre-crash volume and stops when disabled', () => {
   let starts = 0;
+  let previewEnd = null;
   const gains = [];
+  const tone = { frequency: {}, connect() {}, start: () => { starts++; }, stop: when => { previewEnd = when; } };
   const audio = {
     currentTime: 1, state: 'running', destination: {},
     createGain: () => ({
       connect() {},
-      gain: { cancelScheduledValues() {}, setTargetAtTime: (target) => gains.push(target) }
+      gain: {
+        cancelScheduledValues() {}, setTargetAtTime: (target) => gains.push(target),
+        setValueAtTime() {}, linearRampToValueAtTime() {}
+      }
     }),
-    createBufferSource: () => ({ connect() {}, start: () => { starts++; } })
+    createOscillator: () => tone
   };
-  const scope = { realisticMode: true, injuryTinnitus: { enabled: true, volume: 70 } };
+  const scope = { injuryDriverView: true, realisticMode: true, injuryTinnitus: { enabled: true, volume: 70 }, $on() {} };
   const context = vm.createContext({
-    scope, ringingFraction: 1, ringingGainNode: null, ringingSourceNode: null, ringingAudioCtx: audio,
-    simPaused: false, RINGING_TONE_PEAK_GAIN: 0.5, gameMasterVolume: 0.8,
+    scope, window: { bngApi: { engineLua: (_, callback) => callback(.8) } }, sessionEvents: [],
+    ringingFraction: 1, ringingGainNode: null, ringingSourceNode: null, ringingAudioCtx: audio,
+    simPaused: false, RINGING_TONE_PEAK_GAIN: 0.23,
     ensureRingingAudioContext: () => audio,
-    loadRingingBuffer: () => new Promise(resolve => { resolveBuffer = resolve; }),
-    stopRingingTone() { context.tinnitusLoad = null; context.ringingSourceNode = null; context.ringingGainNode = null; }
+    stopRingingTone() { context.ringingSourceNode = null; context.ringingGainNode = null; }
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/tinnitus-integration.js'), 'utf8'), context);
-  context.startRingingTone();
   scope.injuryTinnitus.enabled = false;
   context.updateRingingGain(1);
-  resolveBuffer({});
-  await Promise.resolve();
   assert.equal(starts, 0);
 
   scope.injuryTinnitus.enabled = true;
   context.updateRingingGain(1);
-  resolveBuffer({});
-  await Promise.resolve();
   assert.equal(starts, 1);
-  assert.equal(gains.at(-1), 0.28);
+  assert.equal(tone.frequency.value, 4000);
+  assert.ok(Math.abs(gains.at(-1) - .1288) < .00001);
   context.simPaused = true;
   context.updateRingingGain(1);
   assert.equal(gains.at(-1), 0);
+  context.simPaused = false;
+  scope.injuryDriverView = false;
+  context.updateRingingGain(1);
+  assert.equal(context.ringingSourceNode, null);
+  scope.injuryDriverView = true;
+  context.updateRingingGain(1);
+  assert.equal(starts, 2);
   scope.injuryTinnitus.enabled = false;
   context.updateRingingGain(1);
   assert.equal(context.ringingSourceNode, null);
+  scope.injuryTinnitus.enabled = true;
+  scope.injuryDriverView = false;
+  scope.previewInjuryTinnitus();
+  assert.equal(previewEnd, null);
+  scope.injuryDriverView = true;
+  scope.previewInjuryTinnitus();
+  assert.equal(previewEnd, 1.65);
 });
 
 test('age and weight can be edited independently and queue during an incident', () => {

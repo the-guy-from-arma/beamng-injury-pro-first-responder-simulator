@@ -1,0 +1,7 @@
+    <div class="injury-analysis-overview" ng-if="fullscreen && injuryReport.tab === 'occupants'">
+      <div><span>Occupants</span><b>{{ reportSeats.length }} aboard</b></div>
+      <div><span>Injured or deceased</span><b>{{ injuryReport.injured }}</b></div>
+      <div><span>Injury findings</span><b>{{ injuryReport.findingCount }}</b></div>
+      <div><span>Vehicle peak force</span><b>{{ injuryReport.peakG > 0 ? (injuryReport.peakG | number:0) + ' g' : '—' }}</b></div>
+      <div><span>Impact speed change</span><b>{{ injuryReport.impactMph > 0 ? injuryReport.impactMph + ' mph' : '—' }}</b></div>
+    </div>

@@ -1,4 +1,4 @@
-local M = {}
+local M = {version = 4}
 local safeTeleport, wrappedTeleport
 local serial = 0
 local lastReset
@@ -57,6 +57,36 @@ function M.requestState()
   if lastReset and lastReset.objID == playerId() then
     guihooks.trigger('BeamNGInjuryRepair', lastReset)
   end
+end
+
+local function isCockpit(name)
+  return name == 'driver' or (type(name) == 'string' and name:sub(1, 9) == 'occupant.')
+end
+
+function M.requestCameraState()
+  local name = core_camera and core_camera.getActiveCamName and core_camera.getActiveCamName(0)
+  guihooks.trigger('BeamNGInjuryDriverView', isCockpit(name) and playerId() ~= nil)
+end
+
+function M.onCameraChanged(player, name, vehicleId)
+  if player ~= 0 then return end
+  guihooks.trigger('BeamNGInjuryDriverView', isCockpit(name) and vehicleId ~= nil and vehicleId == playerId())
+end
+
+function M.requestReportVehicle(id)
+  if not id or id ~= playerId() then return end
+  local ok, details = pcall(core_vehicles.getVehicleDetails, id)
+  if not ok or type(details) ~= 'table' then return end
+  local current, model, config = details.current or {}, details.model or {}, details.configs or {}
+  local name = (model.Brand or '') .. ' ' .. (model.Name or current.key or 'Vehicle')
+  guihooks.trigger('BeamNGInjuryReportVehicle', {
+    id = id,
+    key = current.key,
+    name = name:match('^%s*(.-)%s*$'),
+    config = config.Configuration,
+    gameValue = tonumber(config.Value or model.Value),
+    level = getCurrentLevelIdentifier and getCurrentLevelIdentifier() or nil
+  })
 end
 
 function M.onClientEndMission()

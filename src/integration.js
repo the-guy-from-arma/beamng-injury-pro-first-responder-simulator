@@ -90,6 +90,18 @@
       };
 
       var injuryVisuals = injuryEffectsApi.addEffects(portalRoot);
+      scope.injuryDriverView = false;
+      scope.$on('BeamNGInjuryDriverView', function (event, inDriverView) {
+        if (staleInstance() || scope.injuryDriverView === (inDriverView === true)) return;
+        scope.injuryDriverView = inDriverView === true;
+        scope.inDriverCamera = scope.injuryDriverView;
+        portalRoot.classList.toggle('injury-effects-driver-view', scope.injuryDriverView);
+        portalRoot.classList.toggle('cip-first-person', scope.injuryDriverView);
+        if (!scope.injuryDriverView && typeof stopDeathMonitor === 'function') stopDeathMonitor();
+        updateRingingGain(ringingFraction);
+        sendShakeSettingsToGE();
+        sendRealisticAudioState({ dead: scope.deathFadeActive, unconscious: isCurrentlyUnconscious() });
+      });
       scope.injuryEffectsSaveGraphics = function () {
         injuryEffectsApi.savePreference(injuryEffectsStorage, effectStorageKey, scope.injuryEffectsOptions);
         if (!scope.injuryEffectsOptions.enabled) injuryVisuals.clear();
@@ -98,7 +110,7 @@
 
       scope.$watchGroup([
         function () {
-          return scope.injuryEffectsInGame !== false && scope.injuryEffectsOptions.enabled &&
+          return scope.injuryDriverView && scope.injuryEffectsInGame !== false && scope.injuryEffectsOptions.enabled &&
             !scope.fullscreen && !scope.settingsOpen && !scope.seatPanelOpen &&
             !scope.responseSettingsOpen && (!scope.deathFadeActive || scope.deathScreenDismissed) &&
             !scope.unconsciousFadeVisible;

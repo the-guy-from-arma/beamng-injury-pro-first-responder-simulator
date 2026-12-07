@@ -15,5 +15,5 @@
       // Request the last repair when the app mounts so a repair made while a
       // pause screen owned the UI cannot leave behind a replayable report.
       if (window.bngApi && typeof window.bngApi.engineLua === 'function') {
-        window.bngApi.engineLua("extensions.load('beamngInjuryRepair'); if extensions.beamngInjuryRepair then setExtensionUnloadMode('beamngInjuryRepair', 'manual'); extensions.beamngInjuryRepair.requestState() end");
+        window.bngApi.engineLua("if extensions.beamngInjuryRepair and extensions.beamngInjuryRepair.version ~= 4 then extensions.unload('beamngInjuryRepair') end; extensions.load('beamngInjuryRepair'); if extensions.beamngInjuryRepair then setExtensionUnloadMode('beamngInjuryRepair', 'manual'); extensions.beamngInjuryRepair.requestState(); extensions.beamngInjuryRepair.requestCameraState() end");
       }

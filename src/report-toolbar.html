@@ -1,0 +1,12 @@
+  <header ng-if="fullscreen" class="injury-analysis-header">
+    <div class="injury-analysis-heading">
+      <div><h1>Crash report</h1><span>{{ injuryReport.vehicle.name || 'Current vehicle' }}</span></div>
+      <button type="button" ng-click="toggleFullscreen()">Close report</button>
+    </div>
+    <nav aria-label="Crash report sections">
+      <button type="button" ng-repeat="tab in injuryReport.tabs track by tab.key"
+              ng-class="{'is-selected': injuryReport.tab === tab.key}"
+              ng-attr-aria-pressed="{{injuryReport.tab === tab.key}}"
+              ng-click="selectInjuryReportTab(tab.key)">{{ tab.label }}</button>
+    </nav>
+  </header>

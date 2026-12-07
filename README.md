@@ -26,9 +26,19 @@ Repair and vehicle reset clear the active injury simulation, cached occupant rep
 
 ## Injury effects and telemetry
 
-A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In Realistic Mode, unconsciousness blacks out the screen until the simulation regains consciousness. The high-pitched ringing uses the installed Injury Mod's tinnitus sound with a separate toggle and volume.
+A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In the driver camera, Realistic Mode shows blackouts and a Fatality screen. A significant injury can trigger a 4 kHz ringing tone. Injury Settings includes a preview, toggle, and volume control. Switching to an external camera clears the view effects and restores normal game audio while the injury simulation continues.
 
 The driving HUD sits below the minimap and displays MPH, current gear, RPM, coolant, oil, and fuel from BeamNG's vehicle electrics. A dash indicates an unavailable channel. Very short layouts can place it alongside the minimap to preserve legibility.
+
+## Crash report and estimates
+
+Open **Full report** for the occupant dashboard, separate medical bills, insurance breakdown, and vehicle repair estimate. The insurer examples use an unused $1,955 deductible, 20% coinsurance and a $6,500 out-of-pocket cap for each occupant. Collision uses a $500 deductible and a modeled 75% pre-loss value threshold. The repair tab accepts a user-entered pre-loss value. All figures are game estimates in USD.
+
+- Hospital ward estimates use 2024 adjusted inpatient expenses of $3,297.26 nationally and $4,744.25 in California. Intensive care, imaging, procedure quantities, and rehabilitation use simulation assumptions. The bill uses a modeled 72% allowed share of gross charges. [KFF hospital expenses](https://www.kff.org/health-costs/state-indicator/expenses-per-inpatient-day/)
+- California ambulance uses the published $1,461 allowed amount for 2022 emergency advanced life support ground transport. The U.S. ambulance figure is a rounded simulation allowance. The national emergency department spending analysis informs the combined emergency facility, clinician, and diagnostic estimates. [FAIR Health ambulance study](https://www.fairhealth.org/article/fair-health-presents-to-federal-advisory-committee-on-ground-ambulance-and-patient-billing), [Peterson-KFF emergency department costs](https://www.healthsystemtracker.org/access-affordability/how-do-facility-fees-contribute-to-rising-emergency-department-costs/)
+- Health cost sharing uses KFF’s 2026 deductible benchmark and the 20% coinsurance example observed in 2025 employer coverage. The cap and collision policy are scenario settings built into the estimate. [2026 KFF employer survey](https://www.kff.org/private-insurance/workers-now-pay-7471-on-average-annually-for-family-health-coverage-up-9-or-621-from-2025-benchmark-employer-health-benefits-survey-finds/), [Peterson-KFF employer coinsurance](https://www.healthsystemtracker.org/access-affordability/how-employers-support-lower-waged-workers-access-to-health-insurance-options/)
+- Insurance-market labor uses the 2026 survey rates of $68/hr body, $93/hr frame, and $127/hr mechanical. Its refinish rate follows the body rate and its paint materials allowance is $45/hr. The Bay Area option uses Chilton’s posted Industrial Street rates. [2026 collision labor survey](https://www.autobodynews.com/news/who-pays-for-what-survey-average-median-non-drp-labor-rates-reach-68-body-93-frame-and-127-mechanical), [Chilton Industrial Street rate card](https://chiltonautobody.com/locations/chilton-auto-body-industrial/)
+- The installed Civic Type R model uses a $25,400 resale comparable from a 2018 Type R snapshot and published comparable bumper and hood prices. Other parts use allowances. Vehicles without a catalog match use the BeamNG configuration value if available. [Civic Type R resale](https://www.kbb.com/honda/civic-type-r/2018/), [bumper](https://www.hondapartsnow.com/genuine/honda~face~fr~bumper~04711-tgh-a01zz.html), [hood](https://www.hondapartsnow.com/genuine/honda~hood~comp~60100-tgh-a00zz.html)
 
 ## Uninstall
 
@@ -36,6 +46,6 @@ Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFold
 
 ## Development
 
-Run `node --test tests/effects.test.js` with Node.js 18 or later. The test cases cover impact selection, independent age and weight edits, changes during an active incident, and reset of the report and dispatch state. The Windows installer has also been exercised against stock 1.05 and a customized installation.
+Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, and medical and repair estimate totals. The Windows installer has also been exercised against stock 1.05 and a customized installation.
 
 See [credits and references](CREDITS.md) for the upstream dependency and the procedural rendering references.

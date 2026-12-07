@@ -128,6 +128,7 @@ if ($manifest.files[$repairName].wasLoose) {
 
 $js = $source['app.js']
 $js = $js.Replace('document.documentElement.appendChild(portalRoot);', 'document.body.appendChild(portalRoot);')
+$js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
 $anchor = '      function currentOccupant() {'
@@ -151,16 +152,33 @@ $js = Replace-Once $js $anchor ($anchor + "`n        activateSavedOccupants();`n
 $anchor = '        if (id != null && currentVehId != null && id !== currentVehId) return;'
 $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && currentVehId != null && Number(id) !== Number(currentVehId))) return;'
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
-$js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js'))
-$ringingPattern = '(?ms)^      function startRingingTone\(\).*?(?=^      function stopRingingTone\(\))'
+$js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
+    (Get-Asset 'report-integration.js'))
+$ringingPattern = '(?ms)^      function loadRingingBuffer\(\).*?(?=^      function stopRingingTone\(\))'
 if ([regex]::Matches($js, $ringingPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod tinnitus functions.'
 }
 $ringing = Get-Asset 'tinnitus-integration.js'
 $js = [regex]::Replace($js, $ringingPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $ringing + "`n" })
-$js = $js.Replace('      // Tinnitus is disabled for every crash; retain only the soft death monitor.', '')
-$anchor = '      function stopRingingTone() {'
-$js = Replace-Once $js $anchor ($anchor + "`n        tinnitusLoad = null;")
+$js = [regex]::Replace($js, '(?m)^      var ringingAudioBuffer(?:LoadPromise)? = null;\r?\n', '')
+$js = Replace-Once $js '          loadRingingBuffer();' '          unlockInjuryAudio();'
+$js = Replace-Once $js '      var TINNITUS_HEAD_AIS_THRESHOLD = DIZZY_HEAD_AIS_THRESHOLD;' '      var TINNITUS_HEAD_AIS_THRESHOLD = 2;'
+$js = Replace-Once $js '      var RINGING_TONE_PEAK_GAIN = 0.5;' '      var RINGING_TONE_PEAK_GAIN = 0.23;'
+$js = Replace-Once $js '        if (headAis >= TINNITUS_HEAD_AIS_THRESHOLD && !tinnitusTriggeredThisSession) {' @'
+        var ringingImpact = headAis >= TINNITUS_HEAD_AIS_THRESHOLD ||
+          (sessionCrashPeakG >= 25 && flatInjuries.length > 0) ||
+          flatInjuries.some(function (injury) { return injury.aisSeverity >= 3; });
+        if (ringingImpact && !scope.deathFadeActive && !tinnitusTriggeredThisSession) {
+'@
+$js = Replace-Once $js '        var audio = state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume();' @'
+        var inCabin = scope.injuryDriverView && scope.realisticMode;
+        if (!inCabin) state = { dead: false, unconscious: false };
+        var audio = !inCabin ? { blur: 0, volumeMult: 1 } :
+          (state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume());
+'@
+$js = [regex]::Replace($js, 'JSON\.stringify\((?:!scope\.inDriverCamera \|\| )?scope\.settings\.shakeOn === false', 'JSON.stringify(!scope.injuryDriverView || scope.settings.shakeOn === false')
+$js = [regex]::Replace($js, '\((?:scope\.inDriverCamera && )?scope\.settings\.dynamicCamera \?', '(scope.injuryDriverView && scope.settings.dynamicCamera ?')
+$js = $js.Replace('return scope.inDriverCamera && scope.realisticMode && (scope.deathFadeActive', 'return scope.injuryDriverView && scope.realisticMode && (scope.deathFadeActive')
 if ($js.Contains("      scope.`$on('CrashEmergencyRadio',function(event,message){")) {
     $anchor = "      scope.`$on('CrashEmergencyRadio',function(event,message){"
     $js = Replace-Once $js $anchor ($anchor + "`n        if (!scope.response.active || scope.response.incidentId !== message.incidentId) return;")
@@ -189,8 +207,44 @@ if ([regex]::Matches($html, $settingsHeaderPattern).Count -ne 1) {
 $graphicsFields = Get-Asset 'graphics-fields.html'
 $html = [regex]::Replace($html, $settingsHeaderPattern,
     [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $match.Value + "`n" + $graphicsFields })
+$deathOverlayPattern = '(?m)^  <div class="cip-realistic-overlay cip-death-overlay"[^\r\n]*>'
+if ([regex]::Matches($html, $deathOverlayPattern).Count -ne 1) { throw 'Unsupported fatal injury screen.' }
+$deathOverlay = @'
+  <div class="cip-realistic-overlay cip-death-overlay cip-active" role="dialog" aria-label="Fatality"
+       ng-show="injuryDriverView && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && injuryEffectsInGame !== false">
+'@
+$html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $deathOverlay })
+$html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'
+    <div class="cip-death-text" role="alert"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
+'@
+$html = [regex]::Replace($html, '(?m)^  <div ng-if="fullscreen" class="response-report-toolbar">.*</div>\r?\n', '')
+$anchor = '  <div class="cip-body-row">'
+$html = Replace-Once $html $anchor ((Get-Asset 'report-toolbar.html') + $anchor)
+$reportPanelPattern = '(?m)^    <div class="cip-report-panel" ng-if="([^"]+)">'
+if ([regex]::Matches($html, $reportPanelPattern).Count -ne 1) {
+    throw 'Unsupported Injury Mod report layout.'
+}
+$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-finances.html')
+$html = [regex]::Replace($html, $reportPanelPattern,
+    [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        $reportPages + '    <div class="cip-report-panel" ng-if="(' + $match.Groups[1].Value +
+            ') &amp;&amp; (!fullscreen || injuryReport.tab === ''occupants'')">'
+    })
+$seatCostPattern = '(?m)^                <span class="cip-report-meta" ng-show="fullscreen && rs.costUsd !== null">[^\r\n]+</span>'
+if ([regex]::Matches($html, $seatCostPattern).Count -ne 1) { throw 'Unsupported occupant report summary.' }
+$seatDetails = @'
+                <div class="injury-analysis-seat" ng-if="fullscreen && injuryReportProfile(rs.key)">
+                  <span>{{ injuryReportProfile(rs.key).age }} yr · {{ injuryReportProfile(rs.key).massKg | number:1 }} kg</span>
+                  <span>{{ rs.injuries.length }} findings</span>
+                  <span ng-if="!rs.dead && rs.careTime.hours > 0">{{ formatCareTime(rs.careTime) }} recovery</span>
+                  <span ng-if="!rs.dead && rs.careTime.hospitalDays > 0">{{ rs.careTime.hospitalDays }} hospital days</span>
+                </div>
+'@
+$html = [regex]::Replace($html, $seatCostPattern,
+    [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $seatDetails })
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
-$js = "// $marker`n" + (Get-Asset 'effects.js') + (Get-Asset 'driver-hud.js') + "`n" + $js
+$js = "// $marker`n" + (Get-Asset 'effects.js') + (Get-Asset 'driver-hud.js') + (Get-Asset 'report-costs.js') + "`n" + $js
 $modified = @{ 'app.js' = $js; 'app.html' = $html; $repairName = Get-Asset $repairName }
 
 [void][IO.Directory]::CreateDirectory($appFolder)

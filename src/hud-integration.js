@@ -12,7 +12,7 @@
         driverHud.layout(hasVehicleReading && scope.injuryEffectsInGame &&
           !(info && info.model === 'unicycle') && !scope.fullscreen && !scope.settingsOpen &&
           !scope.seatPanelOpen && !scope.responseSettingsOpen && !injuryEffectsApi.blackoutActive(scope) &&
-          !(scope.deathFadeActive && !scope.deathScreenDismissed));
+          !(scope.injuryDriverView && scope.deathFadeActive && !scope.deathScreenDismissed));
       }
 
       scope.$on('streamsUpdate', function (event, streams) {

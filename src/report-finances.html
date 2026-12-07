@@ -1,0 +1,118 @@
+    <div class="injury-analysis-finances" ng-if="fullscreen && injuryReport.tab !== 'occupants' && injuryReport.estimate"
+         ng-init="reportEditor = {}; reportEditor.preLoss = injuryReport.valueOverride">
+      <section ng-if="injuryReport.tab === 'medical'" aria-label="Medical bills">
+        <div class="injury-analysis-section-title">
+          <div><h2>Medical bills</h2><p>Simulated treatment by occupant · {{ injuryReport.estimate.region.label }} · USD</p></div>
+          <div class="injury-analysis-options" aria-label="Medical market">
+            <button type="button" ng-click="setInjuryReportRate('region', 'us')" ng-class="{'is-selected': injuryReport.region === 'us'}">U.S.</button>
+            <button type="button" ng-click="setInjuryReportRate('region', 'california')" ng-class="{'is-selected': injuryReport.region === 'california'}">California</button>
+          </div>
+        </div>
+        <div class="injury-analysis-overview">
+          <div><span>Estimated billed</span><b>{{ injuryReport.estimate.medicalBilled | currency }}</b></div>
+          <div><span>Plan allowed</span><b>{{ injuryReport.estimate.medicalAllowed | currency }}</b></div>
+          <div><span>Estimated patient share</span><b>{{ injuryReport.estimate.medicalPatient | currency }}</b></div>
+        </div>
+        <article class="injury-analysis-card" ng-repeat="bill in injuryReport.estimate.bills track by bill.key">
+          <div class="injury-analysis-card-head"><h3>{{ bill.label }}</h3><b ng-if="bill.rows.length">{{ bill.billed | currency }}</b></div>
+          <p ng-if="bill.dead">Fatal outcome. Treatment charges are unavailable for this occupant.</p>
+          <p ng-if="!bill.dead && !bill.rows.length">No estimated treatment charges.</p>
+          <div class="injury-analysis-table-wrap" ng-if="bill.rows.length">
+            <table>
+              <thead><tr><th scope="col">Service</th><th scope="col">Quantity</th><th scope="col">Unit charge</th><th scope="col">Billed</th><th scope="col">Allowed</th></tr></thead>
+              <tbody><tr ng-repeat="line in bill.rows track by line.label">
+                <th scope="row">{{ line.label }}<small>{{ line.details }}</small></th>
+                <td>{{ line.units }} {{ line.unit }}</td><td>{{ line.rate | currency }}</td>
+                <td>{{ line.billed | currency }}</td><td>{{ line.allowed | currency }}</td>
+              </tr></tbody>
+              <tfoot><tr><th scope="row" colspan="3">Occupant total</th><td>{{ bill.billed | currency }}</td><td>{{ bill.allowed | currency }}</td></tr></tfoot>
+            </table>
+          </div>
+        </article>
+        <p class="injury-analysis-note">Hospital stay follows the injury simulation. Service quantities and billed charges use the report’s published benchmarks and estimation assumptions.</p>
+      </section>
+
+      <section ng-if="injuryReport.tab === 'insurance'" aria-label="Insurance breakdown">
+        <div class="injury-analysis-section-title">
+          <div><h2>Insurance breakdown</h2><p>Example health and collision policies · USD</p></div>
+        </div>
+        <div class="injury-analysis-overview">
+          <div><span>Health plan pays</span><b>{{ injuryReport.estimate.medicalPaid | currency }}</b></div>
+          <div><span>Patients pay</span><b>{{ injuryReport.estimate.medicalPatient | currency }}</b></div>
+          <div><span>Collision insurer pays</span><b>{{ injuryReport.estimate.claim ? (injuryReport.estimate.claim.paid | currency) : '—' }}</b></div>
+        </div>
+        <article class="injury-analysis-card">
+          <div class="injury-analysis-card-head"><h3>Health coverage</h3></div>
+          <p>{{ injuryReport.estimate.health.deductible | currency:'$':0 }} deductible per occupant, 20% coinsurance, {{ injuryReport.estimate.health.outOfPocketLimit | currency:'$':0 }} modeled out-of-pocket cap.</p>
+          <div class="injury-analysis-table-wrap">
+            <table>
+              <thead><tr><th scope="col">Occupant</th><th scope="col">Billed</th><th scope="col">Adjustment</th><th scope="col">Allowed</th><th scope="col">Deductible</th><th scope="col">Coinsurance</th><th scope="col">Plan pays</th><th scope="col">Patient pays</th></tr></thead>
+              <tbody><tr ng-repeat="bill in injuryReport.estimate.bills track by bill.key">
+                <th scope="row">{{ bill.label }}</th>
+                <td ng-if="bill.dead" colspan="7">Treatment estimate unavailable</td>
+                <td ng-if="!bill.dead">{{ bill.billed | currency }}</td><td ng-if="!bill.dead">{{ bill.adjustment | currency }}</td>
+                <td ng-if="!bill.dead">{{ bill.allowed | currency }}</td><td ng-if="!bill.dead">{{ bill.deductible | currency }}</td>
+                <td ng-if="!bill.dead">{{ bill.coinsurance | currency }}</td><td ng-if="!bill.dead">{{ bill.paid | currency }}</td>
+                <td ng-if="!bill.dead">{{ bill.patient | currency }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+        </article>
+        <article class="injury-analysis-card">
+          <div class="injury-analysis-card-head"><h3>Collision coverage</h3><b ng-if="injuryReport.estimate.claim">{{ injuryReport.estimate.claim.disposition }}</b></div>
+          <p>Collision deductible {{ injuryReport.estimate.auto.deductible | currency:'$':0 }}. The simulated total-loss rule uses 75% of pre-loss value.</p>
+          <div class="injury-analysis-overview" ng-if="injuryReport.estimate.claim">
+            <div><span>Eligible amount</span><b>{{ injuryReport.estimate.claim.eligible | currency }}</b></div>
+            <div><span>Deductible applied</span><b>{{ injuryReport.estimate.claim.deductible | currency }}</b></div>
+            <div><span>Insurer pays</span><b>{{ injuryReport.estimate.claim.paid | currency }}</b></div>
+            <div><span>Owner share</span><b>{{ injuryReport.estimate.claim.owner | currency }}</b></div>
+          </div>
+          <p ng-if="!injuryReport.estimate.claim">Collision settlement requires a repair estimate and pre-loss value. You can enter a value under Vehicle repair.</p>
+        </article>
+        <p class="injury-analysis-note">Estimates assume in-network health coverage and an unused individual deductible. Fault, liability, and other parties’ claims are outside this simulation.</p>
+      </section>
+
+      <section ng-if="injuryReport.tab === 'repair'" aria-label="Vehicle repair estimate">
+        <div class="injury-analysis-section-title">
+          <div><h2>Vehicle repair</h2><p>{{ injuryReport.vehicle.name || 'Current vehicle' }} <span ng-if="injuryReport.vehicle.config">· {{ injuryReport.vehicle.config }}</span> · USD</p></div>
+          <div class="injury-analysis-options" aria-label="Repair labor benchmark">
+            <button type="button" ng-click="setInjuryReportRate('labor', 'market')" ng-class="{'is-selected': injuryReport.labor === 'market'}">Insurance market</button>
+            <button type="button" ng-click="setInjuryReportRate('labor', 'retail')" ng-class="{'is-selected': injuryReport.labor === 'retail'}">Bay Area shop</button>
+          </div>
+        </div>
+        <div class="injury-analysis-overview">
+          <div><span>Pre-loss value</span><b>{{ injuryReport.estimate.value.amount !== null ? (injuryReport.estimate.value.amount | currency:'$':0) : '—' }}</b>
+            <small>{{ injuryReport.estimate.value.source }}</small></div>
+          <div><span>Shop estimate</span><b>{{ injuryReport.estimate.shop.available ? (injuryReport.estimate.shop.total | currency) : '—' }}</b></div>
+          <div><span>Insurance-market repair</span><b>{{ injuryReport.estimate.market.available ? (injuryReport.estimate.market.total | currency) : '—' }}</b></div>
+        </div>
+        <form class="injury-analysis-value" ng-submit="setInjuryReportValue(reportEditor.preLoss)">
+          <label>Enter pre-loss value ($) <input type="number" min="1" max="5000000" step="1" ng-model="reportEditor.preLoss"></label>
+          <button type="submit">Apply value</button>
+          <button type="button" ng-click="reportEditor.preLoss = null; setInjuryReportValue(null)">Use reference</button>
+        </form>
+        <article class="injury-analysis-card">
+          <div class="injury-analysis-card-head"><h3>Repair estimate</h3><b>{{ injuryReport.estimate.hourly.label }}</b></div>
+          <div class="injury-analysis-rates">
+            <span>Body {{ injuryReport.estimate.hourly.body | currency:'$':0 }}/hr</span>
+            <span>Refinish {{ injuryReport.estimate.hourly.paint | currency:'$':0 }}/hr</span>
+            <span>Frame {{ injuryReport.estimate.hourly.frame | currency:'$':0 }}/hr</span>
+            <span>Mechanical {{ injuryReport.estimate.hourly.mechanical | currency:'$':0 }}/hr</span>
+            <span>Paint materials {{ injuryReport.estimate.hourly.supplies | currency:'$':0 }}/hr</span>
+          </div>
+          <p ng-if="!injuryReport.estimate.shop.available">This vehicle supplied no deformation data for the recorded crash.</p>
+          <p ng-if="injuryReport.estimate.shop.available && !injuryReport.estimate.shop.rows.length">No billable deformation has been recorded.</p>
+          <div class="injury-analysis-table-wrap" ng-if="injuryReport.estimate.shop.rows.length">
+            <table>
+              <thead><tr><th scope="col">Operation or part</th><th scope="col">Category</th><th scope="col">Qty / labor</th><th scope="col">Rate</th><th scope="col">Amount</th></tr></thead>
+              <tbody><tr ng-repeat="line in injuryReport.estimate.shop.rows track by $index">
+                <th scope="row">{{ line.label }}<small>{{ line.detail }}</small></th><td>{{ line.category }}</td>
+                <td>{{ line.quantity | number:1 }} {{ line.unit }}</td><td>{{ line.rate | currency }}</td><td>{{ line.amount | currency }}</td>
+              </tr></tbody>
+              <tfoot><tr><th scope="row" colspan="4">Estimated repair total</th><td>{{ injuryReport.estimate.shop.total | currency }}</td></tr></tfoot>
+            </table>
+          </div>
+        </article>
+        <p class="injury-analysis-note">Operations are estimated from measured crush zones. Catalog parts are identified when available. Taxes, hidden damage, storage, and supplements are outside this estimate.</p>
+      </section>
+    </div>
