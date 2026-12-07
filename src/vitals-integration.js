@@ -18,14 +18,14 @@
           return;
         }
         var deltaMs = monitorTime === null ? 0 : now - monitorTime;
-        if (deltaMs >= 32 || simPaused || monitorTime === null) {
-          var dt = simPaused ? 0 : Math.min(deltaMs / 1000, .12);
+        if (deltaMs >= 32 || state.paused || monitorTime === null) {
+          var dt = state.paused ? 0 : Math.min(deltaMs / 1000, .12);
           pulsePhase.pulse = (pulsePhase.pulse + dt * model.pulse / 60) % 1;
           pulsePhase.breath = (pulsePhase.breath + dt * model.respiration / 60) % 1;
           monitorTime = now;
           monitorModel.drawMonitor(canvas, model, pulsePhase);
         }
-        if (!simPaused && !model.dead) requestMonitorDraw();
+        if (!state.paused && !model.dead) requestMonitorDraw();
         else monitorTime = null;
       }
 
@@ -44,7 +44,7 @@
         state.bySeat = bySeat;
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
-        state.paused = simPaused;
+        state.paused = simPaused || scope.injuryReplayPlayback === true;
         if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
             scope.injuryDriverView && state.hud && bySeat.driver && bySeat.driver.active) requestMonitorDraw();
       }
@@ -68,7 +68,7 @@
         requestMonitorDraw();
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
-      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryDriverView',
+      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryDriverView', 'injuryReplayPlayback',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
         if (monitorFrame !== null) window.cancelAnimationFrame(monitorFrame);

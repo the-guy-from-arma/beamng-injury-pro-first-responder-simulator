@@ -67,12 +67,13 @@
         var r = scope.injuryReplay;
         if (!replayApi || !replayApi.engineLua || !replayApi.serializeToLua) return;
         r.error = null;
+        var showScene = action === 'watch' || (action === 'pause' && r.state === 'playback' && r.paused);
         if (action === 'seek') replaySeekAt = Date.now();
         if (action === 'library' && scope.fullscreen) scope.toggleFullscreen();
         replayApi.engineLua('extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.command(' +
           replayApi.serializeToLua(action) + ',' + (value == null ? 'nil' : replayApi.serializeToLua(value)) + ')',
         function (accepted) {
-          if (staleInstance() || accepted !== true || action !== 'watch') return;
+          if (staleInstance() || accepted !== true || !showScene) return;
           scope.$evalAsync(function () {
             r.mini = true;
             if (scope.fullscreen) scope.toggleFullscreen();

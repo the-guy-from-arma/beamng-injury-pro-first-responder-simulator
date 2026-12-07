@@ -1,8 +1,8 @@
     <section class="injury-monitor" ng-if="fullscreen && injuryReport.tab === 'occupants'" aria-label="Live occupant monitor">
       <header class="injury-monitor-heading">
-        <div><h2>Occupant monitor</h2><p>Simulated readings from the current crash</p></div>
+        <div><h2>Occupant monitor</h2><p>{{ injuryReplayPlayback ? 'Injury report available during replay' : 'Simulated readings from the current crash' }}</p></div>
         <div class="injury-monitor-controls">
-          <span class="injury-monitor-feed" ng-class="{'is-paused': injuryVitals.paused}"><i></i>{{ injuryVitals.paused ? 'Simulation paused' : 'Live simulation' }}</span>
+          <span class="injury-monitor-feed" ng-class="{'is-paused': injuryVitals.paused}"><i></i>{{ injuryReplayPlayback ? 'Replay mode' : (injuryVitals.paused ? 'Simulation paused' : 'Live simulation') }}</span>
           <button type="button" class="injury-monitor-button" ng-click="toggleInjuryVitalsHud()"
                   ng-attr-aria-pressed="{{ injuryVitals.hud }}">{{ injuryVitals.hud ? 'Cockpit monitor on' : 'Cockpit monitor off' }}</button>
         </div>
