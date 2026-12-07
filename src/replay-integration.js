@@ -67,17 +67,18 @@
         var r = scope.injuryReplay;
         if (!replayApi || !replayApi.engineLua || !replayApi.serializeToLua) return;
         r.error = null;
-        var showScene = action === 'watch' || (action === 'pause' && r.state === 'playback' && r.paused);
+        var returning = action === 'returnToGame';
+        var showReplay = action === 'watch' || (action === 'pause' && r.state === 'playback' && r.paused);
         if (action === 'seek') replaySeekAt = Date.now();
         if (action === 'library' && scope.fullscreen) scope.toggleFullscreen();
         replayApi.engineLua('extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.command(' +
           replayApi.serializeToLua(action) + ',' + (value == null ? 'nil' : replayApi.serializeToLua(value)) + ')',
         function (accepted) {
-          if (staleInstance() || accepted !== true || !showScene) return;
+          if (staleInstance() || accepted !== true || (!showReplay && !returning)) return;
           scope.$evalAsync(function () {
-            r.mini = true;
+            r.mini = !returning;
             if (scope.fullscreen) scope.toggleFullscreen();
-            if (scope.damagePanelOpen === false && typeof scope.toggleDamagePanel === 'function') scope.toggleDamagePanel();
+            if (showReplay && scope.damagePanelOpen === false && typeof scope.toggleDamagePanel === 'function') scope.toggleDamagePanel();
           });
         });
       };
@@ -99,5 +100,5 @@
         if (tab === 'replay') scope.refreshInjuryReplays();
       });
       if (replayApi && replayApi.engineLua) {
-        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 3 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); guihooks.trigger('replayStateChanged', core_replay.state) end");
+        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 4 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); guihooks.trigger('replayStateChanged', core_replay.state) end");
       }

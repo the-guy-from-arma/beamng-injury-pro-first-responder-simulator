@@ -162,7 +162,25 @@ $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && cu
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
 $js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
     (Get-Asset 'report-integration.js') + (Get-Asset 'capture-history.js') + (Get-Asset 'vitals-integration.js') +
-    (Get-Asset 'replay-integration.js'))
+    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js'))
+$anchor = '      var simPaused = false;'
+$js = Replace-Once $js $anchor ($anchor + "`n      var physicsPaused = false;")
+$js = Replace-Once $js "        setSimPaused(running === false || running === 0 || running === 'false');" @'
+        physicsPaused = running === false || running === 0 || running === 'false';
+        syncInjuryPause();
+'@
+$anchor = "        recordForReplay('x', payload);"
+$js = Replace-Once $js $anchor ("        if (skipInjuryReviewExposure(payload)) return;`n" + $anchor)
+$anchor = "        recordForReplay('b', payload);"
+$js = Replace-Once $js $anchor ("        if (scope.injuryReplayPlayback && !cipReplaying) return;`n" + $anchor)
+$anchor = '        bufferQueue.push(payload);'
+$js = Replace-Once $js $anchor ("        if (scope.injuryReplayPlayback) return;`n" + $anchor)
+$anchor = '        if (!bufferQueue.length) return;'
+$js = Replace-Once $js $anchor '        if (scope.injuryReviewPaused || !bufferQueue.length) return;'
+$anchor = '        pendingProvisionalKnockoutMs = Date.now();'
+$js = Replace-Once $js $anchor ("        if (scope.injuryReviewPaused) return;`n" + $anchor)
+$anchor = '        if (report) startNewSequence(report);'
+$js = Replace-Once $js $anchor '        if (report && !scope.injuryReplayPlayback) startNewSequence(report);'
 $anchor = '          st.vehId = scope.vehicleInfo && scope.vehicleInfo.objID != null ? scope.vehicleInfo.objID : null;'
 $js = Replace-Once $js $anchor ($anchor + "`n          rememberNativeCaptureSeed(st.vehId, st.seed);")
 $ringingPattern = '(?ms)^      function loadRingingBuffer\(\).*?(?=^      function stopRingingTone\(\))'
@@ -192,7 +210,11 @@ $js = [regex]::Replace($js, '\((?:scope\.inDriverCamera && )?scope\.settings\.dy
 $js = $js.Replace('return scope.inDriverCamera && scope.realisticMode && (scope.deathFadeActive', 'return scope.injuryDriverView && scope.realisticMode && (scope.deathFadeActive')
 if ($js.Contains("      scope.`$on('CrashEmergencyRadio',function(event,message){")) {
     $anchor = "      scope.`$on('CrashEmergencyRadio',function(event,message){"
-    $js = Replace-Once $js $anchor ($anchor + "`n        if (!scope.response.active || scope.response.incidentId !== message.incidentId) return;")
+    $js = Replace-Once $js $anchor ($anchor + "`n        if (scope.injuryReviewPaused || !scope.response.active || scope.response.incidentId !== message.incidentId) return;")
+}
+if ($js.Contains('      function updateResponseDashboard(){')) {
+    $anchor = '      function updateResponseDashboard(){'
+    $js = Replace-Once $js $anchor ($anchor + "`n        if (scope.injuryReviewPaused) return;")
 }
 
 $html = $source['app.html']

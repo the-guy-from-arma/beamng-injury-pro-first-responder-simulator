@@ -36,7 +36,7 @@
       function syncVitalSigns() {
         var state = scope.injuryVitals;
         var seats = scope.reportSeats || [];
-        var time = Number.isFinite(patientClockS) ? patientClockS : 0;
+        var time = patientTotalElapsedS;
         var bySeat = {};
         seats.forEach(function (seat) {
           bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], time);
@@ -44,7 +44,7 @@
         state.bySeat = bySeat;
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
-        state.paused = simPaused || scope.injuryReplayPlayback === true;
+        state.paused = simPaused;
         if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
             scope.injuryDriverView && state.hud && bySeat.driver && bySeat.driver.active) requestMonitorDraw();
       }

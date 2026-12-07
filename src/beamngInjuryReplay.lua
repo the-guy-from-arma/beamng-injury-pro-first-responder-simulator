@@ -1,7 +1,44 @@
-local M = {version = 3}
+local M = {version = 4}
 local armedFile, remaining, armGrace
 local postRoll = 8
 local lastSaved
+local reviewPaused = false
+local responseExtension, responseUpdate, wrappedResponseUpdate
+
+local function restoreResponseUpdate()
+  if responseExtension and responseExtension.onUpdate == wrappedResponseUpdate then
+    responseExtension.onUpdate = responseUpdate
+    extensions.hookUpdate('onUpdate')
+  end
+  responseExtension, responseUpdate, wrappedResponseUpdate = nil, nil, nil
+end
+
+local function guardResponseUpdate()
+  local response = extensions.crashEmergencyResponse
+  if not response or not response.onUpdate or response.onUpdate == wrappedResponseUpdate then return end
+  restoreResponseUpdate()
+  local original = response.onUpdate
+  responseExtension, responseUpdate = response, original
+  wrappedResponseUpdate = function(...)
+    if reviewPaused or core_replay.getState() == 'playback' then return end
+    return original(...)
+  end
+  response.onUpdate = wrappedResponseUpdate
+  extensions.hookUpdate('onUpdate')
+end
+
+function M.setReviewPaused(active)
+  reviewPaused = active == true
+  guardResponseUpdate()
+end
+
+function M.onReplayCoreEvent(event)
+  if event.event == 'playbackStarted' then guardResponseUpdate() end
+end
+
+function M.onExtensionUnloaded()
+  restoreResponseUpdate()
+end
 
 local function publish(result, list)
   local replay = core_replay
@@ -16,6 +53,7 @@ local function publish(result, list)
 end
 
 function M.requestStatus()
+  guardResponseUpdate()
   publish(nil, true)
 end
 
@@ -86,7 +124,15 @@ function M.command(action, value)
     end
   elseif state == 'playback' then
     if action == 'pause' then replay.togglePlay()
-    elseif action == 'stop' then result = replay.stopAndUnload()
+    elseif action == 'returnToGame' then
+      result = replay.stopAndUnload()
+      if result and result.success then
+        reviewPaused = false
+        if commands.isFreeCamera(0) then commands.setGameCamera(0) end
+        simTimeAuthority.pause(false)
+        ui_router.navigate('play')
+        list = true
+      end
     elseif action == 'seek' and type(value) == 'number' then replay.seek(math.max(0, math.min(1, value)))
     elseif action == 'speed' and type(value) == 'number' then replay.setSpeed(math.max(.001, math.min(8, value)))
     elseif action == 'jump' and (value == -5 or value == 5) then replay.jumpTime(value)
@@ -121,6 +167,7 @@ end
 
 function M.onClientEndMission()
   armedFile, remaining, armGrace = nil, nil, nil
+  reviewPaused = false
 end
 
 return M

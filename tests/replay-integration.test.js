@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-function createReplayInterface() {
+function createReplayInterface(accepted = true) {
   const calls = [];
   const listeners = new Map();
   const slider = {
@@ -32,7 +32,7 @@ function createReplayInterface() {
       classList: { toggle() {} }
     },
     window: { bngApi: {
-      engineLua: (lua, callback) => { calls.push(lua); if (callback) callback(true); },
+      engineLua: (lua, callback) => { calls.push(lua); if (callback) callback(accepted); },
       serializeToLua: value => JSON.stringify(value)
     } }
   };
@@ -65,4 +65,61 @@ test('resuming a replay closes the full report so the scene is visible', () => {
   assert.match(calls.at(-1), /\.command\("pause",nil\)$/);
   assert.equal(scope.fullscreen, false);
   assert.equal(scope.injuryReplay.mini, true);
+});
+
+test('return to game closes replay controls after BeamNG accepts the command', () => {
+  for (const accepted of [false, true]) {
+    const { calls, listeners, scope } = createReplayInterface(accepted);
+    listeners.get('replayStateChanged')(null, { state: 'playback', paused: true });
+    scope.fullscreen = true;
+    scope.runInjuryReplay('returnToGame');
+    assert.match(calls.at(-1), /\.command\("returnToGame",nil\)$/);
+    assert.equal(scope.fullscreen, !accepted);
+    assert.equal(scope.injuryReplay.mini, !accepted);
+  }
+});
+
+test('review pauses the patient clock and skips elapsed time before resuming', () => {
+  let watch;
+  const nativeCalls = [];
+  const context = {
+    scope: {
+      injuryReport: { tab: 'reconstruction' },
+      fullscreen: true,
+      $watchGroup: (keys, listener) => { watch = listener; },
+      $on() {}
+    },
+    staleInstance: () => false,
+    physicsPaused: false,
+    cipReplaying: false,
+    patientClockS: 10,
+    bufferQueue: [],
+    replayApi: { engineLua: lua => nativeCalls.push(lua) },
+    setSimPaused: paused => { context.paused = !!paused; }
+  };
+  vm.runInNewContext(readFileSync(join(__dirname, '../src/review-integration.js'), 'utf8'), context);
+  watch();
+  assert.equal(context.paused, true);
+  assert.match(nativeCalls.at(-1), /setReviewPaused\(true\)/);
+  assert.equal(context.skipInjuryReviewExposure({ simulationTimeS: 60 }), true);
+  assert.equal(context.patientClockS, 10);
+
+  context.scope.injuryReplayPlayback = true;
+  context.scope.fullscreen = false;
+  watch();
+  assert.equal(context.paused, true);
+  assert.match(nativeCalls.at(-1), /setReviewPaused\(false\)/);
+  assert.equal(context.skipInjuryReviewExposure({ simulationTimeS: 80 }), true);
+
+  context.physicsPaused = true;
+  context.scope.injuryReplayPlayback = false;
+  watch();
+  assert.equal(context.paused, true);
+  context.physicsPaused = false;
+  context.syncInjuryPause();
+  assert.equal(context.paused, false);
+  assert.equal(context.skipInjuryReviewExposure({ simulationTimeS: 90 }), false);
+  assert.equal(context.patientClockS, 90);
+  context.skipInjuryReviewExposure({ simulationTimeS: 91 });
+  assert.equal(context.patientClockS, 90);
 });

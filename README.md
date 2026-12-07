@@ -42,6 +42,8 @@ The dashboard displays **Total loss**, **Repairable under this policy**, or a st
 
 Use **Replay** in the mini menu or **Full report** to start a native recording before driving. **Record next crash** stops and saves the recording after the selected post-impact duration. **Watch in BeamNG** opens the saved recording in the native renderer. Play, pause, seek, change speed, step through frames, and switch between Orbit, Cockpit, and Free camera. **Open native menu** opens BeamNG’s replay library. [BeamNG replay guide](https://documentation.beamng.com/getting_started/replay/)
 
+**Return to game** ends playback and gives you control of the vehicle at the current replay frame. Occupant vitals and the EMS clock pause while a replay is loaded or the Reconstruction tab is open. They resume after you leave review.
+
 The Civic 24 Spadie Street Patch can use the optional original gauge page in `compat/civic24/gauges_screen.html`. Package the page at `vehicles/civic24_spadie/gauges_screen/gauges_screen.html` inside its own ZIP in the BeamNG mods folder when the Civic archive is missing that asset.
 
 - Hospital ward estimates use 2024 adjusted inpatient expenses of $3,297.26 nationally and $4,744.25 in California. Intensive care, imaging, procedure quantities, and rehabilitation use simulation assumptions. The bill uses a modeled 72% allowed share of gross charges. [KFF hospital expenses](https://www.kff.org/health-costs/state-indicator/expenses-per-inpatient-day/)

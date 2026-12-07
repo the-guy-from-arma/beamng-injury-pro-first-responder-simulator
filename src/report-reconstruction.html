@@ -1,7 +1,7 @@
     <section class="injury-analysis-finances" ng-if="fullscreen && injuryReport.tab === 'reconstruction'"
              ng-init="model = injuryReport.reconstruction" aria-label="Crash reconstruction">
       <div class="injury-analysis-section-title">
-        <div><h2>Crash reconstruction</h2><p>Vehicle-relative impact directions and measured deformation</p></div>
+        <div><h2>Crash reconstruction</h2><p>Vehicle-relative impact directions and measured deformation. Occupant vitals are paused.</p></div>
         <div class="injury-analysis-options" aria-label="Diagram view">
           <button type="button" ng-click="setReconstructionView('top')" ng-attr-aria-pressed="{{ model.view === 'top' }}"
                   ng-class="{'is-selected': model.view === 'top'}">Top view</button>
