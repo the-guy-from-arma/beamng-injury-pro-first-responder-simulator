@@ -15,6 +15,11 @@
     return Number.isInteger(value) && value >= 1 && value <= 100 ? value : fallback;
   }
 
+  function readWeight(value, fallback) {
+    if (!Number.isFinite(value) || value < 2 || value > 300) return fallback;
+    return Math.round(value * 10) / 10;
+  }
+
   function readPreference(storage, key, fallback) {
     try {
       var raw = storage.getItem(key);
@@ -283,7 +288,7 @@
     };
   }
 
-  var api = { readAge: readAge, impactMark: impactMark, addEffects: addEffects,
+  var api = { readAge: readAge, readWeight: readWeight, impactMark: impactMark, addEffects: addEffects,
     readPreference: readPreference, savePreference: savePreference };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BeamNGInjuryEffects = api;

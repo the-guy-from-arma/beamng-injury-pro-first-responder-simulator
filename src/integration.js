@@ -1,12 +1,13 @@
       var injuryEffectsApi = window.BeamNGInjuryEffects;
       var injuryEffectsStorage = window.localStorage;
       var injuryEffectsDefaults = { enabled: __INJURY_EFFECTS_DEFAULT__ };
-      var ageStorageKey = 'beamngInjuryEffects.occupantAges.v1';
+      var occupantStorageKey = 'beamngInjuryEffects.occupants.v1';
       var effectStorageKey = 'beamngInjuryEffects.graphics.v1';
-      var savedAges = injuryEffectsApi.readPreference(injuryEffectsStorage, ageStorageKey, {});
+      var priorAges = injuryEffectsApi.readPreference(injuryEffectsStorage, 'beamngInjuryEffects.occupantAges.v1', {});
+      var savedOccupants = injuryEffectsApi.readPreference(injuryEffectsStorage, occupantStorageKey, {}) || {};
       var savedEffects = injuryEffectsApi.readPreference(injuryEffectsStorage, effectStorageKey, injuryEffectsDefaults);
-      var activeAges = {};
-      var ageSeats = [
+      var activeOccupants = {};
+      var occupantSeats = [
         { key: 'driver', label: 'Driver' },
         { key: 'frontRight', label: 'Front passenger' },
         { key: 'rearLeft', label: 'Rear left' },
@@ -17,63 +18,56 @@
         enabled: !!(savedEffects && savedEffects.enabled === true),
         pulse: !savedEffects || savedEffects.pulse !== false
       };
-      scope.injuryEffectsAgeSeats = ageSeats;
-      scope.injuryEffectsAges = {};
-      scope.injuryEffectsQueuedAges = false;
+      scope.injuryEffectsSeats = occupantSeats;
+      scope.injuryEffectsOccupants = {};
+      scope.injuryEffectsQueuedOccupants = false;
 
-      function baselineAge(key, fallback) {
-        if (typeof testProfileFor === 'function') {
-          return injuryEffectsApi.readAge(testProfileFor(key).age, fallback);
-        }
-        return fallback;
-      }
-
-      ageSeats.forEach(function (seat) {
+      occupantSeats.forEach(function (seat) {
         var key = seat.key;
-        var age = injuryEffectsApi.readAge(savedAges && savedAges[key], baselineAge(key, 35));
-        scope.injuryEffectsAges[key] = age;
-        activeAges[key] = age;
+        var preset = typeof testProfileFor === 'function' ? testProfileFor(key) : {};
+        var priorAge = injuryEffectsApi.readAge(priorAges && priorAges[key], injuryEffectsApi.readAge(preset.age, 35));
+        var saved = savedOccupants[key] || {};
+        savedOccupants[key] = {
+          age: injuryEffectsApi.readAge(saved.age, priorAge),
+          massKg: injuryEffectsApi.readWeight(saved.massKg, injuryEffectsApi.readWeight(preset.massKg, 75))
+        };
+        scope.injuryEffectsOccupants[key] = Object.assign({}, savedOccupants[key]);
       });
 
-      function ageCanApplyNow() {
+      function occupantsCanApplyNow() {
         return !(sessionEvents && sessionEvents.length) &&
           !(sessionInjuries && sessionInjuries.length) &&
           !(bufferQueue && bufferQueue.length);
       }
 
-      function setAgeForNextCrash(key) {
-        var age = injuryEffectsApi.readAge(scope.injuryEffectsAges[key], null);
-        if (age === null || !Object.prototype.hasOwnProperty.call(activeAges, key)) return;
-        var prefs = Object.assign({}, savedAges);
-        prefs[key] = age;
-        savedAges = prefs;
-        injuryEffectsApi.savePreference(injuryEffectsStorage, ageStorageKey, prefs);
-        if (ageCanApplyNow()) activeAges[key] = age;
-        scope.injuryEffectsQueuedAges = ageSeats.some(function (seat) {
-          return injuryEffectsApi.readAge(savedAges[seat.key], activeAges[seat.key]) !== activeAges[seat.key];
+      function activateSavedOccupants() {
+        occupantSeats.forEach(function (seat) {
+          activeOccupants[seat.key] = Object.assign({}, savedOccupants[seat.key]);
         });
+        scope.injuryEffectsQueuedOccupants = false;
+      }
+      activateSavedOccupants();
+
+      function validateOccupantInput(key, field, fallback) {
+        var raw = scope.injuryEffectsOccupants[key][field];
+        return field === 'age' ? injuryEffectsApi.readAge(raw, fallback) : injuryEffectsApi.readWeight(raw, fallback);
       }
 
-      function activateSavedAges() {
-        ageSeats.forEach(function (seat) {
-          activeAges[seat.key] = injuryEffectsApi.readAge(savedAges && savedAges[seat.key], baselineAge(seat.key, 35));
+      scope.injuryEffectsSaveOccupant = function (key, field) {
+        var value = validateOccupantInput(key, field, null);
+        if (value === null) return;
+        savedOccupants[key][field] = value;
+        injuryEffectsApi.savePreference(injuryEffectsStorage, occupantStorageKey, savedOccupants);
+        if (occupantsCanApplyNow()) activeOccupants[key][field] = value;
+        scope.injuryEffectsQueuedOccupants = occupantSeats.some(function (seat) {
+          var saved = savedOccupants[seat.key];
+          var active = activeOccupants[seat.key];
+          return saved.age !== active.age || saved.massKg !== active.massKg;
         });
-        scope.injuryEffectsQueuedAges = false;
-      }
-
-      scope.injuryEffectsSaveAge = setAgeForNextCrash;
-      scope.injuryEffectsUsePreset = function (key) {
-        var selected = scope.testProfiles[key];
-        var preset = scope.testOccupantPresets.find(function (item) { return item.key === selected; });
-        if (!preset) return;
-        if (ageCanApplyNow()) activeTestProfiles = angular.copy(scope.testProfiles);
-        scope.injuryEffectsAges[key] = preset.age;
-        setAgeForNextCrash(key);
       };
-      scope.injuryEffectsRestoreAgeInput = function (key) {
-        scope.injuryEffectsAges[key] = injuryEffectsApi.readAge(
-          scope.injuryEffectsAges[key], injuryEffectsApi.readAge(savedAges && savedAges[key], activeAges[key])
-        );
+
+      scope.injuryEffectsRestoreOccupantInput = function (key, field) {
+        scope.injuryEffectsOccupants[key][field] = validateOccupantInput(key, field, savedOccupants[key][field]);
       };
 
       var windshieldEffects = injuryEffectsApi.addEffects(portalRoot);
@@ -106,6 +100,31 @@
 
       scope.$on('$destroy', function () { windshieldEffects.destroy(); });
 
+      function clearInjuryEffectsReport() {
+        lastFullReport = null;
+        lastOccupantStateFlatInjuries = [];
+        lastOccupantStateEventMeta = [];
+        scope.selectedReportSeat = null;
+        dropHeldTimers();
+        windshieldEffects.clear();
+      }
+
+      function clearInjuryEffectsResponse() {
+        if (!scope.response) return;
+        scope.response = { active: false, units: {}, patients: {}, settings: scope.response.settings };
+        scope.responseNotices = [];
+        scope.radioLog = [];
+        if (typeof nextRadio !== 'function') return;
+        radioQueue = [];
+        clearTimeout(radioTimer);
+        if (radioAudio) radioAudio.pause();
+        if (radioFinish) radioFinish();
+        scannerToneGains.forEach(function (node) {
+          node.gain.cancelScheduledValues(0);
+          node.gain.value = 0;
+        });
+      }
+
       function drawInjuryEffects(result) {
         if (!scope.injuryEffectsOptions.enabled || cipReplaying || !result ||
             !result.report || result.newEventCount <= 0) return;
@@ -113,7 +132,7 @@
         var start = Math.max(0, events.length - result.newEventCount);
         for (var index = start; index < events.length; index++) {
           windshieldEffects.add(injuryEffectsApi.impactMark(
-            events[index], sessionEventMeta[index], activeAges.driver, scope.driverOnRight
+            events[index], sessionEventMeta[index], activeOccupants.driver.age, scope.driverOnRight
           ));
         }
       }

@@ -20,8 +20,8 @@ test('first-person marks require a qualifying frontal head or face injury', () =
   assert.ok(effects.impactMark(headImpact, frontal, 40, true).x > adultMark.x);
 });
 
-test('age changes apply immediately before a crash and queue during an incident', () => {
-  const saved = new Map();
+test('age and weight can be edited independently and queue during an incident', () => {
+  const saved = new Map([['beamngInjuryEffects.occupantAges.v1', '{"frontRight":12}']]);
   const localStorage = {
     getItem: key => saved.has(key) ? saved.get(key) : null,
     setItem: (key, value) => saved.set(key, value)
@@ -47,26 +47,38 @@ test('age changes apply immediately before a crash and queue during an incident'
   });
   const integration = fs.readFileSync(path.join(__dirname, '../src/integration.js'), 'utf8');
   vm.runInContext(integration.replace('__INJURY_EFFECTS_DEFAULT__', 'true'), context);
-  assert.equal(context.activeAges.driver, 35);
-  scope.injuryEffectsAges.driver = 64;
-  scope.injuryEffectsSaveAge('driver');
-  assert.equal(context.activeAges.driver, 64);
-  assert.equal(scope.injuryEffectsQueuedAges, false);
+  assert.equal(context.activeOccupants.driver.age, 35);
+  assert.equal(context.activeOccupants.frontRight.age, 12);
+  scope.injuryEffectsOccupants.driver.age = 64;
+  scope.injuryEffectsSaveOccupant('driver', 'age');
+  assert.equal(context.activeOccupants.driver.age, 64);
+  assert.equal(context.activeOccupants.driver.massKg, 75);
+  assert.equal(scope.injuryEffectsQueuedOccupants, false);
+
+  scope.injuryEffectsOccupants.frontRight.massKg = 29.3;
+  scope.injuryEffectsSaveOccupant('frontRight', 'massKg');
+  assert.equal(context.activeOccupants.frontRight.age, 12);
+  assert.equal(context.activeOccupants.frontRight.massKg, 29.3);
 
   context.sessionEvents.push(headImpact);
-  scope.injuryEffectsAges.driver = 49;
-  scope.injuryEffectsSaveAge('driver');
-  assert.equal(context.activeAges.driver, 64);
-  assert.equal(scope.injuryEffectsQueuedAges, true);
-  context.activateSavedAges();
-  assert.equal(context.activeAges.driver, 49);
-  assert.equal(scope.injuryEffectsQueuedAges, false);
+  scope.injuryEffectsOccupants.driver.age = 49;
+  scope.injuryEffectsSaveOccupant('driver', 'age');
+  scope.injuryEffectsOccupants.driver.massKg = 103.5;
+  scope.injuryEffectsSaveOccupant('driver', 'massKg');
+  assert.equal(context.activeOccupants.driver.age, 64);
+  assert.equal(context.activeOccupants.driver.massKg, 75);
+  assert.equal(scope.injuryEffectsQueuedOccupants, true);
+  context.activateSavedOccupants();
+  assert.equal(context.activeOccupants.driver.age, 49);
+  assert.equal(context.activeOccupants.driver.massKg, 103.5);
+  assert.equal(scope.injuryEffectsQueuedOccupants, false);
 
-  scope.injuryEffectsAges.driver = 101;
-  scope.injuryEffectsSaveAge('driver');
-  scope.injuryEffectsRestoreAgeInput('driver');
-  assert.equal(scope.injuryEffectsAges.driver, 49);
-  assert.equal(JSON.parse(saved.get('beamngInjuryEffects.occupantAges.v1')).driver, 49);
+  scope.injuryEffectsOccupants.driver.age = 101;
+  scope.injuryEffectsSaveOccupant('driver', 'age');
+  scope.injuryEffectsRestoreOccupantInput('driver', 'age');
+  assert.equal(scope.injuryEffectsOccupants.driver.age, 49);
+  assert.equal(JSON.parse(saved.get('beamngInjuryEffects.occupants.v1')).driver.massKg, 103.5);
+  assert.equal(effects.readWeight(301, 103.5), 103.5);
 
   const result = { report: { events: [headImpact] }, newEventCount: 1 };
   context.drawInjuryEffects(result);
@@ -75,4 +87,41 @@ test('age changes apply immediately before a crash and queue during an incident'
   context.drawInjuryEffects(result);
   assert.equal(marks.length, 1);
   assert.equal(marks[0].fragments, true);
+});
+
+test('reset clears the report cache and active response while preserving response settings', () => {
+  let clearCount = 0;
+  let timerCount = 0;
+  const settings = { racingMode: false, autoDispatch: true };
+  const scope = {
+    $on() {}, $watchGroup() {},
+    response: { active: true, settings, patients: { driver: { doa: true } } },
+    selectedReportSeat: 'driver',
+    radioLog: ['Medic 1'],
+    responseNotices: ['Dispatched']
+  };
+  const context = vm.createContext({
+    window: { localStorage: null, BeamNGInjuryEffects: {
+      ...effects, addEffects: () => ({ clear: () => { clearCount++; } })
+    } },
+    scope, portalRoot: {},
+    lastFullReport: { events: [headImpact] },
+    lastOccupantStateFlatInjuries: headImpact.injuries,
+    lastOccupantStateEventMeta: [frontal],
+    dropHeldTimers: () => { timerCount++; }
+  });
+  const integration = fs.readFileSync(path.join(__dirname, '../src/integration.js'), 'utf8');
+  vm.runInContext(integration.replace('__INJURY_EFFECTS_DEFAULT__', 'false'), context);
+  context.clearInjuryEffectsReport();
+  context.clearInjuryEffectsResponse();
+  assert.equal(context.lastFullReport, null);
+  assert.equal(context.lastOccupantStateFlatInjuries.length, 0);
+  assert.equal(context.lastOccupantStateEventMeta.length, 0);
+  assert.equal(scope.selectedReportSeat, null);
+  assert.equal(scope.response.active, false);
+  assert.equal(scope.response.settings, settings);
+  assert.equal(scope.radioLog.length, 0);
+  assert.equal(scope.responseNotices.length, 0);
+  assert.equal(clearCount, 1);
+  assert.equal(timerCount, 1);
 });

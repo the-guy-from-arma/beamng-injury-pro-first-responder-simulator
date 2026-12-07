@@ -1,6 +1,6 @@
 # BeamNG Injury Effects
 
-BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamng.com/resources/injury-mod.39155/). It adds editable occupant ages, a cockpit windshield effect, and an injury pulse. It also fixes Escape navigation after using the injury HUD.
+BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamng.com/resources/injury-mod.39155/). It adds editable occupant ages and weights, a cockpit windshield effect, and an injury pulse. It also fixes Escape navigation and clears the cached injury report when the vehicle resets.
 
 ## Install on Windows
 
@@ -14,13 +14,15 @@ BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamn
 
    If BeamNG uses a custom user folder, pass its location with `-UserFolder 'D:\BeamNG\current'`. If you have multiple Injury Mod ZIPs, pass the exact file with `-BaseArchive 'D:\Mods\Injury_Mod.zip'`.
 4. Launch BeamNG. If it is already running in Freeroam, press **F5** to refresh the UI.
-5. Open **Occupants** and enter an age in years. To enable the graphic cockpit effects, open **Injury settings** and check **Cockpit blood and tissue effects**. The installer also accepts `-EnableGraphicEffects` to start with the effects enabled for a fresh profile. The pulse has its own toggle.
+5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. To enable the graphic cockpit effects, open **Injury settings** and check **Cockpit blood and tissue effects**. The installer also accepts `-EnableGraphicEffects` to start with the effects enabled for a fresh profile. The pulse has its own toggle.
 
-The installer uses the Injury Mod already on your computer. It applies two local UI overrides, backs up existing loose overrides, and leaves the original mod ZIP in place. Existing custom profiles and seat hardware controls remain available.
+The installer uses the Injury Mod already on your computer. It applies two local UI overrides, backs up existing loose overrides, and leaves the original mod ZIP in place. It preserves your seat hardware controls and uses saved preset values as defaults where available.
 
-## Occupant ages
+## Occupant profiles
 
-Each seat accepts a whole number from 1 to 100. When a vehicle has no active incident, the next crash uses the new age. Changes during an incident show a reset prompt so that the current report keeps the original occupant age. Presets are available on builds that already shipped with them. The controls change simulation inputs. Injury outcomes are game estimates.
+Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, including tenths of a kilogram. The values are independent. When the vehicle has no active incident, the next crash uses the new values. Edits during an incident take effect after a vehicle reset. Age and weight are game inputs. Child-seat geometry and age-specific injury calibration depend on the upstream simulator.
+
+Resetting the vehicle clears the active injury simulation, cached occupant report, cockpit effects, and emergency response where installed. Saved settings and lifetime crash statistics are retained.
 
 ## Cockpit visuals
 
@@ -34,6 +36,6 @@ Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFold
 
 ## Development
 
-Run `node --test tests/effects.test.js` with Node.js 18 or later. The test cases cover impact selection, age validation, and age changes during an active incident. The Windows installer has also been exercised against stock 1.05 and a customized installation.
+Run `node --test tests/effects.test.js` with Node.js 18 or later. The test cases cover impact selection, independent age and weight edits, changes during an active incident, and reset of the report and dispatch state. The Windows installer has also been exercised against stock 1.05 and a customized installation.
 
 See [credits and references](CREDITS.md) for the upstream dependency and the procedural rendering references.

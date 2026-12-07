@@ -4,7 +4,7 @@
   overscroll-behavior: contain;
 }
 
-.injury-effects-age,
+.injury-effects-occupants,
 .injury-effects-graphics {
   display: grid;
   gap: 8px;
@@ -17,14 +17,19 @@
   font: 13px/1.4 system-ui, sans-serif;
 }
 
-.injury-effects-age label {
+.injury-effects-occupants .injury-effects-occupant-row {
   display: grid;
-  grid-template-columns: minmax(90px, 1fr) 62px 18px;
+  grid-template-columns: minmax(75px, 1fr) minmax(62px, .7fr) minmax(78px, .85fr);
   align-items: center;
   gap: 7px;
 }
 
-.injury-effects-age input {
+.injury-effects-occupants [aria-hidden="true"] {
+  color: #b9c5d1;
+  font-size: 12px;
+}
+
+.injury-effects-occupants input {
   width: 100%;
   padding: 4px 5px;
   border: 1px solid #697986;
@@ -34,9 +39,14 @@
   font: inherit;
 }
 
-.injury-effects-age p {
+.injury-effects-occupants p {
   margin: 0;
   color: #b9c5d1;
+}
+
+.cip-occupant-evidence {
+  margin: 10px 0;
+  color: #c5cdd6;
 }
 
 .injury-effects-graphics label {

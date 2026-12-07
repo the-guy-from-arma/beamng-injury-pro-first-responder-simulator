@@ -1,0 +1,21 @@
+      <section class="injury-effects-occupants" aria-label="Occupant age and weight">
+        <strong>Occupant age and weight</strong>
+        <div class="injury-effects-occupant-row" aria-hidden="true">
+          <span>Seat</span><span>Age (yr)</span><span>Weight (kg)</span>
+        </div>
+        <div class="injury-effects-occupant-row" ng-repeat="seat in injuryEffectsSeats track by seat.key">
+          <span>{{seat.label}}</span>
+          <input type="number" min="1" max="100" step="1" required
+                 aria-label="{{seat.label}} age in years"
+                 ng-model="injuryEffectsOccupants[seat.key].age"
+                 ng-change="injuryEffectsSaveOccupant(seat.key, 'age')"
+                 ng-blur="injuryEffectsRestoreOccupantInput(seat.key, 'age')">
+          <input type="number" min="2" max="300" step="0.1" required
+                 aria-label="{{seat.label}} weight in kilograms"
+                 ng-model="injuryEffectsOccupants[seat.key].massKg"
+                 ng-change="injuryEffectsSaveOccupant(seat.key, 'massKg')"
+                 ng-blur="injuryEffectsRestoreOccupantInput(seat.key, 'massKg')">
+        </div>
+        <p ng-if="!injuryEffectsQueuedOccupants">Changes apply to the next crash.</p>
+        <p ng-if="injuryEffectsQueuedOccupants" role="status">Changes saved. Reset the vehicle to apply them after this incident.</p>
+      </section>

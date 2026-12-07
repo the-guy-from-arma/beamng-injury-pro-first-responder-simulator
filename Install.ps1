@@ -120,33 +120,40 @@ $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
 $anchor = '      function currentOccupant() {'
 $js = Replace-Once $js $anchor ($include + "`n" + $anchor)
-$driverPattern = '(?m)(^      function currentOccupant\(\) \{\r?\n(?:[^\r\n]*\r?\n){0,5}?\s+age: )[^\r\n]+'
-$passengerPattern = '(?m)(^      function occupantForSeat\(def\) \{\r?\n(?:[^\r\n]*\r?\n){0,6}?\s+age: )[^\r\n]+'
+$driverPattern = '(?m)(^      function currentOccupant\(\) \{\r?\n        return \{\r?\n          )massKg: [^\r\n]+(\r?\n          )age: [^\r\n]+'
+$passengerPattern = '(?m)(^      function occupantForSeat\(def\) \{\r?\n        var tier = [^\r\n]+\r?\n        return \{\r?\n          )massKg: [^\r\n]+(\r?\n          )age: [^\r\n]+'
 if ([regex]::Matches($js,$driverPattern).Count -ne 1 -or [regex]::Matches($js,$passengerPattern).Count -ne 1) {
-    throw 'Unsupported Injury Mod seat age schema.'
+    throw 'Unsupported Injury Mod occupant schema.'
 }
-$js = [regex]::Replace($js, $driverPattern, '$1activeAges.driver,')
-$js = [regex]::Replace($js, $passengerPattern, '$1activeAges[def.key],')
+$js = [regex]::Replace($js, $driverPattern, '$1massKg: activeOccupants.driver.massKg,$2age: activeOccupants.driver.age,')
+$js = [regex]::Replace($js, $passengerPattern, '$1massKg: activeOccupants[def.key].massKg,$2age: activeOccupants[def.key].age,')
 
 $anchor = '      function updateRealisticOverlay(report, flatInjuries) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        updateInjuryPulse(report);")
 $anchor = '      function handleIngestResult(result, impactStartMs) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        drawInjuryEffects(result);")
 $anchor = '      function resetToIdle() {'
-$js = Replace-Once $js $anchor ($anchor + "`n        windshieldEffects.clear();")
+$js = Replace-Once $js $anchor ($anchor + "`n        clearInjuryEffectsReport();")
 $anchor = '      function resetNow() {'
-$js = Replace-Once $js $anchor ($anchor + "`n        activateSavedAges();")
+$js = Replace-Once $js $anchor ($anchor + "`n        activateSavedOccupants();`n        clearInjuryEffectsResponse();")
+$anchor = '        if (id != null && currentVehId != null && id !== currentVehId) return;'
+$js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && currentVehId != null && Number(id) !== Number(currentVehId))) return;'
 
 $html = $source['app.html']
-$age = Get-Asset 'age-fields.html'
+$occupants = Get-Asset 'occupant-fields.html'
 if ($html.Contains('<div class="cip-test-profiles">')) {
-    $anchor = '      <div class="cip-test-profiles">'
-    $html = Replace-Once $html $anchor ($age + $anchor)
-    $html = Replace-Once $html 'ng-change="saveTestProfiles()"' 'ng-change="saveTestProfiles(); injuryEffectsUsePreset(key)"'
-    $html = $html.Replace('Reset the car to apply these profiles.', 'Presets also change the occupant weight.')
+    $oldProfiles = '(?s)      <div class="cip-test-profiles">.*?(        <details><summary>Injury evidence and limits</summary>)'
+    if ([regex]::Matches($html, $oldProfiles).Count -ne 1) {
+        throw 'Unsupported Injury Mod preset layout.'
+    }
+    $html = [regex]::Replace($html, $oldProfiles,
+        [System.Text.RegularExpressions.MatchEvaluator]{
+            param($match)
+            $occupants + '      <div class="cip-occupant-evidence">' + "`n" + $match.Groups[1].Value
+        })
 } else {
     $anchor = '      <div class="cip-seat-car">'
-    $html = Replace-Once $html $anchor ($age + $anchor)
+    $html = Replace-Once $html $anchor ($occupants + $anchor)
 }
 $anchor = '    <div class="cip-settings-panel" ng-click="$event.stopPropagation()">'
 $html = Replace-Once $html $anchor ($anchor + "`n" + (Get-Asset 'graphics-fields.html'))
