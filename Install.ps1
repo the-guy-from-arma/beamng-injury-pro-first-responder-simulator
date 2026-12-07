@@ -151,7 +151,16 @@ $js = Replace-Once $js $anchor ($anchor + "`n        activateSavedOccupants();`n
 $anchor = '        if (id != null && currentVehId != null && id !== currentVehId) return;'
 $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && currentVehId != null && Number(id) !== Number(currentVehId))) return;'
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
-$js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js'))
+$js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js'))
+$ringingPattern = '(?ms)^      function startRingingTone\(\).*?(?=^      function stopRingingTone\(\))'
+if ([regex]::Matches($js, $ringingPattern).Count -ne 1) {
+    throw 'Unsupported Injury Mod tinnitus functions.'
+}
+$ringing = Get-Asset 'tinnitus-integration.js'
+$js = [regex]::Replace($js, $ringingPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $ringing + "`n" })
+$js = $js.Replace('      // Tinnitus is disabled for every crash; retain only the soft death monitor.', '')
+$anchor = '      function stopRingingTone() {'
+$js = Replace-Once $js $anchor ($anchor + "`n        tinnitusLoad = null;")
 if ($js.Contains("      scope.`$on('CrashEmergencyRadio',function(event,message){")) {
     $anchor = "      scope.`$on('CrashEmergencyRadio',function(event,message){"
     $js = Replace-Once $js $anchor ($anchor + "`n        if (!scope.response.active || scope.response.incidentId !== message.incidentId) return;")
@@ -173,10 +182,15 @@ if ($html.Contains('<div class="cip-test-profiles">')) {
     $anchor = '      <div class="cip-seat-car">'
     $html = Replace-Once $html $anchor ($occupants + $anchor)
 }
-$anchor = '    <div class="cip-settings-panel" ng-click="$event.stopPropagation()">'
-$html = Replace-Once $html $anchor ($anchor + "`n" + (Get-Asset 'graphics-fields.html'))
+$settingsHeaderPattern = '(?ms)^      <div class="cip-settings-header">.*?^      </div>'
+if ([regex]::Matches($html, $settingsHeaderPattern).Count -ne 1) {
+    throw 'Unsupported Injury Mod settings header.'
+}
+$graphicsFields = Get-Asset 'graphics-fields.html'
+$html = [regex]::Replace($html, $settingsHeaderPattern,
+    [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $match.Value + "`n" + $graphicsFields })
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
-$js = "// $marker`n" + (Get-Asset 'effects.js') + "`n" + $js
+$js = "// $marker`n" + (Get-Asset 'effects.js') + (Get-Asset 'driver-hud.js') + "`n" + $js
 $modified = @{ 'app.js' = $js; 'app.html' = $html; $repairName = Get-Asset $repairName }
 
 [void][IO.Directory]::CreateDirectory($appFolder)

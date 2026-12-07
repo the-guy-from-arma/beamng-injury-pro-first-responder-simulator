@@ -1,8 +1,23 @@
       <section class="injury-effects-graphics" aria-label="Graphic injury effects">
         <strong>Graphic injury effects</strong>
         <label><input type="checkbox" ng-model="injuryEffectsOptions.enabled"
-                      ng-change="injuryEffectsSaveGraphics()"> Cockpit blood and tissue effects</label>
+                      ng-change="injuryEffectsSaveGraphics()"> Blood splatter at screen edges</label>
         <label><input type="checkbox" ng-model="injuryEffectsOptions.pulse"
                       ng-disabled="!injuryEffectsOptions.enabled"
-                      ng-change="injuryEffectsSaveGraphics()"> Injury and blood-loss pulse</label>
+                      ng-change="injuryEffectsSaveGraphics()"> Pulse the splatter with pain and blood loss</label>
+      </section>
+      <section class="injury-effects-graphics" aria-label="Injury audio">
+        <strong>Injury audio</strong>
+        <button class="injury-effects-tinnitus-toggle" type="button" role="switch"
+                ng-attr-aria-checked="{{injuryTinnitus.enabled}}" ng-click="injuryEffectsToggleTinnitus()">
+          <span>High-pitched ringing</span><b>{{injuryTinnitus.enabled ? 'On' : 'Off'}}</b>
+        </button>
+        <div class="injury-effects-tinnitus-volume">
+          <span>Ringing volume</span>
+          <button type="button" aria-label="Lower ringing volume" ng-click="injuryEffectsAdjustTinnitus(-5)"
+                  ng-disabled="!injuryTinnitus.enabled || injuryTinnitus.volume <= 0">−</button>
+          <output>{{injuryTinnitus.volume}}%</output>
+          <button type="button" aria-label="Raise ringing volume" ng-click="injuryEffectsAdjustTinnitus(5)"
+                  ng-disabled="!injuryTinnitus.enabled || injuryTinnitus.volume >= 100">+</button>
+        </div>
       </section>

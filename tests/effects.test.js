@@ -6,18 +6,79 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 const effects = require('../src/effects.js');
+const driverHud = require('../src/driver-hud.js');
 
 const headImpact = { injuries: [{ region: 'head', technical: { aisSeverity: 5 } }] };
 const frontal = { deltaVMs: 21, peakG: 42, pdofDeg: 26 };
 
-test('first-person marks require a qualifying frontal head or face injury', () => {
+test('head or face injuries leave a compact mark on the impact side', () => {
   const adultMark = effects.impactMark(headImpact, frontal, 40, false);
   assert.ok(adultMark && adultMark.fragments);
   assert.equal(effects.impactMark(headImpact, frontal, 17, false).fragments, false);
-  assert.equal(effects.impactMark(headImpact, { ...frontal, pdofDeg: 180 }, 40, false), null);
+  assert.equal(effects.impactMark(headImpact, { ...frontal, pdofDeg: 180 }, 40, false).corner, 'left');
   assert.equal(effects.impactMark(headImpact, { deltaVMs: 4, peakG: 12, pdofDeg: 0 }, 40, false), null);
   assert.equal(effects.impactMark({ injuries: [{ region: 'chest', aisSeverity: 5 }] }, frontal, 40, false), null);
-  assert.ok(effects.impactMark(headImpact, frontal, 40, true).x > adultMark.x);
+  assert.equal(adultMark.corner, 'right');
+  assert.equal(effects.impactMark(headImpact, { ...frontal, pdofDeg: -65 }, 40, true).corner, 'left');
+});
+
+test('the blackout lasts through unconsciousness and shock, then leaves the fatal screen to the simulator', () => {
+  const state = { realisticMode: true, unconsciousFadeVisible: true, unconsciousFadeActive: true };
+  assert.equal(effects.blackoutActive(state), true);
+  assert.equal(effects.blackoutActive({ ...state, unconsciousFadeActive: false }), false);
+  assert.equal(effects.blackoutActive({ ...state, unconsciousFadeActive: false, shockBlackoutVisible: true }), true);
+  assert.equal(effects.blackoutActive({ ...state, deathFadeActive: true }), false);
+  assert.equal(effects.blackoutActive({ ...state, settings: { blackoutEnabled: false } }), false);
+});
+
+test('the driving readout uses native electrics for speed, automatic gear, RPM and temperatures', () => {
+  assert.deepEqual(driverHud.sample({
+    wheelspeed: 26.82, gear: 'D', gearIndex: 4, rpm: 4532.6, maxrpm: 6500, watertemp: 83.1, oiltemp: 101.8, fuel: .627
+  }), { speed: 60, gear: 'D4', rpm: 4533, revs: 4532.6 / 6500, coolant: 83, oil: 102, fuel: 63 });
+  assert.deepEqual(driverHud.sample({ airspeed: -5, gearIndex: -1, rpmTacho: 0, watertemp: 0, oiltemp: 0 }),
+    { speed: 11, gear: 'R', rpm: 0, revs: 0, coolant: null, oil: null, fuel: null });
+});
+
+test('tinnitus uses the selected volume and cancels playback when disabled', async () => {
+  let resolveBuffer;
+  let starts = 0;
+  const gains = [];
+  const audio = {
+    currentTime: 1, state: 'running', destination: {},
+    createGain: () => ({
+      connect() {},
+      gain: { cancelScheduledValues() {}, setTargetAtTime: (target) => gains.push(target) }
+    }),
+    createBufferSource: () => ({ connect() {}, start: () => { starts++; } })
+  };
+  const scope = { realisticMode: true, injuryTinnitus: { enabled: true, volume: 70 } };
+  const context = vm.createContext({
+    scope, ringingFraction: 1, ringingGainNode: null, ringingSourceNode: null, ringingAudioCtx: audio,
+    simPaused: false, RINGING_TONE_PEAK_GAIN: 0.5, gameMasterVolume: 0.8,
+    ensureRingingAudioContext: () => audio,
+    loadRingingBuffer: () => new Promise(resolve => { resolveBuffer = resolve; }),
+    stopRingingTone() { context.tinnitusLoad = null; context.ringingSourceNode = null; context.ringingGainNode = null; }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/tinnitus-integration.js'), 'utf8'), context);
+  context.startRingingTone();
+  scope.injuryTinnitus.enabled = false;
+  context.updateRingingGain(1);
+  resolveBuffer({});
+  await Promise.resolve();
+  assert.equal(starts, 0);
+
+  scope.injuryTinnitus.enabled = true;
+  context.updateRingingGain(1);
+  resolveBuffer({});
+  await Promise.resolve();
+  assert.equal(starts, 1);
+  assert.equal(gains.at(-1), 0.28);
+  context.simPaused = true;
+  context.updateRingingGain(1);
+  assert.equal(gains.at(-1), 0);
+  scope.injuryTinnitus.enabled = false;
+  context.updateRingingGain(1);
+  assert.equal(context.ringingSourceNode, null);
 });
 
 test('age and weight can be edited independently and queue during an incident', () => {

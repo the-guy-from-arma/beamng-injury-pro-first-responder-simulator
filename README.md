@@ -1,6 +1,6 @@
 # BeamNG Injury Effects
 
-BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamng.com/resources/injury-mod.39155/). It adds editable occupant ages and weights, a cockpit windshield effect, and an injury pulse. It also fixes Escape navigation and clears the cached injury report when the vehicle resets.
+BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamng.com/resources/injury-mod.39155/). It adds editable occupant ages and weights, peripheral injury splatter, timed blackouts, adjustable tinnitus audio, and a driving HUD. It also fixes Escape navigation and clears the cached injury report when the vehicle resets.
 
 ## Install on Windows
 
@@ -14,7 +14,7 @@ BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamn
 
    If BeamNG uses a custom user folder, pass its location with `-UserFolder 'D:\BeamNG\current'`. If you have multiple Injury Mod ZIPs, pass the exact file with `-BaseArchive 'D:\Mods\Injury_Mod.zip'`.
 4. Launch BeamNG. If it is already running in Freeroam, press **F5** to refresh the UI.
-5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. To enable the graphic cockpit effects, open **Injury settings** and check **Cockpit blood and tissue effects**. The installer also accepts `-EnableGraphicEffects` to start with the effects enabled for a fresh profile. The pulse has its own toggle.
+5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. Open **Injury settings** to control the corner splatter, pulse, ringing, and ringing volume. The installer accepts `-EnableGraphicEffects` to enable splatter on a fresh profile.
 
 The installer uses the Injury Mod already on your computer. It applies two local UI overrides, installs a vehicle repair listener, and backs up existing loose overrides. It preserves your seat hardware controls and uses saved preset values as defaults where available.
 
@@ -22,13 +22,13 @@ The installer uses the Injury Mod already on your computer. It applies two local
 
 Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, including tenths of a kilogram. The values are independent. When the vehicle has no active incident, the next crash uses the new values. Edits during an incident take effect after a vehicle reset. Age and weight are game inputs. Child-seat geometry and age-specific injury calibration depend on the upstream simulator.
 
-Repair and vehicle reset clear the active injury simulation, cached occupant report, cockpit effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
+Repair and vehicle reset clear the active injury simulation, cached occupant report, injury effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
 
-## Cockpit visuals
+## Injury effects and telemetry
 
-A validated frontal impact with a simulated head or face injury can leave dark blood on the windshield. Stronger impacts add spray, wet highlights, and runoff, with tissue fragments reserved for severe adult head injuries. The effect accumulates over successive qualifying crashes, follows the driver's cockpit view, and clears when the vehicle is reset or changed.
+A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In Realistic Mode, unconsciousness blacks out the screen until the simulation regains consciousness. The high-pitched ringing uses the installed Injury Mod's tinnitus sound with a separate toggle and volume.
 
-The windshield effect is a screen-space layer approximating the glass in the driver camera. Placement varies with impact direction and steering position. It does not track individual windshield mesh geometry or appear on the exterior camera. The pulse follows simulated pain and blood loss and pauses with the game.
+The driving HUD sits below the minimap and displays MPH, current gear, RPM, coolant, oil, and fuel from BeamNG's vehicle electrics. A dash indicates an unavailable channel. Very short layouts can place it alongside the minimap to preserve legibility.
 
 ## Uninstall
 

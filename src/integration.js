@@ -70,35 +70,47 @@
         scope.injuryEffectsOccupants[key][field] = validateOccupantInput(key, field, savedOccupants[key][field]);
       };
 
-      var windshieldEffects = injuryEffectsApi.addEffects(portalRoot);
-      var inInjuryEffectsCockpit = false;
-      scope.$on('onCameraNameChanged', function (event, data) {
-        inInjuryEffectsCockpit = !!(data && data.name === 'driver');
-      });
-      scope.$on('BeamNGInjuryEffectsCamera', function (event, firstPerson) {
-        inInjuryEffectsCockpit = firstPerson === true;
-      });
-      if (window.bngApi && typeof window.bngApi.engineLua === 'function') {
-        window.bngApi.engineLua("guihooks.trigger('BeamNGInjuryEffectsCamera', core_camera.getActiveCamName(0) == 'driver' and not commands.isFreeCamera())");
+      var tinnitusKey = 'beamngInjuryEffects.tinnitus.v1';
+      var savedTinnitus = injuryEffectsApi.readPreference(injuryEffectsStorage, tinnitusKey, {}) || {};
+      scope.injuryTinnitus = {
+        enabled: savedTinnitus.enabled !== false,
+        volume: Number.isFinite(savedTinnitus.volume) ? Math.max(0, Math.min(100, savedTinnitus.volume)) : 70
+      };
+      function saveTinnitus() {
+        injuryEffectsApi.savePreference(injuryEffectsStorage, tinnitusKey, scope.injuryTinnitus);
+        updateRingingGain(ringingFraction);
       }
+      scope.injuryEffectsToggleTinnitus = function () {
+        scope.injuryTinnitus.enabled = !scope.injuryTinnitus.enabled;
+        saveTinnitus();
+      };
+      scope.injuryEffectsAdjustTinnitus = function (step) {
+        scope.injuryTinnitus.volume = Math.max(0, Math.min(100, scope.injuryTinnitus.volume + step));
+        saveTinnitus();
+      };
+
+      var injuryVisuals = injuryEffectsApi.addEffects(portalRoot);
       scope.injuryEffectsSaveGraphics = function () {
         injuryEffectsApi.savePreference(injuryEffectsStorage, effectStorageKey, scope.injuryEffectsOptions);
-        if (!scope.injuryEffectsOptions.enabled) windshieldEffects.clear();
-        else if (!scope.injuryEffectsOptions.pulse) windshieldEffects.pulse('', '', 0);
+        if (!scope.injuryEffectsOptions.enabled) injuryVisuals.clear();
+        else if (!scope.injuryEffectsOptions.pulse) injuryVisuals.pulse('', '', 0);
       };
 
       scope.$watchGroup([
         function () {
-          return scope.injuryEffectsOptions.enabled && (typeof scope.inDriverCamera === 'boolean'
-            ? scope.inDriverCamera : inInjuryEffectsCockpit) &&
+          return scope.injuryEffectsInGame !== false && scope.injuryEffectsOptions.enabled &&
             !scope.fullscreen && !scope.settingsOpen && !scope.seatPanelOpen &&
             !scope.responseSettingsOpen && (!scope.deathFadeActive || scope.deathScreenDismissed) &&
             !scope.unconsciousFadeVisible;
         },
-        function () { return simPaused; }
-      ], function (state) { windshieldEffects.view(state[0], state[1]); });
+        function () { return simPaused; },
+        function () {
+          return scope.injuryEffectsInGame !== false && injuryEffectsApi.blackoutActive(scope)
+            ? scope.blackoutFraction() : 0;
+        }
+      ], function (state) { injuryVisuals.view(state[0], state[1], state[2]); });
 
-      scope.$on('$destroy', function () { windshieldEffects.destroy(); });
+      scope.$on('$destroy', function () { injuryVisuals.destroy(); });
 
       function clearInjuryEffectsReport() {
         lastFullReport = null;
@@ -106,7 +118,7 @@
         lastOccupantStateEventMeta = [];
         scope.selectedReportSeat = null;
         dropHeldTimers();
-        windshieldEffects.clear();
+        injuryVisuals.clear();
       }
 
       function clearInjuryEffectsResponse() {
@@ -131,7 +143,7 @@
         var events = result.report.events || [];
         var start = Math.max(0, events.length - result.newEventCount);
         for (var index = start; index < events.length; index++) {
-          windshieldEffects.add(injuryEffectsApi.impactMark(
+          injuryVisuals.add(injuryEffectsApi.impactMark(
             events[index], sessionEventMeta[index], activeOccupants.driver.age, scope.driverOnRight
           ));
         }
@@ -140,7 +152,7 @@
       function updateInjuryPulse(report) {
         if (!scope.injuryEffectsOptions.enabled || !scope.injuryEffectsOptions.pulse) return;
         var effects = report.systemicEffects || {};
-        windshieldEffects.pulse(
+        injuryVisuals.pulse(
           effects.pain && effects.pain.level,
           effects.bloodLoss && effects.bloodLoss.level,
           scope.patientBleedMlMin
