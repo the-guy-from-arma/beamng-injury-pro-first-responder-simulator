@@ -16,13 +16,13 @@ BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamn
 4. Launch BeamNG. If it is already running in Freeroam, press **F5** to refresh the UI.
 5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. To enable the graphic cockpit effects, open **Injury settings** and check **Cockpit blood and tissue effects**. The installer also accepts `-EnableGraphicEffects` to start with the effects enabled for a fresh profile. The pulse has its own toggle.
 
-The installer uses the Injury Mod already on your computer. It applies two local UI overrides, backs up existing loose overrides, and leaves the original mod ZIP in place. It preserves your seat hardware controls and uses saved preset values as defaults where available.
+The installer uses the Injury Mod already on your computer. It applies two local UI overrides, installs a vehicle repair listener, and backs up existing loose overrides. It preserves your seat hardware controls and uses saved preset values as defaults where available.
 
 ## Occupant profiles
 
 Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, including tenths of a kilogram. The values are independent. When the vehicle has no active incident, the next crash uses the new values. Edits during an incident take effect after a vehicle reset. Age and weight are game inputs. Child-seat geometry and age-specific injury calibration depend on the upstream simulator.
 
-Resetting the vehicle clears the active injury simulation, cached occupant report, cockpit effects, and emergency response where installed. Saved settings and lifetime crash statistics are retained.
+Repair and vehicle reset clear the active injury simulation, cached occupant report, cockpit effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
 
 ## Cockpit visuals
 
@@ -32,7 +32,7 @@ The windshield effect is a screen-space layer approximating the glass in the dri
 
 ## Uninstall
 
-Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFolder` if you supplied one. It restores the previous UI overrides from `injury-effects-backup`, or removes the overrides it created for a stock ZIP install. Then reload the UI with **F5**. The script checks for later edits before restoring the backup.
+Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFolder` if you supplied one. It restores the previous UI overrides from `injury-effects-backup`, or removes the overrides it created for a stock ZIP install. Restart BeamNG afterward to unload the repair listener. The script checks for later edits before restoring the backup.
 
 ## Development
 

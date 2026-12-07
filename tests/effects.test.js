@@ -125,3 +125,31 @@ test('reset clears the report cache and active response while preserving respons
   assert.equal(clearCount, 1);
   assert.equal(timerCount, 1);
 });
+
+test('a repair received on HUD remount invalidates the matching report once', () => {
+  const listeners = {};
+  const commands = [];
+  const resets = [];
+  const stash = { 42: { items: ['other car'] }, 97: { items: ['old impact'] } };
+  const context = vm.createContext({
+    window: { bngApi: { engineLua: (command) => commands.push(command) } },
+    scope: { $on: (name, listener) => { listeners[name] = listener; } },
+    staleInstance: () => false,
+    resetIdOf: (data) => Number(data.objID),
+    vehStash: () => stash,
+    replayStore: () => ({ vehId: '97' }),
+    currentVehId: null,
+    resetNowFor: (_, data) => resets.push(data.objID)
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/repair-integration.js'), 'utf8'), context);
+  assert.match(commands[0], /beamngInjuryRepair\.requestState\(\)/);
+
+  const repair = listeners.BeamNGInjuryRepair;
+  repair(null, { objID: 97, serial: 1 });
+  assert.equal(stash[97], undefined);
+  assert.ok(stash[42]);
+  repair(null, { objID: 97, serial: 1 });
+  repair(null, { objID: 42, serial: 2 });
+  assert.equal(stash[42], undefined);
+  assert.deepEqual(resets, [97]);
+});

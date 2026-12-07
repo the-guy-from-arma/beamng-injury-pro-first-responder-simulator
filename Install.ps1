@@ -15,7 +15,14 @@ $appRelative = 'ui/modules/apps/CrashInjuryPro'
 $appFolder = Join-Path $userPath $appRelative
 $backupFolder = Join-Path $userPath 'injury-effects-backup'
 $manifestPath = Join-Path $backupFolder 'install.json'
-$names = @('app.js', 'app.html')
+$uiNames = @('app.js', 'app.html')
+$repairName = 'beamngInjuryRepair.lua'
+$names = $uiNames + $repairName
+$destinations = @{
+    'app.js' = Join-Path $appFolder 'app.js'
+    'app.html' = Join-Path $appFolder 'app.html'
+    $repairName = Join-Path $userPath "lua/ge/extensions/$repairName"
+}
 $marker = 'BEAMNG_INJURY_EFFECTS_V1'
 
 function Get-Hash([string] $Path) {
@@ -51,8 +58,9 @@ function Get-Asset([string] $Name) {
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $manifestPath)) { throw 'No Injury Effects installation backup was found.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    foreach ($name in $names) {
-        $path = Join-Path $appFolder $name
+    $installedNames = @($names | Where-Object { $manifest.files.$_ })
+    foreach ($name in $installedNames) {
+        $path = $destinations[$name]
         $file = $manifest.files.$name
         if (!$file -or !(Test-Path -LiteralPath $path) -or (Get-Hash $path) -ne $file.installedHash) {
             throw "The installed $name changed. The backup is still available under $backupFolder."
@@ -61,8 +69,8 @@ if ($Uninstall) {
             throw "The backup of $name is missing."
         }
     }
-    foreach ($name in $names) {
-        $path = Join-Path $appFolder $name
+    foreach ($name in $installedNames) {
+        $path = $destinations[$name]
         if ($manifest.files.$name.wasLoose) {
             Update-Text $path ([IO.File]::ReadAllText((Join-Path $backupFolder $name)))
         } else {
@@ -70,7 +78,7 @@ if ($Uninstall) {
         }
     }
     Remove-Item -LiteralPath $manifestPath
-    'Injury Effects removed. Reload the BeamNG UI to use the restored files.'
+    'Injury Effects removed. Restart BeamNG to unload the repair integration.'
     return
 }
 
@@ -82,8 +90,8 @@ $source = @{}
 $manifest = @{ files = @{} }
 $archive = $null
 try {
-    foreach ($name in $names) {
-        $path = Join-Path $appFolder $name
+    foreach ($name in $uiNames) {
+        $path = $destinations[$name]
         $wasLoose = Test-Path -LiteralPath $path -PathType Leaf
         $manifest.files[$name] = @{ wasLoose = $wasLoose }
         if ($wasLoose) {
@@ -110,8 +118,12 @@ try {
     if ($archive) { $archive.Dispose() }
 }
 
-if ($names | Where-Object { $source[$_].Contains($marker) }) {
+if ($uiNames | Where-Object { $source[$_].Contains($marker) }) {
     throw 'The injury files already include Injury Effects. Restore the unpatched base files first.'
+}
+$manifest.files[$repairName] = @{ wasLoose = Test-Path -LiteralPath $destinations[$repairName] -PathType Leaf }
+if ($manifest.files[$repairName].wasLoose) {
+    $source[$repairName] = [IO.File]::ReadAllText($destinations[$repairName])
 }
 
 $js = $source['app.js']
@@ -138,6 +150,12 @@ $anchor = '      function resetNow() {'
 $js = Replace-Once $js $anchor ($anchor + "`n        activateSavedOccupants();`n        clearInjuryEffectsResponse();")
 $anchor = '        if (id != null && currentVehId != null && id !== currentVehId) return;'
 $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && currentVehId != null && Number(id) !== Number(currentVehId))) return;'
+$anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
+$js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js'))
+if ($js.Contains("      scope.`$on('CrashEmergencyRadio',function(event,message){")) {
+    $anchor = "      scope.`$on('CrashEmergencyRadio',function(event,message){"
+    $js = Replace-Once $js $anchor ($anchor + "`n        if (!scope.response.active || scope.response.incidentId !== message.incidentId) return;")
+}
 
 $html = $source['app.html']
 $occupants = Get-Asset 'occupant-fields.html'
@@ -159,20 +177,22 @@ $anchor = '    <div class="cip-settings-panel" ng-click="$event.stopPropagation(
 $html = Replace-Once $html $anchor ($anchor + "`n" + (Get-Asset 'graphics-fields.html'))
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
 $js = "// $marker`n" + (Get-Asset 'effects.js') + "`n" + $js
-$modified = @{ 'app.js' = $js; 'app.html' = $html }
+$modified = @{ 'app.js' = $js; 'app.html' = $html; $repairName = Get-Asset $repairName }
 
 [void][IO.Directory]::CreateDirectory($appFolder)
 [void][IO.Directory]::CreateDirectory($backupFolder)
 foreach ($name in $names) {
+    $path = $destinations[$name]
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
     if ($manifest.files[$name].wasLoose) {
-        Copy-Item -LiteralPath (Join-Path $appFolder $name) -Destination (Join-Path $backupFolder $name) -Force
+        Copy-Item -LiteralPath $path -Destination (Join-Path $backupFolder $name) -Force
     }
 }
 
 $written = @()
 try {
     foreach ($name in $names) {
-        $path = Join-Path $appFolder $name
+        $path = $destinations[$name]
         Update-Text $path $modified[$name]
         $written += $name
         $manifest.files[$name].installedHash = Get-Hash $path
@@ -180,7 +200,7 @@ try {
     Update-Text $manifestPath (ConvertTo-Json -InputObject $manifest -Depth 5)
 } catch {
     foreach ($name in $written) {
-        $path = Join-Path $appFolder $name
+        $path = $destinations[$name]
         if ($manifest.files[$name].wasLoose) { Update-Text $path $source[$name] }
         else { Remove-Item -LiteralPath $path }
     }
