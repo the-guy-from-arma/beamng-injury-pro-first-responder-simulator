@@ -1,5 +1,5 @@
-    <div class="injury-analysis-finances" ng-if="fullscreen && injuryReport.tab !== 'occupants' && injuryReport.estimate"
-         ng-init="reportEditor = {}; reportEditor.preLoss = injuryReport.valueOverride">
+    <div class="injury-analysis-finances" ng-if="fullscreen && (injuryReport.tab === 'medical' || injuryReport.tab === 'insurance' || injuryReport.tab === 'repair') && injuryReport.estimate"
+         ng-init="reportEditor = {}; reportEditor.preLoss = injuryReport.valueOverride; reportEditor.salvage = injuryReport.salvage">
       <section ng-if="injuryReport.tab === 'medical'" aria-label="Medical bills">
         <div class="injury-analysis-section-title">
           <div><h2>Medical bills</h2><p>Simulated treatment by occupant · {{ injuryReport.estimate.region.label }} · USD</p></div>
@@ -41,6 +41,31 @@
           <div><span>Patients pay</span><b>{{ injuryReport.estimate.medicalPatient | currency }}</b></div>
           <div><span>Collision insurer pays</span><b>{{ injuryReport.estimate.claim ? (injuryReport.estimate.claim.paid | currency) : '—' }}</b></div>
         </div>
+        <article class="injury-analysis-card" ng-class="{'injury-loss-total': injuryReport.estimate.decision.status === 'total'}">
+          <div class="injury-analysis-card-head"><h3>Vehicle disposition</h3><b>{{ injuryReport.estimate.decision.label }}</b></div>
+          <div class="injury-analysis-options" aria-label="Simulated total-loss rule">
+            <button type="button" ng-click="setInjuryReportRate('lossRule', 'threshold')"
+                    ng-class="{'is-selected': injuryReport.lossRule === 'threshold'}">75% of pre-loss value</button>
+            <button type="button" ng-click="setInjuryReportRate('lossRule', 'salvage')"
+                    ng-class="{'is-selected': injuryReport.lossRule === 'salvage'}">Repair + salvage</button>
+          </div>
+          <form class="injury-analysis-value" ng-if="injuryReport.lossRule === 'salvage'" ng-submit="setInjuryReportSalvage(reportEditor.salvage)">
+            <label>Damaged vehicle salvage value ($) <input type="number" min="0" max="5000000" step="0.01" ng-model="reportEditor.salvage"></label>
+            <button type="submit">Apply salvage value</button>
+          </form>
+          <p ng-if="injuryReport.lossRule === 'threshold'">The example policy compares insurance-market repair costs with 75% of pre-loss vehicle value.</p>
+          <p ng-if="injuryReport.lossRule === 'salvage'">This example compares insurance-market repair costs plus the vehicle’s salvage value with its full pre-loss value.</p>
+          <div class="injury-analysis-overview" ng-if="injuryReport.hasCrash">
+            <div><span>Pre-loss value</span><b>{{ injuryReport.estimate.value.amount === null ? '—' : (injuryReport.estimate.value.amount | currency) }}</b><small>{{ injuryReport.estimate.value.source }}</small></div>
+            <div><span>Insurance-market repairs</span><b>{{ injuryReport.estimate.decision.repair === null ? '—' : (injuryReport.estimate.decision.repair | currency) }}</b></div>
+            <div ng-if="injuryReport.lossRule === 'salvage'"><span>Repair + salvage</span><b>{{ injuryReport.estimate.decision.comparison === null ? '—' : (injuryReport.estimate.decision.comparison | currency) }}</b></div>
+            <div><span>Policy limit</span><b>{{ injuryReport.estimate.decision.limit === null ? '—' : (injuryReport.estimate.decision.limit | currency) }}</b></div>
+          </div>
+          <p ng-if="injuryReport.estimate.decision.reason">{{ injuryReport.estimate.decision.reason }}
+            <span ng-if="injuryReport.estimate.decision.margin !== null">{{ injuryReport.estimate.decision.margin | currency }}
+              {{ injuryReport.estimate.decision.status === 'total' ? 'at or above the limit' : 'below the limit' }}.</span>
+          </p>
+        </article>
         <article class="injury-analysis-card">
           <div class="injury-analysis-card-head"><h3>Health coverage</h3></div>
           <p>{{ injuryReport.estimate.health.deductible | currency:'$':0 }} deductible per occupant, 20% coinsurance, {{ injuryReport.estimate.health.outOfPocketLimit | currency:'$':0 }} modeled out-of-pocket cap.</p>
@@ -60,14 +85,15 @@
         </article>
         <article class="injury-analysis-card">
           <div class="injury-analysis-card-head"><h3>Collision coverage</h3><b ng-if="injuryReport.estimate.claim">{{ injuryReport.estimate.claim.disposition }}</b></div>
-          <p>Collision deductible {{ injuryReport.estimate.auto.deductible | currency:'$':0 }}. The simulated total-loss rule uses 75% of pre-loss value.</p>
+          <p>Collision deductible {{ injuryReport.estimate.auto.deductible | currency:'$':0 }}.
+            <span ng-if="injuryReport.estimate.decision.status === 'total'">The estimate assumes the insurer takes the salvage and pays pre-loss value less the deductible.</span></p>
           <div class="injury-analysis-overview" ng-if="injuryReport.estimate.claim">
             <div><span>Eligible amount</span><b>{{ injuryReport.estimate.claim.eligible | currency }}</b></div>
             <div><span>Deductible applied</span><b>{{ injuryReport.estimate.claim.deductible | currency }}</b></div>
             <div><span>Insurer pays</span><b>{{ injuryReport.estimate.claim.paid | currency }}</b></div>
             <div><span>Owner share</span><b>{{ injuryReport.estimate.claim.owner | currency }}</b></div>
           </div>
-          <p ng-if="!injuryReport.estimate.claim">Collision settlement requires a repair estimate and pre-loss value. You can enter a value under Vehicle repair.</p>
+          <p ng-if="!injuryReport.estimate.claim">A settlement estimate appears after the collision assessment is complete.</p>
         </article>
         <p class="injury-analysis-note">Estimates assume in-network health coverage and an unused individual deductible. Fault, liability, and other parties’ claims are outside this simulation.</p>
       </section>
@@ -100,7 +126,8 @@
             <span>Mechanical {{ injuryReport.estimate.hourly.mechanical | currency:'$':0 }}/hr</span>
             <span>Paint materials {{ injuryReport.estimate.hourly.supplies | currency:'$':0 }}/hr</span>
           </div>
-          <p ng-if="!injuryReport.estimate.shop.available">This vehicle supplied no deformation data for the recorded crash.</p>
+          <p ng-if="!injuryReport.hasCrash">No crash recorded.</p>
+          <p ng-if="injuryReport.hasCrash && !injuryReport.estimate.shop.available">This vehicle supplied no deformation data for the recorded crash.</p>
           <p ng-if="injuryReport.estimate.shop.available && !injuryReport.estimate.shop.rows.length">No billable deformation has been recorded.</p>
           <div class="injury-analysis-table-wrap" ng-if="injuryReport.estimate.shop.rows.length">
             <table>

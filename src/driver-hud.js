@@ -62,28 +62,28 @@
       layout: function (visible) {
         var map = doc.querySelector('[data-app-name="navigation"] .minimap-container');
         var bounds = map && map.getBoundingClientRect();
-        if (!visible || (map && !bounds.width)) {
+        if (!visible) {
           hud.hidden = true;
           return;
         }
         var view = doc.defaultView;
         var left = 16;
-        var width = 278;
+        var width = Math.min(278, Math.max(130, view.innerWidth - 32));
         var top = null;
         if (bounds && bounds.width > 10 && bounds.height > 10) {
           var bottomInfo = map.parentElement.querySelector('.minimap-container-additional-info.bottom');
           var bottom = bottomInfo ? Math.max(bounds.bottom, bottomInfo.getBoundingClientRect().bottom) : bounds.bottom;
-          width = Math.max(205, Math.min(300, Math.round(bounds.width)));
+          width = Math.min(view.innerWidth - 16, Math.max(205, Math.min(300, Math.round(bounds.width))));
           left = Math.max(8, Math.min(view.innerWidth - width - 8, Math.round(bounds.left + (bounds.width - width) / 2)));
           top = Math.round(bottom) + 10;
           if (top + 122 > view.innerHeight) {
             var rightOfMap = Math.ceil(bounds.right) + 10;
-            if (rightOfMap + width > view.innerWidth - 8) {
-              hud.hidden = true;
-              return;
-            }
-            left = rightOfMap;
-            top = null;
+            var leftOfMap = Math.floor(bounds.left) - width - 10;
+            var aboveMap = Math.floor(bounds.top) - 132;
+            if (rightOfMap + width <= view.innerWidth - 8) { left = rightOfMap; top = null; }
+            else if (leftOfMap >= 8) { left = leftOfMap; top = null; }
+            else if (aboveMap >= 8) top = aboveMap;
+            else { left = 8; top = null; }
           }
         }
 

@@ -110,14 +110,14 @@
 
       scope.$watchGroup([
         function () {
-          return scope.injuryDriverView && scope.injuryEffectsInGame !== false && scope.injuryEffectsOptions.enabled &&
+          return !staleInstance() && !scope.injuryReplayPlayback && scope.injuryDriverView && scope.injuryEffectsInGame !== false && scope.injuryEffectsOptions.enabled &&
             !scope.fullscreen && !scope.settingsOpen && !scope.seatPanelOpen &&
             !scope.responseSettingsOpen && (!scope.deathFadeActive || scope.deathScreenDismissed) &&
             !scope.unconsciousFadeVisible;
         },
         function () { return simPaused; },
         function () {
-          return scope.injuryEffectsInGame !== false && injuryEffectsApi.blackoutActive(scope)
+          return !scope.injuryReplayPlayback && scope.injuryEffectsInGame !== false && injuryEffectsApi.blackoutActive(scope)
             ? scope.blackoutFraction() : 0;
         }
       ], function (state) { injuryVisuals.view(state[0], state[1], state[2]); });
@@ -150,7 +150,7 @@
       }
 
       function drawInjuryEffects(result) {
-        if (!scope.injuryEffectsOptions.enabled || cipReplaying || !result ||
+        if (!scope.injuryEffectsOptions.enabled || !result ||
             !result.report || result.newEventCount <= 0) return;
         var events = result.report.events || [];
         var start = Math.max(0, events.length - result.newEventCount);

@@ -1,0 +1,90 @@
+    <section class="injury-monitor" ng-if="fullscreen && injuryReport.tab === 'occupants'" aria-label="Live occupant monitor">
+      <header class="injury-monitor-heading">
+        <div><h2>Occupant monitor</h2><p>Simulated readings from the current crash</p></div>
+        <div class="injury-monitor-controls">
+          <span class="injury-monitor-feed" ng-class="{'is-paused': injuryVitals.paused}"><i></i>{{ injuryVitals.paused ? 'Simulation paused' : 'Live simulation' }}</span>
+          <button type="button" class="injury-monitor-button" ng-click="toggleInjuryVitalsHud()"
+                  ng-attr-aria-pressed="{{ injuryVitals.hud }}">{{ injuryVitals.hud ? 'Cockpit monitor on' : 'Cockpit monitor off' }}</button>
+        </div>
+      </header>
+      <nav class="injury-monitor-seats" aria-label="Select an occupant">
+        <button type="button" ng-repeat="seat in reportSeats track by seat.key" ng-click="selectInjuryMonitorSeat(seat.key)"
+                ng-attr-aria-pressed="{{ injuryVitals.seat.key === seat.key }}"
+                ng-class="['monitor-' + injuryVitals.bySeat[seat.key].status, {'is-selected': injuryVitals.seat.key === seat.key}]">
+          <span>{{ seat.label }}</span><b>{{ seat.dead ? 'Deceased' : (seat.stateText || 'Monitoring') }}</b>
+          <small ng-if="!seat.dead">{{ injuryVitals.bySeat[seat.key].pulse }} bpm <span aria-hidden="true">·</span> {{ injuryVitals.bySeat[seat.key].oxygen | number:0 }}% SpO₂</small>
+          <small ng-if="seat.dead">No pulse</small>
+        </button>
+      </nav>
+      <div class="injury-monitor-layout" ng-if="injuryVitals.current" ng-init="vitals = injuryVitals">
+        <article class="injury-monitor-panel" ng-class="'monitor-' + vitals.current.status" aria-label="Vital signs">
+          <div class="injury-monitor-patient">
+            <div><h3>{{ vitals.seat.label }}</h3><p>{{ vitals.seat.restraintLabel }} · {{ injuryReportProfile(vitals.seat.key).age }} yr · {{ injuryReportProfile(vitals.seat.key).massKg | number:1 }} kg</p></div>
+            <strong>{{ vitals.seat.dead ? 'Deceased' : (vitals.current.status === 'critical' ? 'Critical' : (vitals.current.status === 'watch' ? 'Needs monitoring' : 'Vitals stable')) }}</strong>
+          </div>
+          <div class="injury-monitor-screen">
+            <canvas class="injury-monitor-waveforms" width="720" height="246" aria-label="Simulated pulse, oxygen plethysmography and respiratory waveforms" role="img"></canvas>
+            <div class="injury-monitor-readouts">
+              <div><span>Pulse</span><b>{{ vitals.current.pulse }}</b><small>bpm</small></div>
+              <div><span>SpO₂</span><b>{{ vitals.current.oxygen === null ? '—' : (vitals.current.oxygen | number:0) }}</b><small>%</small></div>
+              <div><span>Breathing</span><b>{{ vitals.current.respiration }}</b><small>breaths/min</small></div>
+            </div>
+          </div>
+          <div class="injury-monitor-circulation">
+            <div class="injury-monitor-blood" ng-if="vitals.current.baselineMl !== null">
+              <div><span>Estimated blood remaining</span><b>{{ vitals.current.remainingMl === null ? '—' : (vitals.current.remainingMl | number:0) + ' mL' }}</b></div>
+              <div class="injury-monitor-meter" role="progressbar" aria-label="Estimated blood volume remaining"
+                   aria-valuemin="0" aria-valuemax="100" ng-attr-aria-valuenow="{{ vitals.current.bloodShare * 100 | number:0 }}">
+                <span ng-style="{'width': (vitals.current.bloodShare * 100) + '%'}"></span>
+              </div>
+              <small>{{ vitals.current.bloodShare * 100 | number:0 }}% of estimated starting volume</small>
+            </div>
+            <div><span>Blood lost</span><b>{{ vitals.current.lostMl | number:0 }} mL</b></div>
+            <div><span>Active bleeding</span><b>{{ vitals.current.bleed | number:0 }} mL/min</b></div>
+          </div>
+          <p class="injury-monitor-caption">Blood loss follows the injury simulation. Pulse, SpO₂, breathing rate and the waveforms are modeled from the occupant’s condition.</p>
+        </article>
+
+        <article class="injury-monitor-panel" aria-label="Occupant condition">
+          <div class="injury-monitor-patient">
+            <div><h3>Current condition</h3><p>{{ vitals.seat.stateText || 'Monitoring' }}</p></div>
+          </div>
+          <p class="injury-monitor-outcome" ng-if="vitals.seat.deathCause">{{ vitals.seat.deathCause }}</p>
+          <div class="injury-monitor-scores" ng-if="!vitals.seat.dead">
+            <div ng-if="vitals.seat.survivalPercent !== null"><span>Modeled survival</span><b>{{ vitals.seat.survivalPercent | number:0 }}%</b></div>
+            <div ng-if="vitals.seat.iss !== null"><span>Injury Severity Score</span><b>{{ vitals.seat.iss }}</b></div>
+            <div ng-if="vitals.seat.peakG"><span>Estimated seat load</span><b>{{ vitals.seat.peakG }} g</b></div>
+            <div ng-if="vitals.seat.careTime.hospitalDays > 0"><span>Estimated hospital stay</span><b>{{ vitals.seat.careTime.hospitalDays }} d</b></div>
+            <div ng-if="vitals.seat.careTime.hours > 0"><span>Estimated recovery</span><b>{{ formatCareTime(vitals.seat.careTime) }}</b></div>
+          </div>
+          <p class="injury-monitor-caption" ng-if="!vitals.seat.condition.length">No abnormal findings recorded for this occupant.</p>
+          <dl class="injury-monitor-conditions">
+            <div ng-repeat="condition in vitals.seat.condition track by condition.key" ng-class="'condition-' + condition.tint">
+              <dt>{{ condition.label }}</dt><dd><b>{{ condition.levelText }}</b><span>{{ condition.plainDescription }}</span></dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="injury-monitor-panel injury-monitor-findings" aria-label="Injury findings">
+          <div class="injury-monitor-patient">
+            <div><h3>Injury findings</h3><p>{{ vitals.seat.injuries.length }} recorded for {{ vitals.seat.label | lowercase }}</p></div>
+          </div>
+          <p class="injury-monitor-caption" ng-if="!vitals.seat.injuries.length">No injuries recorded.</p>
+          <div class="injury-monitor-finding-list">
+            <section class="injury-monitor-finding" ng-repeat="injury in vitals.seat.injuries track by injury.id"
+                     ng-style="{'border-left-color': injury.tintBorder}">
+              <span class="cip-injury-glyph" ng-bind-html="injury.glyphHtml"></span>
+              <div>
+                <h4>{{ injury.title }}</h4>
+                <span class="injury-monitor-severity" ng-style="{'background-color': injury.tintBg}">{{ injury.severityWord }} · AIS {{ injury.aisSeverity }}</span>
+                <p>{{ injury.plainDescription || injury.clinicalDescription }}</p>
+                <small ng-if="injury.cause">{{ injury.cause }}</small>
+                <details ng-if="injury.clinicalDescription && injury.plainDescription">
+                  <summary>Clinical description</summary><p>{{ injury.clinicalDescription }}</p>
+                </details>
+              </div>
+            </section>
+          </div>
+        </article>
+      </div>
+    </section>

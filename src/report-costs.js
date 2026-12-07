@@ -88,7 +88,7 @@
   }
 
   function getValue(vehicle, override) {
-    if (Number.isFinite(override) && override > 0) return { amount: USD(override), source: 'Entered pre-loss value' };
+    if (Number.isFinite(override) && USD(override) > 0) return { amount: USD(override), source: 'Entered pre-loss value' };
     if (isCivic(vehicle)) return { amount: CIVIC.value, source: CIVIC.source };
     if (vehicle && Number.isFinite(vehicle.gameValue) && vehicle.gameValue > 0)
       return { amount: USD(vehicle.gameValue), source: 'BeamNG configuration value' };
@@ -158,12 +158,38 @@
     return { available: true, rows: rows, total: sum(rows, 'amount') };
   }
 
-  function collision(shop, eligible, value, policy) {
-    if (shop === null || eligible === null) return null;
-    if (shop === 0) return { disposition: 'No repair items', eligible: 0, deductible: 0, paid: 0, owner: 0 };
-    if (value === null) return null;
-    var totalLoss = eligible >= value * policy.totalLossShare;
-    var base = totalLoss ? value : Math.min(eligible, shop);
+  function totalLossDecision(repairAmount, value, rule, salvageInput, policy, incident) {
+    var salvageRule = rule === 'salvage';
+    var salvage = Number.isFinite(salvageInput) && salvageInput >= 0 ? USD(salvageInput) : null;
+    var limit = value === null ? null : USD(value * (salvageRule ? 1 : policy.totalLossShare));
+    var comparison = repairAmount === null || (salvageRule && salvage === null)
+      ? null : USD(repairAmount + (salvageRule ? salvage : 0));
+    var decision = {
+      status: 'pending', label: 'Estimate pending', repair: repairAmount, limit: limit,
+      comparison: comparison, repairShare: value > 0 && repairAmount !== null ? repairAmount / value : null,
+      salvage: salvage, margin: null
+    };
+    if (incident === false) return Object.assign(decision, { status: 'idle', label: 'No crash recorded' });
+    if (repairAmount === null) { decision.reason = 'This crash supplied no deformation measurements for pricing.'; return decision; }
+    if (repairAmount === 0) return Object.assign(decision, { status: 'clear', label: 'No billable damage',
+      reason: 'The recorded deformation produced no priced repair operations.' });
+    if (value === null) { decision.reason = 'Enter a pre-loss value under Vehicle repair to complete the assessment.'; return decision; }
+    if (salvageRule && (salvage === null || salvage > value)) {
+      decision.reason = 'Enter a salvage value between $0 and the pre-loss value.';
+      return decision;
+    }
+    var totalLoss = comparison >= limit;
+    return Object.assign(decision, { status: totalLoss ? 'total' : 'repair',
+      label: totalLoss ? 'Total loss' : 'Repairable under this policy',
+      margin: USD(Math.abs(comparison - limit)),
+      reason: totalLoss ? 'The assessed cost meets or exceeds the policy limit.' : 'The assessed cost falls below the policy limit.' });
+  }
+
+  function collision(shop, value, policy, decision) {
+    if (decision.status === 'idle' || decision.status === 'pending') return null;
+    if (decision.status === 'clear') return { disposition: 'No repair items', eligible: 0, deductible: 0, paid: 0, owner: 0 };
+    var totalLoss = decision.status === 'total';
+    var base = totalLoss ? value : Math.min(decision.repair, shop);
     var deductible = Math.min(base, policy.deductible);
     return {
       disposition: totalLoss ? 'Simulated total loss' : 'Repair estimate',
@@ -180,11 +206,12 @@
     var shop = repair(input.crush, vehicle, hourly);
     var market = input.labor === 'retail' ? repair(input.crush, vehicle, LABOR.market) : shop;
     var value = getValue(vehicle, input.valueOverride);
+    var decision = totalLossDecision(market.total, value.amount, input.lossRule, input.salvage, AUTO, input.hasCrash);
     return {
       region: region, hourly: hourly, bills: bills, medicalBilled: sum(bills, 'billed'), medicalAllowed: sum(bills, 'allowed'),
       medicalAdjustment: sum(bills, 'adjustment'), medicalPatient: sum(bills, 'patient'), medicalPaid: sum(bills, 'paid'),
-      health: HEALTH, auto: AUTO, shop: shop, market: market, value: value,
-      claim: collision(shop.total, market.total, value.amount, AUTO)
+      health: HEALTH, auto: AUTO, shop: shop, market: market, value: value, decision: decision,
+      claim: collision(shop.total, value.amount, AUTO, decision)
     };
   }
 

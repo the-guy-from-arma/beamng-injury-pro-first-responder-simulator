@@ -5,3 +5,16 @@
       <div><span>Vehicle peak force</span><b>{{ injuryReport.peakG > 0 ? (injuryReport.peakG | number:0) + ' g' : '—' }}</b></div>
       <div><span>Impact speed change</span><b>{{ injuryReport.impactMph > 0 ? injuryReport.impactMph + ' mph' : '—' }}</b></div>
     </div>
+    <section class="injury-loss-summary" aria-label="Vehicle disposition"
+             ng-if="fullscreen && injuryReport.tab === 'occupants' && injuryReport.estimate"
+             ng-class="{'is-total': injuryReport.estimate.decision.status === 'total'}">
+      <div>
+        <h2>Collision assessment</h2>
+        <strong>{{ injuryReport.estimate.decision.label }}</strong>
+        <p ng-if="injuryReport.estimate.decision.repairShare !== null">
+          Insurance-market repair is {{ injuryReport.estimate.decision.repairShare * 100 | number:1 }}% of pre-loss value.
+        </p>
+        <p ng-if="injuryReport.estimate.decision.reason">{{ injuryReport.estimate.decision.reason }}</p>
+      </div>
+      <button type="button" ng-click="selectInjuryReportTab('insurance')">View insurance decision</button>
+    </section>

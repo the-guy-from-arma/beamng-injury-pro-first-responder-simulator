@@ -159,9 +159,11 @@ test('age and weight can be edited independently and queue during an incident', 
   const result = { report: { events: [headImpact] }, newEventCount: 1 };
   context.drawInjuryEffects(result);
   context.drawInjuryEffects({ ...result, newEventCount: 0 });
+  assert.equal(marks.length, 1);
   context.cipReplaying = true;
   context.drawInjuryEffects(result);
-  assert.equal(marks.length, 1);
+  assert.equal(marks.length, 2);
+  assert.deepEqual(marks[0], marks[1]);
   assert.equal(marks[0].fragments, true);
 });
 

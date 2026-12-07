@@ -1,0 +1,76 @@
+    <section class="injury-analysis-finances" ng-if="fullscreen && injuryReport.tab === 'reconstruction'"
+             ng-init="model = injuryReport.reconstruction" aria-label="Crash reconstruction">
+      <div class="injury-analysis-section-title">
+        <div><h2>Crash reconstruction</h2><p>Vehicle-relative impact directions and measured deformation</p></div>
+        <div class="injury-analysis-options" aria-label="Diagram view">
+          <button type="button" ng-click="setReconstructionView('top')" ng-attr-aria-pressed="{{ model.view === 'top' }}"
+                  ng-class="{'is-selected': model.view === 'top'}">Top view</button>
+          <button type="button" ng-click="setReconstructionView('side')" ng-attr-aria-pressed="{{ model.view === 'side' }}"
+                  ng-class="{'is-selected': model.view === 'side'}">Side view</button>
+        </div>
+      </div>
+      <div class="injury-reconstruction-layout">
+        <article class="injury-analysis-card injury-reconstruction-figure">
+          <div class="injury-analysis-options injury-structure-options" aria-label="Damage data layer">
+            <button type="button" ng-click="setInjuryStructureLayer('zones')" ng-class="{'is-selected': model.layer === 'zones'}"
+                    ng-attr-aria-pressed="{{ model.layer === 'zones' }}">Crush zones</button>
+            <button type="button" ng-click="setInjuryStructureLayer('structure')" ng-class="{'is-selected': model.layer === 'structure'}"
+                    ng-attr-aria-pressed="{{ model.layer === 'structure' }}">BeamNG structure</button>
+            <button type="button" ng-if="model.layer === 'structure'" ng-click="requestInjuryStructure()"
+                    ng-disabled="model.loadingStructure">{{ model.loadingStructure ? 'Reading beams…' : 'Refresh structure' }}</button>
+          </div>
+          <p class="injury-analysis-note" ng-if="model.layer === 'structure' && !model.structure && !model.loadingStructure">Structure snapshot unavailable. The diagram shows the crash’s recorded crush zones.</p>
+          <canvas class="injury-reconstruction-diagram" width="590" height="345" role="img"
+                  ng-attr-aria-label="{{ model.view === 'top' ? 'Top view' : 'Side view' }}. {{ model.events.length ? 'Impact direction from the ' + model.events[model.impact].direction : 'No measured impact direction available' }}."></canvas>
+          <div class="injury-reconstruction-legend">
+            <span><i class="injury-force-key"></i> Inferred force direction</span>
+            <span ng-if="model.view === 'top' && (model.layer === 'zones' || !model.structure)"><i class="injury-crush-key"></i> Recorded deformation across the crash</span>
+            <span ng-if="model.layer === 'structure' && model.structure"><i class="injury-bent-key"></i> Deformed beam</span>
+            <span ng-if="model.layer === 'structure' && model.structure"><i class="injury-failed-key"></i> Broken beam</span>
+            <span ng-if="model.view === 'side'">Side view shows longitudinal and vertical force</span>
+          </div>
+          <div class="injury-analysis-overview injury-structure-counts" ng-if="model.layer === 'structure' && model.structure">
+            <div><span>Beams checked</span><b>{{ model.structure.total | number:0 }}</b></div>
+            <div><span>Deformed</span><b>{{ model.structure.deformed | number:0 }}</b></div>
+            <div><span>Broken</span><b>{{ model.structure.broken | number:0 }}</b></div>
+          </div>
+        </article>
+        <article class="injury-analysis-card injury-reconstruction-events">
+          <div class="injury-analysis-card-head"><h3>Impact sequence</h3><b>{{ model.events.length }} detected</b></div>
+          <p ng-if="!model.events.length">No usable impact pulses are available. Recorded deformation can still appear in the top view.</p>
+          <div ng-if="model.events.length">
+            <div class="injury-analysis-overview" ng-repeat="event in [model.events[model.impact]] track by event.id">
+              <div><span>Incoming direction</span><b>{{ event.direction }}</b>
+                <small ng-if="event.bearing !== null">{{ event.bearing | number:0 }}° clockwise from the nose</small></div>
+              <div><span>Estimated speed change</span><b>{{ event.mph | number:1 }} mph</b><small>{{ event.durationMs }} ms pulse</small></div>
+              <div><span>Filtered peak acceleration</span><b>{{ event.peakG | number:1 }} g</b></div>
+            </div>
+            <div class="injury-analysis-options" ng-if="model.events.length > 1">
+              <button type="button" ng-click="setReconstructionImpact(model.impact - 1)" ng-disabled="model.impact === 0">Previous</button>
+              <button type="button" ng-click="toggleReconstructionPlayback()">{{ model.playing ? 'Pause sequence' : 'Play sequence' }}</button>
+              <button type="button" ng-click="setReconstructionImpact(model.impact + 1)" ng-disabled="model.impact === model.events.length - 1">Next</button>
+            </div>
+            <ol class="injury-reconstruction-list">
+              <li ng-repeat="event in model.events track by event.id">
+                <button type="button" ng-click="setReconstructionImpact($index)"
+                        ng-class="{'is-selected': model.impact === $index}" ng-attr-aria-pressed="{{ model.impact === $index }}">
+                  <span>Impact {{ event.id }} · {{ event.direction }}</span><small>Capture {{ event.capture }} · +{{ event.offsetMs }} ms</small>
+                </button>
+              </li>
+            </ol>
+          </div>
+        </article>
+      </div>
+      <article class="injury-analysis-card" ng-if="model.zones.length">
+        <div class="injury-analysis-card-head"><h3>Measured deformation by zone</h3></div>
+        <ul class="injury-reconstruction-zones" aria-label="Zones with at least 2 centimeters of deformation">
+          <li ng-repeat="zone in model.zones track by zone.key"><span>{{ zone.label }}</span><b>{{ zone.cm }} cm</b></li>
+        </ul>
+      </article>
+      <p class="injury-analysis-note">Arrows show estimated force in the vehicle’s frame of reference. The structure snapshot uses BeamNG’s beam damage data at the time of inspection. Colored beams are drawn in their original locations.</p>
+      <article class="injury-analysis-card">
+        <div class="injury-analysis-card-head"><h3>Scene replay</h3>
+          <button type="button" ng-click="selectInjuryReportTab('replay')">Replay controls</button></div>
+        <p>Start a native recording before driving to watch the full scene from different cameras.</p>
+      </article>
+    </section>

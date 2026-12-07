@@ -1,0 +1,59 @@
+    <section class="injury-analysis-finances injury-native-replay __REPLAY_CLASS__" ng-if="__REPLAY_SHOW__"
+             aria-label="BeamNG replay controls">
+      <div class="injury-analysis-section-title">
+        <div><h2>BeamNG replay</h2><p ng-if="injuryReplay.state === 'recording'">{{ injuryReplay.afterImpact ? 'Impact detected · recording aftermath' : (injuryReplay.armed ? 'Armed for the next impact' : 'Recording') }}</p>
+          <p ng-if="injuryReplay.state === 'playback'">{{ injuryReplay.filename }}</p></div>
+        <button type="button" ng-click="runInjuryReplay('library')">Open native menu</button>
+      </div>
+      <p class="injury-native-replay-error" role="status" ng-if="injuryReplay.error">{{ injuryReplay.error }}</p>
+      <div ng-if="injuryReplay.state === 'inactive'">
+        <div class="injury-analysis-options">
+          <button type="button" ng-click="runInjuryReplay('start')">Start recording</button>
+          <button type="button" ng-click="runInjuryReplay('arm', injuryReplay.postRoll)">Record next crash</button>
+        </div>
+        <label class="injury-native-replay-after">Seconds saved after impact
+          <input type="number" ng-model="injuryReplay.postRoll" min="3" max="20" step="1">
+        </label>
+      </div>
+      <div class="injury-analysis-options" ng-if="injuryReplay.state === 'recording'">
+        <button type="button" ng-click="runInjuryReplay('save')">Stop and save recording</button>
+      </div>
+      <div class="injury-native-replay-library" ng-if="injuryReplay.state === 'inactive'">
+        <label>Saved replays
+          <select ng-model="injuryReplay.selected" ng-options="file.filename as file.displayName for file in injuryReplay.files">
+            <option value="">No replay selected</option>
+          </select>
+        </label>
+        <div class="injury-analysis-options">
+          <button type="button" ng-click="runInjuryReplay('watch', injuryReplay.selected)" ng-disabled="!injuryReplay.selected">Watch in BeamNG</button>
+          <button type="button" ng-click="refreshInjuryReplays()">Refresh</button>
+        </div>
+        <p ng-if="!injuryReplay.files.length">Start recording before driving to capture the crash from start to finish.</p>
+      </div>
+      <div ng-if="injuryReplay.state === 'playback'">
+        <label class="injury-native-replay-seek">Position
+          <input class="injury-native-replay-slider" type="range" min="0" max="1" step=".001"
+                 ng-attr-value="{{ injuryReplay.position }}">
+          <span>{{ injuryReplay.positionSeconds | number:1 }} / {{ injuryReplay.totalSeconds | number:1 }} s</span>
+        </label>
+        <div class="injury-analysis-options">
+          <button type="button" ng-click="runInjuryReplay('pause')">{{ injuryReplay.paused ? 'Play' : 'Pause' }}</button>
+          <button type="button" ng-click="runInjuryReplay('jump', -5)">−5 s</button>
+          <button type="button" ng-click="runInjuryReplay('jump', 5)">+5 s</button>
+          <button type="button" ng-click="runInjuryReplay('frame', -1)" title="Previous frame">Prev frame</button>
+          <button type="button" ng-click="runInjuryReplay('frame', 1)" title="Next frame">Next frame</button>
+          <button type="button" ng-click="runInjuryReplay('stop')">Exit replay</button>
+        </div>
+        <div class="injury-native-replay-angles">
+          <label>Speed
+            <select ng-model="injuryReplay.speed" ng-options="speed as (speed + '×') for speed in injuryReplay.speeds"
+                    ng-change="runInjuryReplay('speed', injuryReplay.speed)"></select>
+          </label>
+          <div class="injury-analysis-options" aria-label="Replay camera">
+            <button type="button" ng-click="runInjuryReplay('camera', 'orbit')">Orbit</button>
+            <button type="button" ng-click="runInjuryReplay('camera', 'cockpit')">Cockpit</button>
+            <button type="button" ng-click="runInjuryReplay('camera', 'free')">Free camera</button>
+          </div>
+        </div>
+      </div>
+    </section>

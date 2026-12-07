@@ -89,7 +89,7 @@
       }
 
       function updateRingingGain(fraction) {
-        if (!scope.injuryDriverView || !scope.injuryTinnitus.enabled || !scope.injuryTinnitus.volume || scope.deathFadeActive) {
+        if (!scope.injuryDriverView || scope.injuryReplayPlayback || !scope.injuryTinnitus.enabled || !scope.injuryTinnitus.volume || scope.deathFadeActive) {
           stopTinnitusPreview();
           stopRingingTone();
           return;

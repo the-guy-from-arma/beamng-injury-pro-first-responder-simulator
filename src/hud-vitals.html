@@ -1,0 +1,11 @@
+    <section class="injury-monitor-hud" aria-label="Driver vital signs"
+             ng-if="!fullscreen && !injuryReplayPlayback && !settingsOpen && !seatPanelOpen && !responseSettingsOpen && injuryEffectsInGame !== false && injuryDriverView && injuryVitals.hud && injuryVitals.bySeat.driver.active"
+             ng-init="monitor = injuryVitals">
+      <header><strong>Driver vitals</strong><small>{{ monitor.paused ? 'Paused' : 'Simulated' }}</small></header>
+      <canvas class="injury-monitor-hud-waveforms" width="324" height="37" aria-hidden="true"></canvas>
+      <div class="injury-monitor-hud-values">
+        <div><b>{{ monitor.bySeat.driver.pulse }}</b><span>bpm</span></div>
+        <div><b>{{ monitor.bySeat.driver.oxygen === null ? '—' : (monitor.bySeat.driver.oxygen | number:0) }}</b><span>SpO₂ %</span></div>
+        <div><b>{{ monitor.bySeat.driver.bloodShare * 100 | number:0 }}%</b><span>blood remaining</span></div>
+      </div>
+    </section>

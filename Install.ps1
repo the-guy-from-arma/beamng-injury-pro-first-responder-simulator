@@ -17,11 +17,14 @@ $backupFolder = Join-Path $userPath 'injury-effects-backup'
 $manifestPath = Join-Path $backupFolder 'install.json'
 $uiNames = @('app.js', 'app.html')
 $repairName = 'beamngInjuryRepair.lua'
-$names = $uiNames + $repairName
+$replayName = 'beamngInjuryReplay.lua'
+$luaNames = @($repairName, $replayName)
+$names = $uiNames + $luaNames
 $destinations = @{
     'app.js' = Join-Path $appFolder 'app.js'
     'app.html' = Join-Path $appFolder 'app.html'
     $repairName = Join-Path $userPath "lua/ge/extensions/$repairName"
+    $replayName = Join-Path $userPath "lua/ge/extensions/$replayName"
 }
 $marker = 'BEAMNG_INJURY_EFFECTS_V1'
 
@@ -121,9 +124,11 @@ try {
 if ($uiNames | Where-Object { $source[$_].Contains($marker) }) {
     throw 'The injury files already include Injury Effects. Restore the unpatched base files first.'
 }
-$manifest.files[$repairName] = @{ wasLoose = Test-Path -LiteralPath $destinations[$repairName] -PathType Leaf }
-if ($manifest.files[$repairName].wasLoose) {
-    $source[$repairName] = [IO.File]::ReadAllText($destinations[$repairName])
+foreach ($name in $luaNames) {
+    $manifest.files[$name] = @{ wasLoose = Test-Path -LiteralPath $destinations[$name] -PathType Leaf }
+    if ($manifest.files[$name].wasLoose) {
+        $source[$name] = [IO.File]::ReadAllText($destinations[$name])
+    }
 }
 
 $js = $source['app.js']
@@ -143,17 +148,23 @@ $js = [regex]::Replace($js, $passengerPattern, '$1massKg: activeOccupants[def.ke
 
 $anchor = '      function updateRealisticOverlay(report, flatInjuries) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        updateInjuryPulse(report);")
+$js = Replace-Once $js '      function buildCrashTrace(payload) {' '      function buildCrashTrace(payload, silent) {'
+$traceLog = '(?m)^( {10}if \()(window\.bngApi [^\r\n]+\r?\n {12}JSON\.stringify\(''TRUE DV:)'
+$js = [regex]::Replace($js, $traceLog, '$1!silent && $2')
 $anchor = '      function handleIngestResult(result, impactStartMs) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        drawInjuryEffects(result);")
 $anchor = '      function resetToIdle() {'
-$js = Replace-Once $js $anchor ($anchor + "`n        clearInjuryEffectsReport();")
+$js = Replace-Once $js $anchor ($anchor + "`n        resetVitalSigns();`n        clearStructureSnapshot();`n        clearInjuryEffectsReport();")
 $anchor = '      function resetNow() {'
 $js = Replace-Once $js $anchor ($anchor + "`n        activateSavedOccupants();`n        clearInjuryEffectsResponse();")
 $anchor = '        if (id != null && currentVehId != null && id !== currentVehId) return;'
 $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && currentVehId != null && Number(id) !== Number(currentVehId))) return;'
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
 $js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
-    (Get-Asset 'report-integration.js'))
+    (Get-Asset 'report-integration.js') + (Get-Asset 'capture-history.js') + (Get-Asset 'vitals-integration.js') +
+    (Get-Asset 'replay-integration.js'))
+$anchor = '          st.vehId = scope.vehicleInfo && scope.vehicleInfo.objID != null ? scope.vehicleInfo.objID : null;'
+$js = Replace-Once $js $anchor ($anchor + "`n          rememberNativeCaptureSeed(st.vehId, st.seed);")
 $ringingPattern = '(?ms)^      function loadRingingBuffer\(\).*?(?=^      function stopRingingTone\(\))'
 if ([regex]::Matches($js, $ringingPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod tinnitus functions.'
@@ -171,7 +182,7 @@ $js = Replace-Once $js '        if (headAis >= TINNITUS_HEAD_AIS_THRESHOLD && !t
         if (ringingImpact && !scope.deathFadeActive && !tinnitusTriggeredThisSession) {
 '@
 $js = Replace-Once $js '        var audio = state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume();' @'
-        var inCabin = scope.injuryDriverView && scope.realisticMode;
+        var inCabin = scope.injuryDriverView && scope.realisticMode && !scope.injuryReplayPlayback;
         if (!inCabin) state = { dead: false, unconscious: false };
         var audio = !inCabin ? { blur: 0, volumeMult: 1 } :
           (state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume());
@@ -211,41 +222,55 @@ $deathOverlayPattern = '(?m)^  <div class="cip-realistic-overlay cip-death-overl
 if ([regex]::Matches($html, $deathOverlayPattern).Count -ne 1) { throw 'Unsupported fatal injury screen.' }
 $deathOverlay = @'
   <div class="cip-realistic-overlay cip-death-overlay cip-active" role="dialog" aria-label="Fatality"
-       ng-show="injuryDriverView && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && injuryEffectsInGame !== false">
+       ng-show="injuryDriverView && !injuryReplayPlayback && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && injuryEffectsInGame !== false">
 '@
 $html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $deathOverlay })
 $html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'
     <div class="cip-death-text" role="alert"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
 '@
 $html = [regex]::Replace($html, '(?m)^  <div ng-if="fullscreen" class="response-report-toolbar">.*</div>\r?\n', '')
+$hudVitals = Get-Asset 'hud-vitals.html'
+$replayPanel = Get-Asset 'replay-panel.html'
+$miniReplay = $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-mini').Replace('__REPLAY_SHOW__', '!fullscreen &amp;&amp; injuryReplay.mini')
+$miniReplayButton = '    <button type="button" class="injury-replay-toggle" ng-if="!fullscreen" ng-click="toggleInjuryReplayMini()" ng-attr-aria-expanded="{{!!injuryReplay.mini}}">{{ injuryReplay.mini ? "Hide replay controls" : "Replay" }}</button>' + "`n"
+$responsePanel = '  <section class="cip-response" ng-if="!fullscreen">'
+if ($html.Contains($responsePanel)) {
+    $html = Replace-Once $html $responsePanel ($responsePanel + "`n" + $miniReplayButton + $miniReplay + $hudVitals)
+} else {
+    $html = Replace-Once $html '  <div class="cip-body-row">' ($miniReplayButton + $miniReplay + $hudVitals + '  <div class="cip-body-row">')
+}
 $anchor = '  <div class="cip-body-row">'
 $html = Replace-Once $html $anchor ((Get-Asset 'report-toolbar.html') + $anchor)
 $reportPanelPattern = '(?m)^    <div class="cip-report-panel" ng-if="([^"]+)">'
 if ([regex]::Matches($html, $reportPanelPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod report layout.'
 }
-$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-finances.html')
+$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-vitals.html') +
+    (Get-Asset 'report-finances.html') + (Get-Asset 'report-reconstruction.html') +
+    $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-full').Replace('__REPLAY_SHOW__', 'fullscreen &amp;&amp; injuryReport.tab === &quot;replay&quot;')
 $html = [regex]::Replace($html, $reportPanelPattern,
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
         $reportPages + '    <div class="cip-report-panel" ng-if="(' + $match.Groups[1].Value +
-            ') &amp;&amp; (!fullscreen || injuryReport.tab === ''occupants'')">'
+            ') &amp;&amp; !fullscreen">'
     })
-$seatCostPattern = '(?m)^                <span class="cip-report-meta" ng-show="fullscreen && rs.costUsd !== null">[^\r\n]+</span>'
-if ([regex]::Matches($html, $seatCostPattern).Count -ne 1) { throw 'Unsupported occupant report summary.' }
-$seatDetails = @'
-                <div class="injury-analysis-seat" ng-if="fullscreen && injuryReportProfile(rs.key)">
-                  <span>{{ injuryReportProfile(rs.key).age }} yr · {{ injuryReportProfile(rs.key).massKg | number:1 }} kg</span>
-                  <span>{{ rs.injuries.length }} findings</span>
-                  <span ng-if="!rs.dead && rs.careTime.hours > 0">{{ formatCareTime(rs.careTime) }} recovery</span>
-                  <span ng-if="!rs.dead && rs.careTime.hospitalDays > 0">{{ rs.careTime.hospitalDays }} hospital days</span>
-                </div>
-'@
-$html = [regex]::Replace($html, $seatCostPattern,
-    [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $seatDetails })
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
-$js = "// $marker`n" + (Get-Asset 'effects.js') + (Get-Asset 'driver-hud.js') + (Get-Asset 'report-costs.js') + "`n" + $js
-$modified = @{ 'app.js' = $js; 'app.html' = $html; $repairName = Get-Asset $repairName }
+$modules = [ordered]@{
+    'effects.js' = 'BeamNGInjuryEffects'
+    'driver-hud.js' = 'BeamNGInjuryDriverHud'
+    'report-costs.js' = 'BeamNGInjuryReportCosts'
+    'report-reconstruction.js' = 'BeamNGInjuryReconstruction'
+    'report-vitals.js' = 'BeamNGInjuryVitals'
+}
+$moduleCode = foreach ($file in $modules.Keys) {
+    $api = $modules[$file]
+    $js = $js.Replace("window.$api", "injuryModules.$api")
+    $browserModule = Replace-Once (Get-Asset $file) "if (typeof module !== 'undefined' && module.exports) module.exports = api;" ''
+    Replace-Once $browserModule "else root.$api = api;" "injuryModules.$api = api;"
+}
+$js = "// $marker`n;(function () {`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
+$modified = @{ 'app.js' = $js; 'app.html' = $html }
+foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
 
 [void][IO.Directory]::CreateDirectory($appFolder)
 [void][IO.Directory]::CreateDirectory($backupFolder)

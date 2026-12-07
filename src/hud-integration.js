@@ -9,7 +9,7 @@
       function refreshDriverLayout() {
         var info = scope.vehicleInfo;
         scope.injuryEffectsInGame = gameUiVisible && drivingRoute;
-        driverHud.layout(hasVehicleReading && scope.injuryEffectsInGame &&
+        driverHud.layout(!staleInstance() && hasVehicleReading && scope.injuryEffectsInGame &&
           !(info && info.model === 'unicycle') && !scope.fullscreen && !scope.settingsOpen &&
           !scope.seatPanelOpen && !scope.responseSettingsOpen && !injuryEffectsApi.blackoutActive(scope) &&
           !(scope.injuryDriverView && scope.deathFadeActive && !scope.deathScreenDismissed));
@@ -30,12 +30,20 @@
         refreshDriverLayout();
       });
       function driverRouteChanged(event, data) {
-        var route = data && ((data.resolved || {}).name || (data.request || {}).name || (data.toRoute || {}).name);
-        if (typeof route === 'string') drivingRoute = !route || route === 'play';
+        var resolved = data && data.resolved;
+        var policy = resolved && resolved.ui && resolved.ui.uiApps;
+        var route = data && ((resolved || {}).name || (data.request || {}).name || (data.toRoute || {}).name);
+        if (policy && typeof policy.shown === 'boolean') drivingRoute = policy.shown;
+        else if (typeof route === 'string') drivingRoute = !route || route === 'play' || route.indexOf('play.') === 0;
         refreshDriverLayout();
       }
       scope.$on('ui_router_routeChange', driverRouteChanged);
       scope.$on('ui_router_routeRefresh', driverRouteChanged);
+      scope.$on('UiAppsRouteUpdate', function (event, data) {
+        if (!data || typeof data.shown !== 'boolean') return;
+        drivingRoute = data.shown;
+        refreshDriverLayout();
+      });
       scope.$on('onCefVisibilityChanged', function (event, visible) {
         gameUiVisible = visible !== false;
         refreshDriverLayout();

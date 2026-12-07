@@ -51,3 +51,32 @@ test('unknown deformation and a user-entered total-loss value stay distinct', ()
   assert.equal(loss.claim.disposition, 'Simulated total loss');
   assert.equal(loss.claim.paid, 1000);
 });
+
+test('the collision decision uses insurer pricing and applies the exact policy boundary', () => {
+  const input = { crush: { FL: .35, FR: .2 }, vehicle: civic, labor: 'retail' };
+  const { market } = estimate(input);
+  const boundary = estimate({ ...input, valueOverride: market.total / .75 });
+  assert.equal(boundary.decision.status, 'total');
+  assert.equal(boundary.decision.limit, market.total);
+  assert.equal(boundary.decision.margin, 0);
+  const below = estimate({ ...input, valueOverride: (market.total + 2) / .75 });
+  assert.ok(below.shop.total > below.decision.limit);
+  assert.equal(below.decision.status, 'repair');
+  assert.equal(below.decision.margin, 2);
+});
+
+test('the salvage rule waits for an estimate, accepts zero and uses salvage for the decision only', () => {
+  const input = { crush: { RL: .4, RR: .3, SRL: .25 }, valueOverride: 10000, lossRule: 'salvage' };
+  const pending = estimate(input);
+  assert.equal(pending.decision.status, 'pending');
+  assert.equal(pending.claim, null);
+  assert.equal(estimate({ ...input, salvage: 10001 }).claim, null);
+  const zero = estimate({ ...input, salvage: 0 });
+  assert.equal(zero.decision.status, 'repair');
+  const loss = estimate({ ...input, salvage: 10000 - zero.decision.repair });
+  assert.equal(loss.decision.status, 'total');
+  assert.equal(loss.claim.paid, 9500);
+  const idle = estimate({ hasCrash: false, crush: null });
+  assert.equal(idle.decision.status, 'idle');
+  assert.equal(idle.claim, null);
+});

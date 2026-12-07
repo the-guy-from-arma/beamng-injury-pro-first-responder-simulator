@@ -1,5 +1,7 @@
-local M = {version = 4}
+local M = {version = 6}
 local safeTeleport, wrappedTeleport
+local captureExtension, captureOriginal, captureWrapped
+local captureHistory
 local serial = 0
 local lastReset
 
@@ -10,6 +12,7 @@ end
 
 local function resetVehicle(id, reason)
   if not id or id ~= playerId() then return end
+  if captureHistory and captureHistory.id == id then captureHistory = nil end
 
   local response = extensions.crashEmergencyResponse
   if response and response.resetForVehicle then
@@ -27,6 +30,23 @@ local function finishTeleport(id, ...)
 end
 
 function M.onExtensionLoaded()
+  local injury = extensions.crashInjuryPro
+  if injury and injury.onBufferReady then
+    captureExtension = injury
+    captureOriginal = injury.onBufferReady
+    local original = captureOriginal
+    captureWrapped = function(id, payload)
+      original(id, payload)
+      if id ~= playerId() or not payload or payload.vehicleId ~= id or not payload.gx then return end
+      if not captureHistory or captureHistory.id ~= id then captureHistory = {id = id, items = {}} end
+      local items = captureHistory.items
+      if #items < 32 then items[#items + 1] = payload end
+      local replay = extensions.beamngInjuryReplay
+      if replay and replay.noteImpact then replay.noteImpact(payload.peakResultantG) end
+    end
+    injury.onBufferReady = captureWrapped
+  end
+
   if not spawn or not spawn.safeTeleport then return end
   local original = spawn.safeTeleport
   safeTeleport = original
@@ -40,9 +60,31 @@ function M.onExtensionLoaded()
 end
 
 function M.onExtensionUnloaded()
+  if captureExtension and captureExtension.onBufferReady == captureWrapped then
+    captureExtension.onBufferReady = captureOriginal
+  end
   if spawn and spawn.safeTeleport == wrappedTeleport and safeTeleport then
     spawn.safeTeleport = safeTeleport
   end
+end
+
+function M.rememberScenarioSeed(id, seed)
+  if captureHistory and id == captureHistory.id and type(seed) == 'number' then
+    captureHistory.seed = captureHistory.seed or seed
+  end
+end
+
+function M.requestCaptureHistory()
+  local history = captureHistory
+  if not history or history.id ~= playerId() or #history.items == 0 then return end
+  for index, payload in ipairs(history.items) do
+    guihooks.trigger('BeamNGInjuryHistoryBuffer', {objID = history.id, serial = serial, index = index,
+      count = #history.items, seed = history.seed, payload = payload})
+  end
+end
+
+function M.onVehicleDestroyed(id)
+  if captureHistory and captureHistory.id == id then captureHistory = nil end
 end
 
 function M.onVehicleResetted(id)
@@ -89,8 +131,52 @@ function M.requestReportVehicle(id)
   })
 end
 
+-- Same reference endpoints and deformation ratios as Detailed Vehicle Damage.
+-- Take one snapshot on demand and cap the geometry sent across the UI bridge.
+local captureStructure = [=[
+local snapshot = {total = 0, broken = 0, deformed = 0, reference = {}, bent = {}, failed = {}}
+if v and v.data and v.data.beams and beamstate and beamstate.deformedBeams then
+  local beams = v.data.beams
+  local damage = beamstate.deformedBeams
+  local nodes = v.data.nodes
+  local step = math.max(1, math.ceil(tableSizeC(beams) / 650))
+  for _, beam in pairs(beams) do
+    local cid = beam.cid
+    local a, b = nodes[beam.id1], nodes[beam.id2]
+    if cid and a and a.pos and b and b.pos then
+      local broken = obj:beamIsBroken(cid)
+      local deformed = not broken and (damage[cid] or 0) > 0
+      snapshot.total = snapshot.total + 1
+      if broken then snapshot.broken = snapshot.broken + 1 end
+      if deformed then snapshot.deformed = snapshot.deformed + 1 end
+      local bucket = broken and snapshot.failed or deformed and snapshot.bent or snapshot.reference
+      if (broken or deformed or cid % step == 0) and #bucket < (broken and 1000 or deformed and 1000 or 650) then
+        local p, q = a.pos, b.pos
+        bucket[#bucket + 1] = {-p.x, p.y, p.z, -q.x, q.y, q.z}
+      end
+    end
+  end
+end
+obj:queueGameEngineLua('extensions.beamngInjuryRepair.publishStructure(' ..
+  tostring(obj:getId()) .. ',' .. tostring(requestToken) .. ',' .. serialize(snapshot) .. ')')
+]=]
+
+function M.requestStructure(id, token)
+  local vehicle = getPlayerVehicle(0)
+  if not vehicle or vehicle:getId() ~= id or type(token) ~= 'number' then return end
+  vehicle:queueLuaCommand(string.format('local requestToken = %.0f\n', token) .. captureStructure)
+end
+
+function M.publishStructure(id, token, data)
+  if id ~= playerId() then return end
+  data.id = id
+  data.token = token
+  guihooks.trigger('BeamNGInjuryStructure', data)
+end
+
 function M.onClientEndMission()
   lastReset = nil
+  captureHistory = nil
 end
 
 return M
