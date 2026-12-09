@@ -1,4 +1,4 @@
-local M = {version = 21, dependencies = {'crashEmergencyFleet'}}
+local M = {version = 22, dependencies = {'crashEmergencyFleet'}}
 local incident, latest, eligibleAt, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local settings = {racingMode = false, autoDispatch = true, delay = 10, minSeverity = 2, autoClearTraffic = true}
@@ -373,6 +373,7 @@ function M.onClientEndMission()
   emit()
 end
 
+M.onExtensionUnloaded = M.onClientEndMission
 M.requestState = emit
 M.retry = M.retryAccess
 M.onExtensionUnloaded = M.onClientEndMission

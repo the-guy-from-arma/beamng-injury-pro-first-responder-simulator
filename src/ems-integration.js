@@ -232,5 +232,12 @@
         $interval.cancel(emsTimer);
       });
       if (emsApi && emsApi.engineLua) {
-        emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version ~= 21 then extensions.unload('crashEmergencyResponse') end; if extensions.crashEmergencyFleet and extensions.crashEmergencyFleet.version ~= 3 then extensions.unload('crashEmergencyFleet') end; extensions.load('crashEmergencyResponse'); if extensions.crashEmergencyResponse then setExtensionUnloadMode('crashEmergencyResponse','manual'); extensions.crashEmergencyResponse.requestState() end");
+        emsApi.engineLua([
+          "local response, fleet = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet",
+          "local oldFleet = fleet and fleet.version ~= 3",
+          "if response and (response.version ~= 22 or oldFleet) then extensions.unload('crashEmergencyResponse') end",
+          "if oldFleet then extensions.unload('crashEmergencyFleet') end",
+          "extensions.load('crashEmergencyFleet', 'crashEmergencyResponse')",
+          "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.requestState() end"
+        ].join('; '));
       }
