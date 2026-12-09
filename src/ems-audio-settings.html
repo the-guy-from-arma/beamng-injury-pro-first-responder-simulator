@@ -1,0 +1,19 @@
+  <div class="injury-ems-backdrop injury-audio-backdrop" ng-show="responseSettingsOpen && !injuryReplayPlayback">
+    <section class="injury-ems-dialog injury-audio-dialog" role="dialog" aria-modal="true" aria-label="EMS audio settings">
+      <header><h2>EMS audio</h2><button type="button" class="injury-ems-button" ng-click="toggleResponseSettings()">Close</button></header>
+      <label><input type="checkbox" ng-model="emsAudio.enabled" ng-change="saveEmsAudio()"> Scanner audio</label>
+      <label><input type="checkbox" ng-model="emsAudio.voice" ng-change="saveEmsAudio()"> Spoken dispatch</label>
+      <label ng-if="emsAudio.hasBlueLine"><input type="checkbox" ng-model="emsAudio.blueLine" ng-change="saveEmsAudio()"> BlueLine recordings</label>
+      <label ng-if="emsAudio.hasSceneVoice"><input type="checkbox" ng-model="emsAudio.sceneVoice" ng-change="saveEmsAudio()"> Live crew and patient dialogue</label>
+      <label>Scanner volume <b>{{ emsAudio.volume }}%</b><input type="range" min="0" max="100" ng-model="emsAudio.volume" ng-change="saveEmsAudio()"></label>
+      <div class="injury-audio-actions">
+        <button type="button" class="injury-ems-button" ng-click="previewEmsAudio('dispatch')">Preview dispatch</button>
+        <button type="button" class="injury-ems-button" ng-click="previewEmsAudio('ems_responding')">Preview en route</button>
+        <button type="button" class="injury-ems-button" ng-click="previewEmsAudio('ems_scene')">Preview arrival</button>
+      </div>
+      <label><input type="checkbox" ng-model="emsAudio.death" ng-change="saveEmsAudio()"> Death tone</label>
+      <label>Death tone volume <b>{{ emsAudio.deathVolume }}%</b><input type="range" min="0" max="100" ng-model="emsAudio.deathVolume" ng-change="saveEmsAudio()"></label>
+      <div class="injury-audio-actions"><button type="button" class="injury-ems-button" ng-click="previewEmsAudio('death')">Preview death tone</button></div>
+      <p class="injury-ems-muted" role="status">{{ emsAudio.previewStatus }}</p>
+    </section>
+  </div>

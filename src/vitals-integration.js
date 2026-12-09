@@ -3,16 +3,13 @@
       var monitorTime = null;
       var pulsePhase = { pulse: 0, breath: 0 };
       scope.injuryVitals = { bySeat: {}, current: null, seat: null };
-      try { scope.injuryVitals.hud = localStorage.getItem('cipVitalsHud') !== 'off'; }
-      catch (error) { scope.injuryVitals.hud = true; }
 
       function drawVitalSigns(now) {
         monitorFrame = null;
         if (staleInstance()) return;
         var state = scope.injuryVitals;
-        var fullMonitor = scope.fullscreen && scope.injuryReport.tab === 'occupants';
-        var model = fullMonitor ? state.current : state.bySeat.driver;
-        var canvas = portalRoot.querySelector(fullMonitor ? '.injury-monitor-waveforms' : '.injury-monitor-hud-waveforms');
+        var model = state.current;
+        var canvas = portalRoot.querySelector('.injury-monitor-waveforms');
         if (!model || !canvas || !canvas.getClientRects().length) {
           monitorTime = null;
           return;
@@ -36,17 +33,15 @@
       function syncVitalSigns() {
         var state = scope.injuryVitals;
         var seats = scope.reportSeats || [];
-        var time = patientTotalElapsedS;
         var bySeat = {};
         seats.forEach(function (seat) {
-          bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], time);
+          bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], seat.patientElapsedS);
         });
         state.bySeat = bySeat;
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
         state.paused = simPaused;
-        if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
-            scope.injuryDriverView && state.hud && bySeat.driver && bySeat.driver.active) requestMonitorDraw();
+        if (scope.fullscreen && scope.injuryReport.tab === 'occupants') requestMonitorDraw();
       }
 
       function resetVitalSigns() {
@@ -61,14 +56,8 @@
       scope.selectInjuryMonitorSeat = function (key) {
         scope.selectedReportSeat = key;
       };
-      scope.toggleInjuryVitalsHud = function () {
-        scope.injuryVitals.hud = !scope.injuryVitals.hud;
-        try { localStorage.setItem('cipVitalsHud', scope.injuryVitals.hud ? 'on' : 'off'); }
-        catch (error) {}
-        requestMonitorDraw();
-      };
       scope.$watchCollection('reportSeats', syncVitalSigns);
-      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryDriverView', 'injuryReplayPlayback',
+      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
         if (monitorFrame !== null) window.cancelAnimationFrame(monitorFrame);

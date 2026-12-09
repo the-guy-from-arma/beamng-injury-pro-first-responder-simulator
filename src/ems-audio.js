@@ -1,0 +1,220 @@
+      var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
+      var emsAudioPath = '/ui/modules/apps/CrashInjuryPro/audio/dispatch/';
+      var emsAudioSaved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsAudioKey, {}) || {};
+      var emsAudio = scope.emsAudio = Object.assign({
+        enabled: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerEnabled', true) !== false,
+        voice: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVoiceEnabled', true) !== false,
+        volume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVolume', 40),
+        blueLine: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipBlueLineVoiceEnabled', true) !== false,
+        sceneVoice: true,
+        death: true,
+        deathVolume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipDeathMonitorVolume', 65)
+      }, emsAudioSaved, { hasBlueLine: __HAS_BLUELINE__, hasSceneVoice: __HAS_SCENE_VOICE__ });
+      var emsAudioQueue = [];
+      var emsAudioCurrent = null;
+      var deathAudio = null;
+      var deathMonitorPlayed = false;
+      var blueLineCalls = {
+        dispatch: 'blueline_crash_one',
+        dispatch_assistance: 'blueline_medical_request',
+        engine_responding: 'blueline_engine_turnout',
+        ladder_responding: 'blueline_ladder_turnout',
+        police_responding: 'blueline_police_turnout',
+        ems_responding: 'blueline_medic_turnout',
+        police_scene: 'blueline_officers_on_scene',
+        engine_scene: 'blueline_arrival_ack',
+        ladder_scene: 'blueline_cad_ack',
+        ems_scene: 'blueline_arrival_ack',
+        doa: 'blueline_fatality_confirmed',
+        deceased: 'blueline_fatality_confirmed',
+        assessed_fatality: 'blueline_fatality_confirmed',
+        confirmed_death: 'blueline_fatality_confirmed'
+      };
+
+      scope.responseSettingsOpen = false;
+      scope.toggleResponseSettings = function () {
+        scope.responseSettingsOpen = !scope.responseSettingsOpen;
+        if (!scope.responseSettingsOpen) {
+          emsAudio.previewStatus = '';
+          if (emsAudioCurrent && emsAudioCurrent.entry.preview) finishEmsAudio(emsAudioCurrent);
+          if (deathAudio && deathAudio.preview) stopDeathMonitor();
+        }
+      };
+      scope.saveEmsAudio = function () {
+        var settings = Object.assign({}, emsAudio);
+        delete settings.previewStatus;
+        delete settings.hasBlueLine;
+        delete settings.hasSceneVoice;
+        injuryEffectsApi.savePreference(injuryEffectsStorage, emsAudioKey, settings);
+        if (emsAudioCurrent && !emsAudioAllowed(emsAudioCurrent.entry, true)) finishEmsAudio(emsAudioCurrent);
+        if (emsAudioCurrent) emsAudioCurrent.sound.volume = audioVolume(emsAudio.volume);
+        if (deathAudio) {
+          if (!emsAudio.death || !emsAudio.deathVolume) stopDeathMonitor();
+          else deathAudio.sound.volume = audioVolume(emsAudio.deathVolume);
+        }
+        updateDeathMonitor();
+      };
+
+      function audioVolume(percent) {
+        return Math.max(0, Math.min(1, (Number(percent) || 0) / 100 * gameMasterVolume));
+      }
+
+      function emsAudioAllowed(entry, started) {
+        if (!emsAudio.enabled || !emsAudio.volume || scope.injuryReviewPaused) return false;
+        if (entry.preview) return true;
+        var response = scope.response;
+        if (!response.active || response.incidentId !== entry.incidentId || response.settings.racingMode) return false;
+        if (entry.unit && (!response.units[entry.unit] || response.units[entry.unit].status !== entry.status)) return false;
+        if (!started && entry.task) {
+          var task = response.task;
+          return !!task && task.token === entry.task.token && task.step === entry.task.step;
+        }
+        return true;
+      }
+
+      function queueEmsVoice(message) {
+        var alert = message.clip === 'dispatch' || message.clip === 'dispatch_assistance';
+        var unit = /^(engine|ladder|police|ems)_(responding|scene)$/.exec(message.clip);
+        var useBlueLine = emsAudio.hasBlueLine && emsAudio.blueLine;
+        var main = useBlueLine && blueLineCalls[message.clip];
+        if (!main && !(useBlueLine && unit) && emsAudio.hasSceneVoice && (alert || emsAudio.sceneVoice)) main = message.voice;
+        var caption = unit && unit[2] === 'scene' ? message.speaker + ' · ' + message.text : message.text;
+        if (alert) emsAudioQueue.push({ clip: 'ems_dispatch_tones', incidentId: message.incidentId });
+        if (emsAudio.voice && main && emsAudioQueue.length < 18) {
+          emsAudioQueue.push({
+            clip: main, caption: caption, incidentId: message.incidentId, voice: true,
+            unit: unit && unit[1], status: unit && (unit[2] === 'scene' ? 'on_scene' : 'responding'), task: message.task
+          });
+        }
+        nextEmsAudio();
+      }
+
+      function nextEmsAudio() {
+        if (emsAudioCurrent) return;
+        var entry;
+        while (emsAudioQueue.length) {
+          entry = emsAudioQueue.shift();
+          if (emsAudioAllowed(entry, false) && (!entry.voice || emsAudio.voice)) break;
+          entry = null;
+        }
+        if (!entry) return;
+        var sound = new Audio(emsAudioPath + entry.clip + '.wav');
+        var current = emsAudioCurrent = { entry: entry, sound: sound };
+        sound.volume = audioVolume(emsAudio.volume);
+        sound.onplaying = function () {
+          if (emsAudioCurrent !== current) return;
+          scope.$evalAsync(function () {
+            if (emsAudioCurrent !== current) return;
+            scope.blueLineNow = entry.caption || '';
+            if (entry.preview) emsAudio.previewStatus = 'Playing scanner sample…';
+          });
+        };
+        sound.onended = function () {
+          if (entry.preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'Scanner sample finished.'; });
+          finishEmsAudio(current);
+        };
+        function failed() {
+          if (emsAudioCurrent !== current) return;
+          if (entry.preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'Scanner audio could not play.'; });
+          finishEmsAudio(current);
+        }
+        sound.onerror = failed;
+        current.timeout = setTimeout(failed, 15000);
+        sound.play().catch(failed);
+      }
+
+      function finishEmsAudio(current) {
+        if (emsAudioCurrent !== current) return;
+        clearTimeout(current.timeout);
+        current.sound.onended = current.sound.onplaying = current.sound.onerror = null;
+        current.sound.pause();
+        emsAudioCurrent = null;
+        scope.blueLineNow = '';
+        if (!staleInstance()) scope.$evalAsync();
+        nextEmsAudio();
+      }
+
+      function stopEmsAudio() {
+        emsAudioQueue.length = 0;
+        if (emsAudioCurrent) finishEmsAudio(emsAudioCurrent);
+      }
+
+      function stopDeathMonitor() {
+        if (!deathAudio) return;
+        var sound = deathAudio.sound;
+        deathAudio = null;
+        sound.onended = sound.onplaying = sound.onerror = null;
+        sound.pause();
+      }
+
+      function playDeathMonitor(preview) {
+        if (!emsAudio.death || !emsAudio.deathVolume) {
+          if (preview) emsAudio.previewStatus = 'Enable the death tone and raise its volume.';
+          return;
+        }
+        stopDeathMonitor();
+        var sound = new Audio(emsAudioPath + 'ems_death_tone.wav');
+        var current = deathAudio = { sound: sound, preview: preview };
+        sound.volume = audioVolume(emsAudio.deathVolume);
+        sound.onplaying = function () {
+          if (deathAudio !== current) return;
+          if (preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'Playing death tone…'; });
+          else deathMonitorPlayed = true;
+        };
+        sound.onended = function () {
+          if (deathAudio !== current) return;
+          stopDeathMonitor();
+          if (preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'Death tone preview finished.'; });
+        };
+        function failed() {
+          if (deathAudio !== current) return;
+          stopDeathMonitor();
+          if (preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'The death tone could not play.'; });
+        }
+        sound.onerror = failed;
+        sound.play().catch(failed);
+      }
+
+      function updateDeathMonitor() {
+        if (!scope.deathFadeActive) deathMonitorPlayed = false;
+        var visible = scope.deathFadeActive && scope.injuryDriverView && scope.realisticMode &&
+          !scope.deathScreenDismissed && !scope.fullscreen && !scope.injuryReviewPaused &&
+          scope.injuryEffectsInGame !== false;
+        if (visible && !deathMonitorPlayed && !deathAudio) {
+          stopRingingTone();
+          playDeathMonitor(false);
+        } else if (!visible && deathAudio && !deathAudio.preview) {
+          stopDeathMonitor();
+        }
+      }
+
+      scope.previewEmsAudio = function (sample) {
+        if (scope.injuryReviewPaused) return;
+        if (sample === 'death') { playDeathMonitor(true); return; }
+        if (!emsAudio.enabled || !emsAudio.volume) {
+          emsAudio.previewStatus = 'Enable scanner audio and raise its volume.';
+          return;
+        }
+        if (emsAudioCurrent || emsAudioQueue.length) {
+          emsAudio.previewStatus = 'Wait for the current radio call to finish.';
+          return;
+        }
+        var generated = { dispatch: 'scene_dispatch', ems_responding: 'scene_medic_responding', ems_scene: 'scene_medic_scene' };
+        var voice = emsAudio.hasBlueLine && emsAudio.blueLine ? blueLineCalls[sample] :
+          (emsAudio.hasSceneVoice ? generated[sample] : null);
+        emsAudioQueue.push({ clip: emsAudio.voice && voice ? voice : 'ems_dispatch_tones', preview: true });
+        nextEmsAudio();
+      };
+
+      scope.$on('CrashEmergencyRadio', function (event, message) {
+        if (!message || !emsAudioAllowed(message, false)) return;
+        scope.radioLog = [message.text].concat(scope.radioLog || []).slice(0, 8);
+        queueEmsVoice(message);
+      });
+      scope.$on('CrashEmergencyResponse', function () {
+        if (emsAudioCurrent && !emsAudioAllowed(emsAudioCurrent.entry, true)) finishEmsAudio(emsAudioCurrent);
+      });
+      scope.$watch('injuryReviewPaused', function (paused) { if (paused) stopEmsAudio(); });
+      scope.$watchGroup(['deathFadeActive', 'deathScreenDismissed', 'injuryDriverView', 'realisticMode',
+        'fullscreen', 'injuryReviewPaused', 'injuryEffectsInGame'], updateDeathMonitor);
+      scope.$on('$destroy', function () { stopEmsAudio(); stopDeathMonitor(); });

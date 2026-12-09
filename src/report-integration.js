@@ -2,6 +2,7 @@
       var pendingReportVehicleId = null;
       var analyzedBuffers = null;
       var analyzedCount = 0;
+      var analyzedEvents = [];
       var reconstructionTimer = null;
       var reconstructionFrame = null;
       var structureToken = Date.now();
@@ -46,6 +47,7 @@
           valueOverride: state.valueOverride, lossRule: state.lossRule, salvage: state.salvage,
           hasCrash: state.hasCrash, crush: state.hasCrash ? sessionCrush : null
         });
+        requestTotalLossTow(state.estimate);
       }
 
       function drawReconstruction() {
@@ -65,21 +67,24 @@
         scope.injuryReport.reconstruction.playing = false;
       }
 
-      function updateReconstruction() {
-        if (!scope.fullscreen || scope.injuryReport.tab !== 'reconstruction') return;
+      function currentImpactEvents() {
         var items = replayStore().items;
-        var model = scope.injuryReport.reconstruction;
-        if (items !== analyzedBuffers) {
-          stopReconstruction();
-          model.impact = 0;
-        }
         if (items !== analyzedBuffers || items.length !== analyzedCount) {
           analyzedBuffers = items;
           analyzedCount = items.length;
-          model.events = window.BeamNGInjuryReconstruction.collect(items, window.CrashInjuryProPipeline,
+          analyzedEvents = window.BeamNGInjuryReconstruction.collect(items, window.CrashInjuryProPipeline,
             function (payload) { return buildCrashTrace(payload, true); });
-          model.impact = Math.min(model.impact, Math.max(0, model.events.length - 1));
         }
+        return analyzedEvents;
+      }
+
+      function updateReconstruction() {
+        if (!scope.fullscreen || scope.injuryReport.tab !== 'reconstruction') return;
+        var model = scope.injuryReport.reconstruction;
+        var events = currentImpactEvents();
+        if (model.events !== events) stopReconstruction();
+        model.events = events;
+        model.impact = Math.min(model.impact, Math.max(0, events.length - 1));
         model.zones = window.BeamNGInjuryReconstruction.damageZones(sessionCrush);
         drawReconstruction();
       }
@@ -209,8 +214,7 @@
       scope.$watchCollection('reportSeats', refreshCostEstimate);
       scope.$watch(function () {
         if (!scope.fullscreen || scope.injuryReport.tab !== 'reconstruction') return;
-        var items = replayStore().items;
-        return items === analyzedBuffers && items.length === analyzedCount ? null : items.length;
+        return currentImpactEvents();
       }, updateReconstruction);
       scope.$on('VehicleFocusChanged', function () {
         clearStructureSnapshot();

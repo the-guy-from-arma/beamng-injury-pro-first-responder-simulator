@@ -2,6 +2,7 @@
 param(
     [string] $UserFolder = (Join-Path $env:LOCALAPPDATA 'BeamNG/BeamNG.drive/current'),
     [string] $BaseArchive,
+    [string] $BlueLineAudioFolder,
     [switch] $EnableGraphicEffects,
     [switch] $Uninstall
 )
@@ -18,13 +19,39 @@ $manifestPath = Join-Path $backupFolder 'install.json'
 $uiNames = @('app.js', 'app.html')
 $repairName = 'beamngInjuryRepair.lua'
 $replayName = 'beamngInjuryReplay.lua'
-$luaNames = @($repairName, $replayName)
+$responseName = 'crashEmergencyResponse.lua'
+$fleetName = 'crashEmergencyFleet.lua'
+$captureName = 'crashInjuryProCapture.lua'
+$captureRelative = "lua/vehicle/extensions/auto/$captureName"
+$luaNames = @($repairName, $replayName, $responseName, $fleetName)
 $names = $uiNames + $luaNames
+$voiceFiles = @{
+    'blueline_crash_one.wav' = 'YobbinCallouts Audio/CRIME_MOTOR_VEHICLE_ACCIDENT_01.wav'
+    'blueline_medical_request.wav' = 'CoastalCallouts/INCIDENTS/INCIDENT_MEDICAL_AID_REQUESTED_01.wav'
+    'blueline_officers_on_scene.wav' = 'UrbanCallouts/OFFICERS_ON_SCENE.wav'
+    'blueline_arrival_ack.wav' = 'BLK_HWYCallouts/BLK_OFFICER_ON_SCENE.wav'
+    'blueline_cad_ack.wav' = 'BLK_HWYCallouts/BLK_OFFICER_SCENE.wav'
+    'blueline_engine_turnout.wav' = 'BLK_HWYCallouts/BLK_COPY_10_4.wav'
+    'blueline_ladder_turnout.wav' = 'BLK_HWYCallouts/BLK_ROGER_THAT.wav'
+    'blueline_police_turnout.wav' = 'UrbanCallouts/IS_RESPONDING.wav'
+    'blueline_medic_turnout.wav' = 'BLK_HWYCallouts/BLK_AMB_ROUTE.wav'
+    'blueline_fatality_confirmed.wav' = 'CoastalCallouts/RESCUE_DETAIL/DETAIL_CIVILIAN_FATALITY_01.wav'
+}
+$knownVoiceFiles = @($voiceFiles.Keys) + @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
+    'blueline_on_scene.wav', 'blueline_police.wav', 'blueline_responding.wav', 'blueline_arrival_confirmed.wav')
+$sceneVoiceLines = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'src/scene-voice.json') | ConvertFrom-Json -AsHashtable
+$generatedAudioNames = @($sceneVoiceLines.Keys | ForEach-Object { "$_.wav" }) + @('ems_death_tone.wav', 'ems_dispatch_tones.wav')
 $destinations = @{
     'app.js' = Join-Path $appFolder 'app.js'
     'app.html' = Join-Path $appFolder 'app.html'
     $repairName = Join-Path $userPath "lua/ge/extensions/$repairName"
     $replayName = Join-Path $userPath "lua/ge/extensions/$replayName"
+    $responseName = Join-Path $userPath "lua/ge/extensions/$responseName"
+    $fleetName = Join-Path $userPath "lua/ge/extensions/$fleetName"
+    $captureName = Join-Path $userPath $captureRelative
+}
+foreach ($name in ($knownVoiceFiles + $generatedAudioNames)) {
+    $destinations[$name] = Join-Path $appFolder "audio/dispatch/$name"
 }
 $marker = 'BEAMNG_INJURY_EFFECTS_V1'
 
@@ -32,10 +59,10 @@ function Get-Hash([string] $Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
-function Update-Text([string] $Path, [string] $Value) {
+function Update-File([string] $Path, [byte[]] $Value) {
     $temporary = Join-Path (Split-Path -Parent $Path) ([IO.Path]::GetRandomFileName())
     try {
-        [IO.File]::WriteAllText($temporary, $Value, [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllBytes($temporary, $Value)
         if (Test-Path -LiteralPath $Path) {
             [IO.File]::Replace($temporary, $Path, [NullString]::Value)
         } else {
@@ -44,6 +71,10 @@ function Update-Text([string] $Path, [string] $Value) {
     } finally {
         if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
     }
+}
+
+function Update-Text([string] $Path, [string] $Value) {
+    Update-File $Path ([Text.Encoding]::UTF8.GetBytes($Value))
 }
 
 function Replace-Once([string] $Text, [string] $Before, [string] $After) {
@@ -58,10 +89,44 @@ function Get-Asset([string] $Name) {
     [IO.File]::ReadAllText((Join-Path $PSScriptRoot "src/$Name")).TrimEnd() + "`n"
 }
 
+function New-InjuryTone([bool] $Dispatch) {
+    $stream = [IO.MemoryStream]::new()
+    $writer = [IO.BinaryWriter]::new($stream)
+    try {
+        $rate = 16000
+        $length = if ($Dispatch) { 14400 } else { 52000 }
+        $writer.Write([byte[]][Text.Encoding]::ASCII.GetBytes('RIFF'))
+        $writer.Write([int](36 + 2 * $length))
+        $writer.Write([byte[]][Text.Encoding]::ASCII.GetBytes('WAVEfmt '))
+        $writer.Write([int]16)
+        $writer.Write([int16]1)
+        $writer.Write([int16]1)
+        $writer.Write([int]$rate)
+        $writer.Write([int](2 * $rate))
+        $writer.Write([int16]2)
+        $writer.Write([int16]16)
+        $writer.Write([byte[]][Text.Encoding]::ASCII.GetBytes('data'))
+        $writer.Write([int](2 * $length))
+        for ($sample = 0; $sample -lt $length; $sample++) {
+            $t = $sample / $rate
+            if ($Dispatch) {
+                $frequency = if ($t -lt .45) { 520 } else { 650 }
+                $edge = $t % .45
+                $gain = [Math]::Max(0, [Math]::Min(1, [Math]::Min($edge / .03, (.39 - $edge) / .05)))
+            } else {
+                $frequency = 620
+                $gain = [Math]::Max(0, [Math]::Min(1, [Math]::Min($t / .08, (3.2 - $t) / .5)))
+            }
+            $writer.Write([int16](10500 * $gain * [Math]::Sin(2 * [Math]::PI * $frequency * $t)))
+        }
+        return ,$stream.ToArray()
+    } finally { $writer.Dispose() }
+}
+
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $manifestPath)) { throw 'No Injury Effects installation backup was found.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    $installedNames = @($names | Where-Object { $manifest.files.$_ })
+    $installedNames = @(($names + $captureName + $knownVoiceFiles + $generatedAudioNames) | Where-Object { $manifest.files.$_ })
     foreach ($name in $installedNames) {
         $path = $destinations[$name]
         $file = $manifest.files.$name
@@ -92,6 +157,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $source = @{}
 $manifest = @{ files = @{} }
 $archive = $null
+$capture = $null
 try {
     foreach ($name in $uiNames) {
         $path = $destinations[$name]
@@ -117,6 +183,21 @@ try {
         $reader = [IO.StreamReader]::new($entry.Open())
         try { $source[$name] = $reader.ReadToEnd() } finally { $reader.Dispose() }
     }
+    $captureLoose = Test-Path -LiteralPath $destinations[$captureName] -PathType Leaf
+    if ($captureLoose) {
+        $capture = [IO.File]::ReadAllText($destinations[$captureName])
+    } else {
+        if (!$archive -and $BaseArchive) {
+            $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BaseArchive).Path)
+        }
+        if ($archive) {
+            $entry = $archive.GetEntry($captureRelative)
+            if ($entry -and $entry.Length -le 1MB) {
+                $reader = [IO.StreamReader]::new($entry.Open())
+                try { $capture = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            }
+        }
+    }
 } finally {
     if ($archive) { $archive.Dispose() }
 }
@@ -132,7 +213,51 @@ foreach ($name in $luaNames) {
 }
 
 $js = $source['app.js']
+$audio = @{}
+if ($BlueLineAudioFolder) {
+    $voiceRoot = (Resolve-Path -LiteralPath $BlueLineAudioFolder).Path
+    foreach ($name in $voiceFiles.Keys) {
+        if (Test-Path -LiteralPath $destinations[$name]) { throw "A local scanner file already exists at $($destinations[$name])." }
+        $file = Get-Item -LiteralPath (Join-Path $voiceRoot $voiceFiles[$name])
+        if ($file.PSIsContainer -or $file.Length -lt 44 -or $file.Length -gt 4MB) {
+            throw "Invalid BlueLine WAV file: $($file.FullName)"
+        }
+        [byte[]] $clip = [IO.File]::ReadAllBytes($file.FullName)
+        if ([Text.Encoding]::ASCII.GetString($clip, 0, 4) -ne 'RIFF' -or [Text.Encoding]::ASCII.GetString($clip, 8, 4) -ne 'WAVE') {
+            throw "Invalid BlueLine WAV header: $($file.FullName)"
+        }
+        $audio[$name] = $clip
+    }
+}
+$audio['ems_death_tone.wav'] = New-InjuryTone $false
+$audio['ems_dispatch_tones.wav'] = New-InjuryTone $true
+$hasSceneVoice = $false
+try {
+    Add-Type -AssemblyName System.Speech
+    $speaker = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+    try {
+        $speaker.Rate = 1
+        foreach ($line in $sceneVoiceLines.GetEnumerator()) {
+            $wave = [IO.MemoryStream]::new()
+            try {
+                $speaker.SetOutputToWaveStream($wave)
+                $speaker.Speak($line.Value)
+                $speaker.SetOutputToNull()
+                $audio[$line.Key + '.wav'] = $wave.ToArray()
+            } finally { $wave.Dispose() }
+        }
+        $hasSceneVoice = $true
+    } finally { $speaker.Dispose() }
+} catch {
+    Write-Warning 'Windows speech voices are unavailable. Local recordings and monitor tones can still be used.'
+}
+foreach ($name in $audio.Keys) {
+    if (Test-Path -LiteralPath $destinations[$name]) { throw "A managed audio file already exists at $($destinations[$name])." }
+    $manifest.files[$name] = @{ wasLoose = $false }
+}
+$names += @($audio.Keys)
 $js = $js.Replace('document.documentElement.appendChild(portalRoot);', 'document.body.appendChild(portalRoot);')
+$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, $2')
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
@@ -145,6 +270,48 @@ if ([regex]::Matches($js,$driverPattern).Count -ne 1 -or [regex]::Matches($js,$p
 }
 $js = [regex]::Replace($js, $driverPattern, '$1massKg: activeOccupants.driver.massKg,$2age: activeOccupants.driver.age,')
 $js = [regex]::Replace($js, $passengerPattern, '$1massKg: activeOccupants[def.key].massKg,$2age: activeOccupants[def.key].age,')
+
+$anchor = '        var next = P.progressPatient(base, all, state, {'
+$vitalsProgress = @'
+        var impact = state.impact;
+        if (result && !aftermathBuffer && result.events.length) {
+          var impactPeakG = tracePeakG(trace) * exposure.scalar;
+          if (impactPeakG > 6) impact = { peakG: impactPeakG, atS: totalElapsedS };
+        }
+        var vitalsModel = injuryModules.BeamNGInjuryVitals;
+        var woundScale = state.dead ? 0 : bleedElapsedScale(all);
+        var heart = vitalsModel.circulation({
+          condition: conditionView(base.systemicEffects, all, state.dead),
+          bloodLostMl: state.bloodLostM3 * 1000000, impact: impact, dead: state.dead, fieldCare: emsCareFor(seat.key)
+        }, occupant, totalElapsedS - elapsedS / 2);
+        var bleedRateScale = woundScale * heart.flowScale;
+'@
+$js = Replace-Once $js $anchor ($vitalsProgress + "`n" + $anchor)
+$js = Replace-Once $js '          elapsedS: elapsedS * bleedElapsedScale(all), massKg: occupant.massKg,' '          elapsedS: elapsedS * bleedRateScale, massKg: occupant.massKg,'
+$js = Replace-Once $js '          externalBleedingControlled: !!clock.externalBleedingControlled,' '          externalBleedingControlled: !!clock.externalBleedingControlled || emsCareFor(seat.key).bleeding === true,'
+$anchor = '        var progressed = applyProgressiveDeterioration(next.report, all, totalElapsedS,'
+$emsProgress = @'
+        next.state.impact = impact;
+        next.state.emsNeeds = emsInjuryNeeds(all);
+        var respiratoryTime = Number.isFinite(state.respiratoryTime) ? state.respiratoryTime : (clock.totalElapsedS || 0);
+        next.state.respiratoryTime = respiratoryTime + elapsedS * (emsCareFor(seat.key).breathing ? .45 : 1);
+'@
+$js = Replace-Once $js $anchor ($emsProgress + "`n" + $anchor)
+$js = Replace-Once $js '      function deteriorationReserves(injuries, totalElapsedS) {' '      function deteriorationReserves(injuries, totalElapsedS, respiratoryTime) {'
+$js = Replace-Once $js '          var tB = elapsed / (BREATHING_FAILURE_SECONDS' '          var tB = (Number.isFinite(respiratoryTime) ? respiratoryTime : elapsed) / (BREATHING_FAILURE_SECONDS'
+$js = Replace-Once $js '        var reserves = deteriorationReserves(injuries, totalElapsedS);' '        var reserves = deteriorationReserves(injuries, totalElapsedS, patient && patient.respiratoryTime);'
+$js = Replace-Once $js '          bleedMlMin: next.bleedingRateM3S * 60000000, exposure: exposure,' @'
+          bleedMlMin: next.bleedingRateM3S * 60000000,
+          bloodLossMlMin: next.state.dead ? 0 : next.bleedingRateM3S * bleedRateScale * 60000000,
+          exposure: exposure,
+'@
+$anchor = '        scope.patientBleedMlMin = outcome.bleedMlMin;'
+$js = Replace-Once $js $anchor ($anchor + "`n        scope.patientBloodLossMlMin = outcome.bloodLossMlMin;")
+$js = Replace-Once $js '        scope.patientBloodLostMl = scope.patientBleedMlMin = 0;' '        scope.patientBloodLostMl = scope.patientBleedMlMin = scope.patientBloodLossMlMin = 0;'
+$anchor = '              bloodLostMl: scope.patientBloodLostMl || 0,'
+$js = Replace-Once $js $anchor ($anchor + "`n              bloodLossMlMin: scope.patientBloodLossMlMin || 0,`n              impact: patientState.impact,`n              fieldCare: emsCareFor(def.key),`n              patientElapsedS: patientTotalElapsedS,")
+$anchor = '            bloodLostMl: rec.patient ? (rec.patient.bloodLostM3 || 0) * 1000000 : 0,'
+$js = Replace-Once $js $anchor ($anchor + "`n            bloodLossMlMin: rec.bloodLossMlMin || 0,`n            impact: rec.patient && rec.patient.impact,`n            fieldCare: emsCareFor(def.key),`n            patientElapsedS: rec.totalElapsedS || 0,")
 
 $anchor = '      function updateRealisticOverlay(report, flatInjuries) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        updateInjuryPulse(report);")
@@ -162,7 +329,17 @@ $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && cu
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
 $js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
     (Get-Asset 'report-integration.js') + (Get-Asset 'capture-history.js') + (Get-Asset 'vitals-integration.js') +
-    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js'))
+    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js') + (Get-Asset 'ems-integration.js') +
+    ((Get-Asset 'ems-units.js').Replace('__INJURY_TRAFFIC_CATALOG__', (Get-Asset 'ems-traffic.json'))) + (Get-Asset 'ems-history.js'))
+$js = Replace-Once $js '      function resetNow() {' @'
+      function resetNow() {
+        if (!staleInstance() && !(scope.ems && scope.ems.concluding)) {
+          recordCrash('Recovered', '');
+          if (scope.ems) {
+            scope.ems.activeRecordKey = null;
+          }
+        }
+'@
 $anchor = '      var simPaused = false;'
 $js = Replace-Once $js $anchor ($anchor + "`n      var physicsPaused = false;")
 $js = Replace-Once $js "        setSimPaused(running === false || running === 0 || running === 'false');" @'
@@ -191,33 +368,56 @@ $ringing = Get-Asset 'tinnitus-integration.js'
 $js = [regex]::Replace($js, $ringingPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $ringing + "`n" })
 $js = [regex]::Replace($js, '(?m)^      var ringingAudioBuffer(?:LoadPromise)? = null;\r?\n', '')
 $js = Replace-Once $js '          loadRingingBuffer();' '          unlockInjuryAudio();'
-$js = Replace-Once $js '      var TINNITUS_HEAD_AIS_THRESHOLD = DIZZY_HEAD_AIS_THRESHOLD;' '      var TINNITUS_HEAD_AIS_THRESHOLD = 2;'
+$js = Replace-Once $js '      var TINNITUS_HEAD_AIS_THRESHOLD = DIZZY_HEAD_AIS_THRESHOLD;' '      var TINNITUS_HEAD_AIS_THRESHOLD = 3;'
 $js = Replace-Once $js '      var RINGING_TONE_PEAK_GAIN = 0.5;' '      var RINGING_TONE_PEAK_GAIN = 0.23;'
-$js = Replace-Once $js '        if (headAis >= TINNITUS_HEAD_AIS_THRESHOLD && !tinnitusTriggeredThisSession) {' @'
-        var ringingImpact = headAis >= TINNITUS_HEAD_AIS_THRESHOLD ||
-          (sessionCrashPeakG >= 25 && flatInjuries.length > 0) ||
-          flatInjuries.some(function (injury) { return injury.aisSeverity >= 3; });
-        if (ringingImpact && !scope.deathFadeActive && !tinnitusTriggeredThisSession) {
+$js = Replace-Once $js '          if (scope.realisticMode) { ringingFraction = Math.max(ringingFraction, 1); startRingingTone(); }' ''
+$ringingTriggerPattern = '(?m)^        if \(headAis >= TINNITUS_HEAD_AIS_THRESHOLD && !tinnitusTriggeredThisSession\) \{\r?\n(?:^          [^\r\n]*\r?\n)+^        \}'
+$ringingTrigger = @'
+        if (injuryEffectsApi.tinnitusInjury(headAis, effects.hearing && effects.hearing.level) &&
+            !scope.deathFadeActive && !tinnitusTriggeredThisSession) {
+          tinnitusTriggeredThisSession = true;
+          if (!cipReplaying) {
+            ringingFraction = 1;
+            refreshGameMasterVolume();
+            startRingingTone();
+          }
+        }
 '@
-$js = Replace-Once $js '        var audio = state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume();' @'
-        var inCabin = scope.injuryDriverView && scope.realisticMode && !scope.injuryReplayPlayback;
-        if (!inCabin) state = { dead: false, unconscious: false };
-        var audio = !inCabin ? { blur: 0, volumeMult: 1 } :
-          (state.dead ? { blur: 0, volumeMult: 0 } : computeAudioBlurAndVolume());
-'@
+$js = Replace-Once $js ([regex]::Match($js, $ringingTriggerPattern).Value) $ringingTrigger
+$js = [regex]::Replace($js, '(?ms)^      function computeAudioBlurAndVolume\(\) \{.*?^      \}\r?\n', '')
+$js = [regex]::Replace($js, '(?m)^      var (?:HEAD_AIS_AUDIO_BLUR|HEAD_AIS_MASTER_VOLUME_MULT|AUDIO_IMPAIRMENT_PEAK_BLUR|AUDIO_IMPAIRMENT_PEAK_VOLUME_MULT) = [^\r\n]+\r?\n', '')
+$js = [regex]::Replace($js, '(?ms)^        var audio = state.dead \? \{ blur: 0, volumeMult: 0 \} : computeAudioBlurAndVolume\(\);\r?\n.*?^        \};', '        var payload = injuryEffectsApi.injuryAudio(state, scope, ringingFraction);')
 $js = [regex]::Replace($js, 'JSON\.stringify\((?:!scope\.inDriverCamera \|\| )?scope\.settings\.shakeOn === false', 'JSON.stringify(!scope.injuryDriverView || scope.settings.shakeOn === false')
 $js = [regex]::Replace($js, '\((?:scope\.inDriverCamera && )?scope\.settings\.dynamicCamera \?', '(scope.injuryDriverView && scope.settings.dynamicCamera ?')
-$js = $js.Replace('return scope.inDriverCamera && scope.realisticMode && (scope.deathFadeActive', 'return scope.injuryDriverView && scope.realisticMode && (scope.deathFadeActive')
-if ($js.Contains("      scope.`$on('CrashEmergencyRadio',function(event,message){")) {
-    $anchor = "      scope.`$on('CrashEmergencyRadio',function(event,message){"
-    $js = Replace-Once $js $anchor ($anchor + "`n        if (scope.injuryReviewPaused || !scope.response.active || scope.response.incidentId !== message.incidentId) return;")
-}
-if ($js.Contains('      function updateResponseDashboard(){')) {
-    $anchor = '      function updateResponseDashboard(){'
-    $js = Replace-Once $js $anchor ($anchor + "`n        if (scope.injuryReviewPaused) return;")
-}
+$legacyAudio = '(?ms)^      scope\.scannerVolume=15;.*?^      scope\.\$on\(''\$destroy'',stopDeathMonitor\);\r?\n'
+$js = [regex]::Replace($js, $legacyAudio, '')
+$js = [regex]::Replace($js, '(?m)^      scope\.(?:responseSettingsOpen=false|toggleResponseSettings=function)[^\r\n]*\r?\n', '')
+$js = [regex]::Replace($js, '(?m)^      scope\.setRacingMode=function[^\r\n]*', @'
+      scope.setRacingMode = function (value) {
+        scope.response.settings.racingMode = value === true;
+        scope.saveResponseSettings();
+        scope.responseNotices = [];
+        stopEmsAudio();
+      };
+'@)
+$js = $js.Replace('          var vol = Number(ret);', "          if (ret == null || ret === '') return;`n          var vol = Number(ret);")
+$hasBlueLine = ([bool]$BlueLineAudioFolder).ToString().ToLowerInvariant()
+$audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_BLUELINE__', $hasBlueLine).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant())
+$audioAnchor = '      function currentOccupant() {'
+$js = Replace-Once $js $audioAnchor ($audioIntegration + $audioAnchor)
+$js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashEmergencyTreatmentComplete'',function\(event,state\)\{.*?^      scope\.\$on\(''\$destroy'',function\(\)\{\$interval\.cancel\(responseInterval\);\}\);\r?\n', '')
+$js = [regex]::Replace($js, '(?m)^      scope\.response = \{active:false[^\r\n]+\r?\n', '')
+$js = [regex]::Replace($js, '(?m)^        if\(!responseSettingsRestored\)[^\r\n]+\r?\n', '')
+$js = $js.Replace(',responseSettingsRestored=false;', ';')
 
 $html = $source['app.html']
+$html = $html.Replace('.cip-app:not(.cip-fullscreen) > :not(.cip-response) {',
+    '.cip-app:not(.cip-fullscreen) > :not(.cip-response):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle) {')
+$legacyAudioPanel = '(?m)^  <div class="cip-response-settings-overlay"[^\r\n]*\r?\n'
+$html = [regex]::Replace($html, $legacyAudioPanel, '')
+$html = $html.Replace('Emergency response · simulated', 'Emergency response')
+$js = $js.Replace("if(unit.status==='responding')return 'Responding · '+scope.responseTime(unit.eta)+' · simulated';",
+    "if(unit.status==='responding')return scope.emsUnitText(unit);")
 $occupants = Get-Asset 'occupant-fields.html'
 if ($html.Contains('<div class="cip-test-profiles">')) {
     $oldProfiles = '(?s)      <div class="cip-test-profiles">.*?(        <details><summary>Injury evidence and limits</summary>)'
@@ -250,19 +450,26 @@ $html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpres
 $html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'
     <div class="cip-death-text" role="alert"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
 '@
+$replayFatalButton = '      <button type="button" class="cip-death-report-btn" ng-click="viewFatalReplay()">View replay</button>'
+$html = Replace-Once $html 'ng-click="openDeathReport()">View full report</button>' ("ng-click=`"openDeathReport()`">View full report</button>`n" + $replayFatalButton)
 $html = [regex]::Replace($html, '(?m)^  <div ng-if="fullscreen" class="response-report-toolbar">.*</div>\r?\n', '')
-$hudVitals = Get-Asset 'hud-vitals.html'
+$html = [regex]::Replace($html, '(?m)^ +<div ng-if="seat\.bleedMlMin>0 \|\| seat\.bloodLostMl>0">[^\r\n]*\r?\n', '')
+$html = [regex]::Replace($html, '(?m)^ +<div class="cip-occupant-report-sub cip-report-vitals" ng-show="!rs\.dead && \(rs\.bleedMlMin >= 1 \|\| rs\.bloodLostMl >= 1\)">\r?\n[^\r\n]*\r?\n +</div>\r?\n', '')
+$html = [regex]::Replace($html, '(?m)^ +<div class="cip-iss-row" ng-if="survival && \(fullscreen \|\| expanded\)">\r?\n +<span class="cip-iss-label">Bleeding estimate</span>\r?\n[^\r\n]*\r?\n +</div>\r?\n', '')
 $replayPanel = Get-Asset 'replay-panel.html'
 $miniReplay = $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-mini').Replace('__REPLAY_SHOW__', '!fullscreen &amp;&amp; injuryReplay.mini')
 $miniReplayButton = '    <button type="button" class="injury-replay-toggle" ng-if="!fullscreen" ng-click="toggleInjuryReplayMini()" ng-attr-aria-expanded="{{!!injuryReplay.mini}}">{{ injuryReplay.mini ? "Hide replay controls" : "Replay" }}</button>' + "`n"
-$responsePanel = '  <section class="cip-response" ng-if="!fullscreen">'
-if ($html.Contains($responsePanel)) {
-    $html = Replace-Once $html $responsePanel ($responsePanel + "`n" + $miniReplayButton + $miniReplay + $hudVitals)
-} else {
-    $html = Replace-Once $html '  <div class="cip-body-row">' ($miniReplayButton + $miniReplay + $hudVitals + '  <div class="cip-body-row">')
-}
+$html = [regex]::Replace($html, '(?ms)^  <section class="cip-response" ng-if="!fullscreen">.*?^  </section>\r?\n', '')
+$html = $html.Replace('Medic 1 automatically starts 20-second external bleeding care for living bleeding occupants on arrival. Internal injuries and fractures remain in the report. DOA records a simulated death before EMS arrival.', 'Medic 1 opens the treatment panel on arrival. Assess each patient before choosing care.')
 $anchor = '  <div class="cip-body-row">'
-$html = Replace-Once $html $anchor ((Get-Asset 'report-toolbar.html') + $anchor)
+$emsTreatment = Replace-Once (Get-Asset 'ems-treatment.html') '<!-- EMS unit panel -->' (Get-Asset 'ems-unit-panel.html')
+$html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
+    $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') + (Get-Asset 'report-toolbar.html') + $anchor)
+$html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
+    [System.Text.RegularExpressions.MatchEvaluator]{
+        param($match)
+        $match.Value + "`n" + '  <button type="button" class="cip-audio-shortcut" ng-if="!fullscreen && damagePanelOpen === false" ng-click="toggleResponseSettings()">Audio settings</button>'
+    })
 $reportPanelPattern = '(?m)^    <div class="cip-report-panel" ng-if="([^"]+)">'
 if ([regex]::Matches($html, $reportPanelPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod report layout.'
@@ -273,8 +480,7 @@ $reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-vitals.ht
 $html = [regex]::Replace($html, $reportPanelPattern,
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
-        $reportPages + '    <div class="cip-report-panel" ng-if="(' + $match.Groups[1].Value +
-            ') &amp;&amp; !fullscreen">'
+        $reportPages + '    <div class="cip-report-panel" ng-if="false">'
     })
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
 $modules = [ordered]@{
@@ -283,6 +489,7 @@ $modules = [ordered]@{
     'report-costs.js' = 'BeamNGInjuryReportCosts'
     'report-reconstruction.js' = 'BeamNGInjuryReconstruction'
     'report-vitals.js' = 'BeamNGInjuryVitals'
+    'history-snapshot.js' = 'BeamNGInjuryHistory'
 }
 $moduleCode = foreach ($file in $modules.Keys) {
     $api = $modules[$file]
@@ -293,6 +500,22 @@ $moduleCode = foreach ($file in $modules.Keys) {
 $js = "// $marker`n;(function () {`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
 $modified = @{ 'app.js' = $js; 'app.html' = $html }
 foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
+if ($capture -and $capture.Contains('    preImpactVzMs = contactTelemetry.preImpactVz,') -and
+    $capture.Contains('    trueDvMaxMs = contactTelemetry.preVel and contactTelemetry.trueDvMax or nil,')) {
+    $anchor = '    preImpactVzMs = contactTelemetry.preImpactVz,'
+    $modified[$captureName] = Replace-Once $capture $anchor ($anchor + @'
+
+    preImpactGroundSpeedMs = contactTelemetry.firstChunk and contactTelemetry.preVel
+      and math.sqrt(contactTelemetry.preVel[1]^2 + contactTelemetry.preVel[2]^2) or nil,
+    captureEndGroundSpeedMs = (function()
+      local ok, v = pcall(obj.getVelocity, obj)
+      return ok and v and math.sqrt(v.x^2 + v.y^2) or nil
+    end)(),
+'@)
+    $source[$captureName] = $capture
+    $manifest.files[$captureName] = @{ wasLoose = $captureLoose }
+    $names += $captureName
+}
 
 [void][IO.Directory]::CreateDirectory($appFolder)
 [void][IO.Directory]::CreateDirectory($backupFolder)
@@ -308,7 +531,8 @@ $written = @()
 try {
     foreach ($name in $names) {
         $path = $destinations[$name]
-        Update-Text $path $modified[$name]
+        if ($audio.ContainsKey($name)) { Update-File $path $audio[$name] }
+        else { Update-Text $path $modified[$name] }
         $written += $name
         $manifest.files[$name].installedHash = Get-Hash $path
     }
@@ -321,4 +545,4 @@ try {
     }
     throw
 }
-'Injury Effects installed. Reload the BeamNG UI with F5 from Freeroam.'
+'Injury Pro & First Responder Simulator installed. Restart BeamNG to load the vehicle recorder.'

@@ -79,6 +79,7 @@
       function saveTinnitus() {
         injuryEffectsApi.savePreference(injuryEffectsStorage, tinnitusKey, scope.injuryTinnitus);
         updateRingingGain(ringingFraction);
+        sendRealisticAudioState({ dead: scope.deathFadeActive, unconscious: isCurrentlyUnconscious() });
       }
       scope.injuryEffectsToggleTinnitus = function () {
         scope.injuryTinnitus.enabled = !scope.injuryTinnitus.enabled;
@@ -138,15 +139,7 @@
         scope.response = { active: false, units: {}, patients: {}, settings: scope.response.settings };
         scope.responseNotices = [];
         scope.radioLog = [];
-        if (typeof nextRadio !== 'function') return;
-        radioQueue = [];
-        clearTimeout(radioTimer);
-        if (radioAudio) radioAudio.pause();
-        if (radioFinish) radioFinish();
-        scannerToneGains.forEach(function (node) {
-          node.gain.cancelScheduledValues(0);
-          node.gain.value = 0;
-        });
+        stopEmsAudio();
       }
 
       function drawInjuryEffects(result) {

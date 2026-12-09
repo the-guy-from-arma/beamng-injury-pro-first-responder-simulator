@@ -6,6 +6,9 @@
         <button type="button" ng-click="runInjuryReplay('library')">Open native menu</button>
       </div>
       <p class="injury-native-replay-error" role="status" ng-if="injuryReplay.error">{{ injuryReplay.error }}</p>
+      <label class="injury-native-replay-after"><input type="checkbox" ng-model="injuryReplay.deleteViewed" ng-change="saveReplayRetention()">
+        Delete a viewed replay when I return to the game
+      </label>
       <div ng-if="injuryReplay.state === 'inactive'">
         <div class="injury-analysis-options">
           <button type="button" ng-click="runInjuryReplay('start')">Start recording</button>
@@ -46,6 +49,10 @@
         </div>
         <div class="injury-native-replay-angles">
           <label>Speed
+            <input class="injury-native-replay-speed" type="range" min="0" max="15" step="1"
+                   ng-attr-value="{{ injuryReplay.speedSlider }}" aria-label="Replay playback speed"
+                   ng-attr-aria-valuetext="{{ injuryReplay.speed }} times normal speed"
+                   style="width: 160px; vertical-align: middle;">
             <select ng-model="injuryReplay.speed" ng-options="speed as (speed + '×') for speed in injuryReplay.speeds"
                     ng-change="runInjuryReplay('speed', injuryReplay.speed)"></select>
           </label>

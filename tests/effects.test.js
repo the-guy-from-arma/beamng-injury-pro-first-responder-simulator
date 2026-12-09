@@ -41,6 +41,23 @@ test('the driving readout uses native electrics for speed, automatic gear, RPM a
     { speed: 11, gear: 'R', rpm: 0, revs: 0, coolant: null, oil: null, fuel: null });
 });
 
+test('minor impacts and provisional blackouts leave game audio at full volume', () => {
+  const context = { injuryDriverView: true, realisticMode: true, injuryTinnitus: { enabled: true, volume: 70 } };
+  const awake = { dead: false, unconscious: false };
+  const dry = { ...awake, blur: 0, volumeMult: 1 };
+  assert.equal(effects.tinnitusInjury(0, 'normal'), false);
+  assert.equal(effects.tinnitusInjury(2, 'muffled'), false);
+  assert.equal(effects.tinnitusInjury(2, 'lost'), true);
+  assert.equal(effects.tinnitusInjury(3, 'muffled'), true);
+  assert.deepEqual(effects.injuryAudio(awake, context, 0), dry);
+  assert.deepEqual(effects.injuryAudio({ ...awake, unconscious: true },
+    { ...context, unconsciousFadeActive: true, blackoutProvisional: true }, 0), dry);
+  const injured = effects.injuryAudio(awake, context, 1);
+  assert.ok(injured.blur > 0 && injured.volumeMult > .7 && injured.volumeMult < 1);
+  assert.deepEqual(effects.injuryAudio(awake, { ...context, injuryTinnitus: { enabled: false, volume: 70 } }, 1), dry);
+  assert.deepEqual(effects.injuryAudio(awake, { ...context, injuryReplayPlayback: true }, 1), dry);
+});
+
 test('tinnitus uses a 4 kHz tone, retains pre-crash volume and stops when disabled', () => {
   let starts = 0;
   let previewEnd = null;
@@ -187,6 +204,7 @@ test('reset clears the report cache and active response while preserving respons
     lastFullReport: { events: [headImpact] },
     lastOccupantStateFlatInjuries: headImpact.injuries,
     lastOccupantStateEventMeta: [frontal],
+    stopEmsAudio() {},
     dropHeldTimers: () => { timerCount++; }
   });
   const integration = fs.readFileSync(path.join(__dirname, '../src/integration.js'), 'utf8');

@@ -1,8 +1,32 @@
       var replayApi = window.bngApi;
       var replaySeekAt = 0;
+      var replayRetentionKey = 'beamngInjuryEffects.deleteViewedReplay';
       scope.injuryReplay = {
         state: 'inactive', files: [], selected: '', postRoll: 8, position: 0, positionSeconds: 0,
-        speed: 1, speeds: [.001, .002, .005, .01, .02, .031, .063, .125, .25, .5, .75, 1, 1.5, 2, 4, 8]
+        speed: 1, speedSlider: 11, speeds: [.001, .002, .005, .01, .02, .031, .063, .125, .25, .5, .75, 1, 1.5, 2, 4, 8],
+        deleteViewed: injuryEffectsApi.readPreference(injuryEffectsStorage, replayRetentionKey, false) === true
+      };
+      scope.saveReplayRetention = function () {
+        injuryEffectsApi.savePreference(injuryEffectsStorage, replayRetentionKey, scope.injuryReplay.deleteViewed);
+      };
+      function saveSceneReplay(callback) {
+        var r = scope.injuryReplay;
+        if (r.state !== 'recording') {
+          callback(r.sceneReplay && r.files.some(function (file) { return file.filename === r.sceneReplay; }) ? r.sceneReplay : '');
+          return;
+        }
+        replayApi.engineLua('extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.saveForScene()', function (file) {
+          if (!staleInstance()) scope.$evalAsync(function () { callback(typeof file === 'string' ? file : null); });
+        });
+      }
+      scope.viewFatalReplay = function () {
+        saveSceneReplay(function (file) {
+          if (file) scope.runInjuryReplay('watch', file);
+          else {
+            scope.openDeathReport();
+            scope.selectInjuryReportTab('replay');
+          }
+        });
       };
 
       function applyNativeReplayState(data) {
@@ -13,6 +37,9 @@
         r.paused = data.paused === true;
         r.totalSeconds = Number(data.totalSeconds) || 0;
         r.speed = Number(data.speed) || 1;
+        r.speedSlider = r.speeds.reduce(function (best, speed, index) {
+          return Math.abs(Math.log(speed / r.speed)) < Math.abs(Math.log(r.speeds[best] / r.speed)) ? index : best;
+        }, 0);
         r.filename = (data.loadedFile || '').split('/').pop();
         var nativePosition = Number(data.positionSeconds) || 0;
         if (wasPlayback !== (r.state === 'playback') || Date.now() - replaySeekAt > 450 ||
@@ -45,7 +72,8 @@
         r.armed = data.armed === true;
         r.afterImpact = data.afterImpact === true;
         var savedNewFile = data.lastSaved && data.lastSaved !== r.lastSaved;
-        r.lastSaved = data.lastSaved || r.lastSaved;
+        r.lastSaved = data.lastSaved || '';
+        r.sceneReplay = data.sceneReplay || '';
         r.error = data.error || null;
         if (data.files) {
           r.files = Array.isArray(data.files) ? data.files : [];
@@ -68,6 +96,7 @@
         if (!replayApi || !replayApi.engineLua || !replayApi.serializeToLua) return;
         r.error = null;
         var returning = action === 'returnToGame';
+        if (returning) value = r.deleteViewed === true;
         var showReplay = action === 'watch' || (action === 'pause' && r.state === 'playback' && r.paused);
         if (action === 'seek') replaySeekAt = Date.now();
         if (action === 'library' && scope.fullscreen) scope.toggleFullscreen();
@@ -94,11 +123,25 @@
           scope.runInjuryReplay('seek', position);
         });
       }
+      function onReplaySpeedInput(event) {
+        var slider = event.target;
+        if (!slider.classList.contains('injury-native-replay-speed') || !Number.isFinite(slider.valueAsNumber)) return;
+        var index = Math.max(0, Math.min(scope.injuryReplay.speeds.length - 1, Math.round(slider.valueAsNumber)));
+        scope.$evalAsync(function () {
+          var r = scope.injuryReplay;
+          if (staleInstance() || r.state !== 'playback') return;
+          r.speedSlider = index;
+          r.speed = r.speeds[index];
+          scope.runInjuryReplay('speed', r.speed);
+        });
+      }
+      portalRoot.addEventListener('input', onReplaySpeedInput);
+      scope.$on('$destroy', function () { portalRoot.removeEventListener('input', onReplaySpeedInput); });
       portalRoot.addEventListener('change', onReplaySliderChange);
       scope.$on('$destroy', function () { portalRoot.removeEventListener('change', onReplaySliderChange); });
       scope.$watch('injuryReport.tab', function (tab) {
         if (tab === 'replay') scope.refreshInjuryReplays();
       });
       if (replayApi && replayApi.engineLua) {
-        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 4 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); guihooks.trigger('replayStateChanged', core_replay.state) end");
+        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 6 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); extensions.beamngInjuryReplay.requestStatus() end");
       }

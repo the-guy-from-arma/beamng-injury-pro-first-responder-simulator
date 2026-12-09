@@ -1,6 +1,6 @@
-# BeamNG Injury Effects
+# Injury Pro & First Responder Simulator
 
-BeamNG Injury Effects is a companion for [Pityxa's Injury Mod](https://www.beamng.com/resources/injury-mod.39155/). It adds editable occupant ages and weights, peripheral injury splatter, timed blackouts, adjustable tinnitus audio, and a driving HUD. It also fixes Escape navigation and clears the cached injury report when the vehicle resets.
+Injury Pro & First Responder Simulator extends Pityxa's Injury Mod for BeamNG.drive with occupant injuries and live vitals, dispatch and on-scene treatment, traffic citations, insurance and recovery, and native replay. It also adds editable occupant profiles, cockpit injury effects, and a driving HUD. [Required Injury Mod](https://www.beamng.com/resources/injury-mod.39155/)
 
 ## Install on Windows
 
@@ -15,10 +15,16 @@ Tested with BeamNG.drive 0.40.6 and Pityxa's Injury Mod 1.05. Install both befor
    ```
 
    If BeamNG uses a custom user folder, pass its location with `-UserFolder 'D:\BeamNG\current'`. If you have multiple Injury Mod ZIPs, pass the exact file with `-BaseArchive 'D:\Mods\Injury_Mod.zip'`.
-4. Launch BeamNG. If it is already running in Freeroam, press **F5** to refresh the UI.
+4. Restart BeamNG to load the vehicle recorder and responder extensions.
 5. Open **Occupants** and enter an age in years and a weight in kilograms for any seat. Open **Injury settings** to control the corner splatter, pulse, ringing, and ringing volume. The installer accepts `-EnableGraphicEffects` to enable splatter on a fresh profile.
 
-The installer uses the Injury Mod already on your computer. It applies two local UI overrides, installs the repair and replay extensions, and backs up existing loose overrides. It preserves the seat controls and uses saved preset values as defaults where available.
+The installer uses the Injury Mod already on your computer. It applies local UI and recorder overrides, installs the repair, replay, and emergency response extensions, and backs up existing loose overrides.
+
+### Optional local BlueLine voice
+
+If you already have the BlueLine 2.5 callout pack, add `-BlueLineAudioFolder 'D:\path\to\BlueLine - 2.5 CALLOUT AUDIO'` when running the installer. For an existing companion install, follow the update steps below and pass the option during reinstall.
+
+Open **Audio settings** from the EMS panel or **Injury settings**. **BlueLine recordings** uses matching clips from your local pack for dispatch, turnout, and arrival. **Live crew and patient dialogue** controls generated bedside dialogue and provides turnout and arrival dialogue when BlueLine is disabled. Preview dispatch, en route, arrival, or the death tone from this panel.
 
 ## Update
 
@@ -32,9 +38,11 @@ Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, includin
 
 Repair and vehicle reset clear the active injury simulation, cached occupant report, injury effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
 
+Occupied passenger seats use native BeamNG occupants on vehicles with compatible seat definitions and occupant mesh parts. The injury simulation also supports virtual passengers on vehicles without those parts. The passenger model uses BeamNG’s standard appearance and the configured seat weight. [MakeHuman MPFB2](https://github.com/makehumancommunity/mpfb2) is a source for future vehicle-specific character meshes. [MPFB2 asset license](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md)
+
 ## Injury effects and telemetry
 
-A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In the driver camera, Realistic Mode shows blackouts and a Fatality screen. A significant injury can trigger a 4 kHz ringing tone. Injury Settings includes a preview, toggle, and volume control. Switching to an external camera clears the view effects and restores normal game audio while the injury simulation continues.
+A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In the driver camera, Realistic Mode shows blackouts and a Fatality screen. A confirmed serious head injury or a moderate head injury with hearing loss can trigger a 4 kHz tone and temporary muffling. Injury Settings includes a preview, toggle, and volume control. Switching to an external camera clears the view effects and restores normal game audio while the injury simulation continues.
 
 The driving HUD sits below the minimap and displays MPH, current gear, RPM, coolant, oil, and fuel from BeamNG's vehicle electrics. A dash indicates an unavailable channel. Very short layouts can place it alongside the minimap to preserve legibility.
 
@@ -44,13 +52,25 @@ Open **Full report** for the occupant dashboard, medical bills, collision assess
 
 The dashboard displays **Total loss**, **Repairable under this policy**, or a status explaining which data is missing. In **Insurance**, the default example compares estimated insurance-market repairs with 75% of pre-loss value. **Repair + salvage** instead compares repairs plus an entered salvage value with 100% of pre-loss value. Enter a different pre-loss value under **Vehicle repair** when needed. Collision settlements use a $500 deductible and assume the insurer takes the salvage. All figures and policy decisions are game estimates in USD.
 
-**Occupants** displays live monitoring for each occupied seat. The blood display uses occupant mass and the injury mod’s accumulated blood loss and bleeding rate. Pulse, SpO₂ and respiratory rate are modeled from the occupant’s condition. The waveforms pause with the simulation. The compact driver monitor appears in the injury panel while seated in the cockpit after an injury. Use the toggle in the occupant report to hide it.
+**Full report → Occupants** displays live monitoring for each occupied seat. Blood remaining uses the mass and accumulated blood loss for that seat. The pulse readout shows the effects of recent impact stress, pain, blood loss, and breathing distress. Stress subsides on the simulation clock and affects the rate of existing bleeding while circulation is strong. Weak circulation can slow blood loss even while the heart is beating quickly. The oxygen readout follows breathing impairment. The waveforms pause with the simulation.
+
+## EMS response
+
+Dispatch units from the mini menu or enable auto-dispatch in **Response settings**. When Medic 1 arrives, the treatment panel opens once the vehicle is stopped. **Open treatment** brings it back. Select an occupant, assess them, and choose care based on their findings. Medic 1 handles one task at a time while all occupants continue to progress. The live timeline shows the current step, remaining time, and the injury being treated when identified by the simulator.
+
+External bleeding care reduces controllable bleeding. Breathing support slows simulated respiratory deterioration and can improve oxygen readings. Limb stabilization can reduce pain. Suspected internal bleeding remains a hospital problem. The treatment panel records the simulated hospital handoff, and occupants who die before arrival or during response can be assessed and documented separately. The scene log timestamps calls, assessments, treatment, and handoffs. The injury list and vital signs are in **Full report → Occupants**.
 
 **Reconstruction** steps through qualifying impact pulses in capture order. Top and side views show the inferred force direction, while the top view plots the crash’s peak measured deformation by zone. Select **BeamNG structure** to inspect deformed and broken beams from the same native data used by Detailed Vehicle Damage. The wireframe draws beams in their original JBeam locations. The pulse readout shows estimated speed change, acceleration and duration. Capture offsets are relative to their own capture.
 
 Use **Replay** in the mini menu or **Full report** to start a native recording before driving. **Record next crash** stops and saves the recording after the selected post-impact duration. **Watch in BeamNG** opens the saved recording in the native renderer. Play, pause, seek, change speed, step through frames, and switch between Orbit, Cockpit, and Free camera. **Open native menu** opens BeamNG’s replay library. [BeamNG replay guide](https://documentation.beamng.com/getting_started/replay/)
 
-**Return to game** ends playback and gives you control of the vehicle at the current replay frame. Occupant vitals and the EMS clock pause while a replay is loaded or the Reconstruction tab is open. They resume after you leave review.
+**Return to game** ends playback. Replays are kept by default. **Delete a viewed replay when I return to the game** removes the selected file only after playback advances and you use **Return to game**. The fatality screen offers **View replay**. It opens the saved crash recording if available or the replay library in the report.
+
+Select a responding unit to open its scene assessment. Pick observations and select **Log assessment**. In **Police 1**, select a scene occupant, choose a violation category, and add one or more items with their evidence. The catalog uses road and vehicle entries from the supplied citation and charge lists, including DUI/DWI, with game-credit fines and written warnings. Each occupied seat has a fictional name, birth date, and subject ID. Citations and archived crash records keep those identities.
+
+In Freeroam, a police cruiser, ambulance, and two fire trucks stage directly around the scene after the dispatch delay. The mod checks nearby road and open-ground spots for clearance. Treatment unlocks when the ambulance is parked. **Clear nearby traffic** moves ordinary AI traffic to suitable roads outside the scene. **Clear traffic blocking staging spots** handles slow AI traffic occupying potential spots. For a total loss, **Tow 1** stages a flatbed. If the area is too tight, **Retry staging** searches again. **Conclude scene** saves the incident and active recording, recovers the player vehicle, and generates a new set of identities for the next drive.
+
+**Crash history** saves crash captures locally, including the vehicle and gauge snapshot, impact pulses, measured deformation, modeled occupant vitals and injuries, response timeline, insurance and repair estimates, and available replay links. Older records open with their original data. Restart BeamNG after installing so that the vehicle recorder can capture approach and end speeds in new crashes.
 
 The Civic 24 Spadie Street Patch can use the optional original gauge page in `compat/civic24/gauges_screen.html`. Package the page at `vehicles/civic24_spadie/gauges_screen/gauges_screen.html` inside its own ZIP in the BeamNG mods folder when the Civic archive is missing that asset.
 
@@ -67,5 +87,7 @@ Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFold
 ## Development
 
 Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, estimates, impact reconstruction, vitals, and replay controls. The Windows installer has also been exercised against stock 1.05 and a customized installation.
+
+Run `luajit tests/ems-flow.lua` from the checkout to exercise the timed EMS workflow with simulated BeamNG events.
 
 See [credits and references](CREDITS.md) for the upstream dependency and the procedural rendering references.

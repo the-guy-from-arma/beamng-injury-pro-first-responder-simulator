@@ -221,8 +221,23 @@
     };
   }
 
+  function tinnitusInjury(headAis, hearing) {
+    return headAis >= 3 || (headAis >= 2 && hearing === 'lost');
+  }
+
+  function injuryAudio(state, context, fraction) {
+    var inCabin = context.injuryDriverView && context.realisticMode && !context.injuryReplayPlayback;
+    var dead = !!(inCabin && state.dead);
+    var unconscious = !!(inCabin && state.unconscious && context.unconsciousFadeActive && !context.blackoutProvisional);
+    var setting = context.injuryTinnitus;
+    var severity = inCabin && !dead && setting && setting.enabled && setting.volume
+      ? Math.max(0, Math.min(1, fraction)) * setting.volume / 100 : 0;
+    return { dead: dead, unconscious: unconscious, blur: severity * .58, volumeMult: dead ? 0 : 1 - severity * .38 };
+  }
+
   var api = { readAge: readAge, readWeight: readWeight, impactMark: impactMark, addEffects: addEffects,
-    readPreference: readPreference, savePreference: savePreference, blackoutActive: blackoutActive };
+    readPreference: readPreference, savePreference: savePreference, blackoutActive: blackoutActive,
+    tinnitusInjury: tinnitusInjury, injuryAudio: injuryAudio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BeamNGInjuryEffects = api;
 })(typeof window !== 'undefined' ? window : globalThis);

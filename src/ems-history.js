@@ -1,0 +1,181 @@
+      var sceneHistoryKey = 'beamngInjuryEffects.crashHistory.v1';
+      var historyModel = window.BeamNGInjuryHistory;
+      var sceneRecords = injuryEffectsApi.readPreference(injuryEffectsStorage, sceneHistoryKey, []);
+      if (!Array.isArray(sceneRecords)) sceneRecords = [];
+      sceneRecords = sceneRecords.filter(function (record) { return record && record.key; });
+      ems.sceneRecords = sceneRecords;
+      ems.history = { key: '', query: '', tab: 'impact', seat: '' };
+      ems.historySections = [{ key: 'impact', label: 'Crash & vehicle' }, { key: 'occupants', label: 'Occupants' },
+        { key: 'response', label: 'Scene response' }, { key: 'costs', label: 'Costs & insurance' }];
+      var latestHistoryGauges = null;
+      var lastHistorySample = 0;
+
+      scope.$on('streamsUpdate', function (event, streams) {
+        var now = Date.now();
+        if (now - lastHistorySample < 500 || scope.injuryReplayPlayback || !streams || !streams.electrics) return;
+        lastHistorySample = now;
+        latestHistoryGauges = window.BeamNGInjuryDriverHud.sample(streams.electrics);
+      });
+      scope.$on('VehicleFocusChanged', function () { latestHistoryGauges = null; });
+
+      function saveCrashHistory(next) {
+        try {
+          injuryEffectsStorage.setItem(sceneHistoryKey, JSON.stringify(next));
+        } catch (error) { return false; }
+        sceneRecords = next;
+        ems.sceneRecords = sceneRecords;
+        return true;
+      }
+
+      function recordCrash(status, replayPath) {
+        if (staleInstance() || scope.injuryReviewPaused || scope.injuryReplayPlayback || currentVehId == null) return false;
+        var response = scope.response || {};
+        var seats = scope.reportSeats || [];
+        var impacted = seats.some(function (seat) { return seat.dead || (seat.injuries && seat.injuries.length); });
+        if (!impacted && !(sessionCrashPeakG >= 8)) return false;
+        var items = replayStore().items;
+        var capture = items.find(function (item) { return item && item.injuryHistoryKey; });
+        var linked = response.vehicleId === Number(currentVehId) ? response.recordKey : null;
+        var previousKey = ems.activeRecordVehicle === currentVehId ? ems.activeRecordKey : null;
+        var key = (capture && capture.injuryHistoryKey) || linked || previousKey || 'crash-' + Date.now() + '-' + currentVehId;
+        ems.activeRecordKey = key;
+        ems.activeRecordVehicle = currentVehId;
+        var old = sceneRecords.find(function (record) { return record.key === key; });
+        if (old && old.status === 'Concluded') return key;
+        requestReportVehicle();
+        var info = scope.vehicleInfo || {};
+        var nativeVehicle = reportVehicle && reportVehicle.id === reportVehicleId() ? reportVehicle : {};
+        var vehicle = historyModel.vehicleStats(info, nativeVehicle, latestHistoryGauges);
+        if (!nativeVehicle.name && old && old.vehicleData) {
+          vehicle = Object.assign({}, old.vehicleData, { gauges: latestHistoryGauges || old.vehicleData.gauges });
+        }
+        vehicle.year = vehicleYear() || vehicle.year;
+        var impacts = historyModel.impactStats(items, currentImpactEvents(),
+          window.BeamNGInjuryReconstruction.damageZones(sessionCrush), sessionCrashPeakG,
+          Math.hypot(sessionImpactDvXMs, sessionImpactDvYMs, sessionImpactDvZMs),
+          scope.injuryReport.reconstruction.structure || old && old.impacts && old.impacts.structure);
+        var estimate = window.BeamNGInjuryReportCosts.estimate({
+          seats: seats, vehicle: vehicle, region: scope.injuryReport.region, labor: scope.injuryReport.labor,
+          valueOverride: scope.injuryReport.valueOverride, lossRule: scope.injuryReport.lossRule,
+          salvage: scope.injuryReport.salvage, hasCrash: true, crush: sessionCrush
+        });
+        requestTotalLossTow(estimate);
+        var unitAssessments = Object.keys(ems.unitForms || {}).map(function (id) {
+          var form = ems.unitForms[id];
+          return { label: response.units && response.units[id] ? response.units[id].label : id, assessment: form.saved };
+        }).filter(function (unit) { return unit.assessment; });
+        var patients = seats.map(function (seat) {
+          var lastVitals = scope.injuryVitals.bySeat[seat.key];
+          var enrich = response.patients && response.patients[seat.key] || {};
+          var profile = activeOccupants[seat.key] || {};
+          var vital = lastVitals || window.BeamNGInjuryVitals.vitalSigns(seat, profile, null, seat.patientElapsedS);
+          var saved = historyModel.patientSnapshot(seat, profile, vital, enrich);
+          var previous = old && (old.occupants || []).find(function (patient) { return patient.key === seat.key; });
+          saved.identity = previous && previous.identity || occupantIdentity(seat.key);
+          var readings = previous && previous.readings ? previous.readings.slice() : [];
+          var last = readings[readings.length - 1];
+          if (!last || (saved.vitals.time > last.time &&
+              (saved.vitals.time >= last.time + 10 || saved.vitals.status !== last.status))) {
+            readings.push(saved.vitals);
+          }
+          saved.readings = readings.length > 16 ? [readings[0]].concat(readings.slice(-15)) : readings;
+          return saved;
+        });
+        var scene = {
+          elapsed: response.elapsed,
+          units: Object.keys(response.units || {}).map(function (id) {
+            var unit = response.units[id];
+            return { label: unit.label, status: unit.status, arrived: unit.arrivedAt };
+          }),
+          log: (response.log || []).slice(-48).map(function (entry) {
+            return { time: entry.time, speaker: entry.speaker, text: entry.text };
+          })
+        };
+        var record = {
+          version: 2,
+          key: key,
+          date: old ? old.date : Date.now(),
+          updated: Date.now(),
+          status: status,
+          location: response.location || old && old.location || 'Crash scene',
+          vehicle: vehicle.name, vehicleData: vehicle, impacts: impacts, occupants: patients,
+          estimate: historyModel.estimateSnapshot(estimate), scene: scene.log.length ? scene : old && old.scene || scene,
+          injuryCount: patients.filter(function (patient) { return patient.dead || patient.findings.length; }).length,
+          deaths: patients.filter(function (patient) { return patient.dead; }).length,
+          units: unitAssessments.length ? unitAssessments : old && old.units || [],
+          citations: (ems.citations || []).filter(function (citation) {
+            return citation.incident === key || (linked && citation.incident === linked);
+          }).map(function (citation) { return citation.id; }),
+          replay: replayPath || scope.injuryReplay && scope.injuryReplay.sceneReplay || old && old.replay || ''
+        };
+        var next = [record].concat(sceneRecords.filter(function (item) { return item.key !== key; }))
+          .sort(function (a, b) { return b.date - a.date; }).slice(0, 60);
+        return saveCrashHistory(next) && key;
+      }
+
+      scope.openCrashHistory = function () {
+        recordCrash('Open', '');
+        if (!sceneRecords.some(function (record) { return record.key === ems.history.key; })) {
+          scope.selectCrashRecord(sceneRecords[0]);
+        }
+        ems.historyOpen = true;
+        scope.refreshInjuryReplays();
+      };
+      scope.closeCrashHistory = function () { ems.historyOpen = false; };
+      scope.historyMatches = function (record) {
+        var query = String(ems.history.query || '').trim().toLowerCase();
+        return !query || [record.vehicle, record.location, record.status, record.vehicleData && record.vehicleData.config]
+          .join(' ').toLowerCase().includes(query);
+      };
+      scope.selectCrashRecord = function (record) {
+        ems.history.key = record ? record.key : '';
+        ems.history.seat = record && record.occupants && record.occupants.length ? record.occupants[0].label : '';
+      };
+      scope.historyValue = function (value, unit, places) {
+        if (value === null || value === undefined || value === '') return '—';
+        if (typeof value === 'number') return value.toLocaleString('en-US', {
+          minimumFractionDigits: 0, maximumFractionDigits: places == null ? 1 : places
+        }) + (unit ? ' ' + unit : '');
+        return value;
+      };
+      scope.openCrashRecordReplay = function (record) {
+        ems.historyOpen = false;
+        scope.emsClose();
+        scope.runInjuryReplay('watch', record.replay);
+      };
+      scope.concludeEmsScene = function () {
+        var response = scope.response;
+        if (!response.atScene || response.task || ems.concluding ||
+            (response.units.tow && response.units.tow.status !== 'on_scene')) return;
+        var incident = response.incidentId;
+        ems.concluding = true;
+        ems.error = '';
+        saveSceneReplay(function (file) {
+          var key = scope.response.incidentId === incident && file !== null && recordCrash('Recovery requested', file);
+          if (!key) {
+            ems.concluding = false;
+            ems.error = file === null ? 'The recording could not be saved. The scene is still open.' : 'The crash record could not be saved.';
+            return;
+          }
+          emsCommand('conclude', { incidentId: incident }, function (result) {
+            if (staleInstance()) return;
+            scope.$evalAsync(function () {
+              ems.concluding = false;
+              if (result === true) {
+                saveCrashHistory(sceneRecords.map(function (record) {
+                  return record.key === key ? Object.assign({}, record, { status: 'Concluded' }) : record;
+                }));
+                ems.activeRecordKey = null;
+                rotateOccupantIdentities();
+                scope.emsClose();
+              } else ems.error = typeof result === 'string' ? result : 'Vehicle recovery did not finish.';
+            });
+          });
+        });
+      };
+
+      scope.$watchGroup(['response.recordKey', 'injuryReplay.sceneReplay'], function (values) {
+        if (values[0] || values[1]) recordCrash('Open', '');
+      });
+      var historyTimer = $interval(function () { recordCrash('Open', ''); }, 5000);
+      scope.$on('$destroy', function () { $interval.cancel(historyTimer); });

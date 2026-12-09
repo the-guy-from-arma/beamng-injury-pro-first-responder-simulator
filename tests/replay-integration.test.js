@@ -21,6 +21,8 @@ function createReplayInterface(accepted = true) {
   };
   const context = {
     scope,
+    injuryEffectsStorage: {},
+    injuryEffectsApi: { readPreference: (storage, key, fallback) => fallback, savePreference() {} },
     staleInstance: () => false,
     updateRingingGain() {},
     ringingFraction: 0,
@@ -73,10 +75,27 @@ test('return to game closes replay controls after BeamNG accepts the command', (
     listeners.get('replayStateChanged')(null, { state: 'playback', paused: true });
     scope.fullscreen = true;
     scope.runInjuryReplay('returnToGame');
-    assert.match(calls.at(-1), /\.command\("returnToGame",nil\)$/);
+    assert.match(calls.at(-1), /\.command\("returnToGame",false\)$/);
     assert.equal(scope.fullscreen, !accepted);
     assert.equal(scope.injuryReplay.mini, !accepted);
   }
+});
+
+test('fatality opens the incident replay, with the library as a fallback', () => {
+  const { calls, listeners, scope } = createReplayInterface();
+  let reportTab;
+  scope.openDeathReport = () => { scope.fullscreen = true; };
+  scope.selectInjuryReportTab = tab => { reportTab = tab; };
+  const files = [{ filename: 'replays/old.rpl' }, { filename: 'replays/scene.rpl' }];
+  const listener = listeners.get('BeamNGInjuryReplay');
+  listener(null, { lastSaved: files[0].filename, files });
+  const startupCalls = calls.length;
+  scope.viewFatalReplay();
+  assert.equal(reportTab, 'replay');
+  assert.equal(calls.length, startupCalls);
+  listener(null, { lastSaved: files[0].filename, sceneReplay: files[1].filename, files });
+  scope.viewFatalReplay();
+  assert.match(calls.at(-1), /\.command\("watch","replays\/scene\.rpl"\)$/);
 });
 
 test('review pauses the patient clock and skips elapsed time before resuming', () => {
@@ -122,4 +141,32 @@ test('review pauses the patient clock and skips elapsed time before resuming', (
   assert.equal(context.patientClockS, 90);
   context.skipInjuryReviewExposure({ simulationTimeS: 91 });
   assert.equal(context.patientClockS, 90);
+});
+
+
+test('speed slider sends the full slow-motion to fast-forward range only during playback', () => {
+  const { scope, listeners, calls } = createReplayInterface();
+  const speedSlider = { valueAsNumber: 0, classList: { contains: name => name === 'injury-native-replay-speed' } };
+  const before = calls.length;
+  listeners.get('input')({ target: speedSlider });
+  assert.equal(calls.length, before);
+  listeners.get('replayStateChanged')(null, { state: 'playback', speed: 1 });
+  for (const [index, speed] of [[0, .001], [9, .5], [11, 1], [15, 8]]) {
+    speedSlider.valueAsNumber = index;
+    listeners.get('input')({ target: speedSlider });
+    assert.equal(scope.injuryReplay.speed, speed);
+    assert.ok(calls.at(-1).endsWith('.command("speed",' + speed + ')'));
+  }
+  speedSlider.valueAsNumber = NaN;
+  const count = calls.length;
+  listeners.get('input')({ target: speedSlider });
+  assert.equal(calls.length, count);
+});
+
+test('native speed changes synchronize the speed slider', () => {
+  const { scope, listeners } = createReplayInterface();
+  listeners.get('replayStateChanged')(null, { state: 'playback', speed: .125 });
+  assert.equal(scope.injuryReplay.speedSlider, 7);
+  listeners.get('replayStateChanged')(null, { state: 'playback', speed: 8 });
+  assert.equal(scope.injuryReplay.speedSlider, 15);
 });

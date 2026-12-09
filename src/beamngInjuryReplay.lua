@@ -1,7 +1,9 @@
-local M = {version = 4}
+local M = {version = 6}
 local armedFile, remaining, armGrace
 local postRoll = 8
 local lastSaved
+local impactRecording, sceneReplay
+local watchedFile, watchedProgress
 local reviewPaused = false
 local responseExtension, responseUpdate, wrappedResponseUpdate
 
@@ -45,7 +47,8 @@ local function publish(result, list)
   guihooks.trigger('BeamNGInjuryReplay', {
     state = replay.state,
     files = list and replay.getRecordings() or nil,
-    lastSaved = lastSaved,
+    lastSaved = lastSaved or '',
+    sceneReplay = sceneReplay or '',
     armed = armedFile ~= nil,
     afterImpact = remaining ~= nil,
     error = result and result.success == false and result.message or nil
@@ -64,19 +67,38 @@ local function ownsRecording()
 end
 
 function M.noteImpact(peakG)
-  if not armedFile or remaining or (tonumber(peakG) or 0) < 10 then return end
-  if not ownsRecording() then return end
-  remaining = postRoll
-  publish()
+  if (tonumber(peakG) or 0) < 10 or core_replay.getState() ~= 'recording' then return end
+  impactRecording = core_replay.getLoadedFile()
+  if armedFile and not remaining and ownsRecording() then
+    remaining = postRoll
+    publish()
+  end
 end
 
-local function saveRecording()
+local function saveRecording(forScene)
+  local loaded = core_replay.getLoadedFile()
   local result = core_replay.stopRecording()
   if result and result.success then
     lastSaved = result.filename
+    if forScene or (type(loaded) == 'string' and loaded ~= '' and loaded == impactRecording) then
+      sceneReplay = lastSaved
+    end
+    impactRecording = nil
     armedFile, remaining = nil, nil
   end
   return result
+end
+
+function M.saveForScene()
+  if core_replay.getState() ~= 'recording' then return false end
+  local result = saveRecording(true)
+  publish(result, true)
+  return result and result.success and result.filename or false
+end
+
+function M.clearSceneReplay()
+  impactRecording, sceneReplay = nil, nil
+  publish()
 end
 
 local function nativeCamera(mode)
@@ -99,7 +121,7 @@ end
 function M.command(action, value)
   local replay = core_replay
   local state = replay.getState()
-  local result, list
+  local result, list, deletionError
   if action == 'start' or action == 'arm' then
     result = replay.startRecording()
     if result and result.success and action == 'arm' then
@@ -115,6 +137,9 @@ function M.command(action, value)
       result = {success = false, message = 'That replay is unavailable. Refresh the replay list.'}
     else
       result = replay.loadFile(value, true)
+      if result and result.success then
+        watchedFile, watchedProgress = value, false
+      end
     end
   elseif action == 'library' then
     if ui_router and ui_router.navigate then
@@ -125,8 +150,20 @@ function M.command(action, value)
   elseif state == 'playback' then
     if action == 'pause' then replay.togglePlay()
     elseif action == 'returnToGame' then
+      local loaded = replay.getLoadedFile()
+      local viewed = type(loaded) == 'string' and watchedFile and
+        loaded:gsub('^/', '') == watchedFile:gsub('^/', '') and (watchedProgress or replay.getPositionSeconds() > 0.1)
       result = replay.stopAndUnload()
       if result and result.success then
+        if value == true and viewed and knownFile(watchedFile) then
+          local removal = replay.removeRecording(watchedFile)
+          if removal and removal.success == false then deletionError = removal end
+          if removal and removal.success then
+            if lastSaved == watchedFile then lastSaved = nil end
+            if sceneReplay == watchedFile then sceneReplay = nil end
+          end
+        end
+        watchedFile, watchedProgress = nil, nil
         reviewPaused = false
         if commands.isFreeCamera(0) then commands.setGameCamera(0) end
         simTimeAuthority.pause(false)
@@ -140,11 +177,16 @@ function M.command(action, value)
     elseif action == 'camera' and (value == 'orbit' or value == 'cockpit' or value == 'free') then result = nativeCamera(value)
     end
   end
-  publish(result, list)
+  publish(deletionError or result, list)
   return not result or result.success ~= false
 end
 
 function M.onUpdate(dtReal, dtSim)
+  local loaded = watchedFile and core_replay.getLoadedFile()
+  if type(loaded) == 'string' and core_replay.getState() == 'playback' and
+      loaded:gsub('^/', '') == watchedFile:gsub('^/', '') and core_replay.getPositionSeconds() > .1 then
+    watchedProgress = true
+  end
   if not armedFile then return end
   if not ownsRecording() then
     if armGrace and armGrace > 0 then
@@ -167,7 +209,13 @@ end
 
 function M.onClientEndMission()
   armedFile, remaining, armGrace = nil, nil, nil
+  watchedFile, watchedProgress = nil, nil
   reviewPaused = false
+  impactRecording, sceneReplay = nil, nil
+end
+
+function M.onVehicleSwitched(oldId, newId, player)
+  if player == 0 and oldId ~= newId then M.clearSceneReplay() end
 end
 
 return M

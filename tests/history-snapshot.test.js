@@ -1,0 +1,81 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const history = require('../src/history-snapshot');
+const { estimate } = require('../src/report-costs');
+const { readFileSync } = require('node:fs');
+const { runInNewContext } = require('node:vm');
+
+test('history keeps captured approach speed distinct from changes in speed', () => {
+  const samples = [
+    { t: [0, 1], sampleRateHz: 500, peakResultantG: 15, firstChunkOfCapture: true,
+      preImpactGroundSpeedMs: 20, captureEndGroundSpeedMs: 4, trueDvMaxMs: 16 },
+    { t: [2, 3], sampleRateHz: 500, peakResultantG: 2, firstChunkOfCapture: false,
+      captureEndGroundSpeedMs: 0, trueDvMaxMs: 20 },
+    { t: [3, 4], sampleRateHz: 500, firstChunkOfCapture: true, peakResultantG: 8 }
+  ];
+  const saved = history.impactStats(samples, [], [], 15, 12);
+  assert.equal(saved.approach, 44.7);
+  assert.equal(saved.deltaV, 26.8);
+  assert.equal(saved.captures.length, 2);
+  assert.equal(saved.captures[0].speedEnd, 0);
+  assert.equal(saved.captures[0].samples, 4);
+  assert.equal(saved.captures[1].approach, null);
+  assert.equal(saved.captures[1].speedEnd, null);
+});
+
+test('history snapshots preserve reported zeroes and reconcile unavailable readings', () => {
+  const seat = { key: 'driver', label: 'Driver', dead: true, peakG: 18, stateText: 'Deceased', injuries: [],
+    fieldCare: { breathing: true, bleeding: false }, patientElapsedS: 27, iss: null };
+  const patient = history.patientSnapshot(seat, { age: 42, massKg: 71.5 },
+    { pulse: 0, oxygen: null, remainingMl: 2500, lostMl: 2200, bleed: 0 }, { state: 'died_after_arrival' });
+  assert.equal(patient.vitals.pulse, 0);
+  assert.equal(patient.vitals.oxygen, null);
+  assert.equal(patient.vitals.time, 27);
+  assert.equal(patient.age, 42);
+  assert.deepEqual(patient.care, ['breathing']);
+  const vehicle = history.vehicleStats({ model: 'civic', rollCage: false }, { name: 'Civic Sport', gameValue: 20000 });
+  const cost = history.estimateSnapshot(estimate({ seats: [seat], vehicle, hasCrash: true, crush: null }));
+  assert.equal(vehicle.name, 'Civic Sport');
+  assert.equal(cost.value, 20000);
+  assert.equal(cost.shop, null);
+});
+
+test('the archive updates one crash across dispatch and retains the stored vitals', () => {
+  const impact = { injuryHistoryKey: 'capture-1', t: [0, 1], preImpactGroundSpeedMs: 30, peakResultantG: 14 };
+  const scope = {
+    $on() {},
+    $watchGroup() {},
+    refreshInjuryReplays() {},
+    reportSeats: [{ key: 'driver', label: 'Driver', patientElapsedS: 5, injuries: [{ title: 'Bruised arm', aisSeverity: 1 }] }],
+    injuryVitals: { bySeat: { driver: { pulse: 125, oxygen: 98, lostMl: 5, bleed: 1, status: 'watch' } } },
+    injuryReport: { reconstruction: {}, region: 'us', labor: 'market', lossRule: 'threshold' },
+    vehicleInfo: { model: 'civic' }
+  };
+  const ems = {};
+  let disk = [{ key: 'legacy', date: 1, vehicle: '1996', occupants: [] }];
+  runInNewContext(readFileSync(require.resolve('../src/ems-history.js'), 'utf8'), {
+    scope, ems, currentVehId: 10, staleInstance: () => false,
+    sessionCrashPeakG: 14, sessionImpactDvXMs: 14, sessionImpactDvYMs: 0, sessionImpactDvZMs: 0, sessionCrush: {},
+    reportVehicle: { id: 10, key: 'civic', name: 'Civic', gameValue: 20000 }, reportVehicleId: () => 10,
+    vehicleYear: () => 1996, requestReportVehicle() {}, requestTotalLossTow() {}, $interval() {},
+    occupantIdentity: () => ({ name: 'Avery Reed', id: 'BL-123456789' }),
+    activeOccupants: { driver: { age: 21, massKg: 65 } },
+    window: { BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
+      BeamNGInjuryReconstruction: { damageZones: () => [{ key: 'FL', cm: 20 }] } },
+    replayStore: () => ({ items: [impact] }), currentImpactEvents: () => [],
+    injuryEffectsApi: { readPreference: () => disk }, injuryEffectsStorage: { setItem: (_, json) => { disk = JSON.parse(json); } }
+  });
+  scope.openCrashHistory();
+  assert.equal(disk[0].vehicle, 'Civic');
+  assert.equal(disk[0].impacts.approach, 67.1);
+  assert.equal(disk[0].occupants[0].vitals.pulse, 125);
+  assert.equal(disk[0].occupants[0].identity.name, 'Avery Reed');
+  scope.response = { active: true, vehicleId: 10, recordKey: 'dispatch-1', location: 'East Coast' };
+  scope.reportSeats[0].patientElapsedS = 21;
+  scope.injuryVitals.bySeat.driver.pulse = 100;
+  scope.openCrashHistory();
+  assert.equal(disk.length, 2);
+  assert.equal(disk[0].location, 'East Coast');
+  assert.deepEqual(disk[0].occupants[0].readings.map(sample => sample.pulse), [125, 100]);
+  assert.equal(disk[1].key, 'legacy');
+});

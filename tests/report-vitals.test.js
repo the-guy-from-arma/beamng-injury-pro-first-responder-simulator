@@ -2,11 +2,12 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { vitalSigns, waveform } = require('../src/report-vitals.js');
+const { circulation, vitalSigns, waveform } = require('../src/report-vitals.js');
 
 test('the monitor uses blood actually lost and the selected occupant’s mass', () => {
-  const adult = vitalSigns({ bloodLostMl: 420, bleedMlMin: 23 }, { age: 35, massKg: 75 }, null, 0);
-  const child = vitalSigns({ bloodLostMl: 420, bleedMlMin: 23 }, { age: 10, massKg: 30 }, null, 0);
+  const seat = { bloodLostMl: 420, bleedMlMin: 60, bloodLossMlMin: 23 };
+  const adult = vitalSigns(seat, { age: 35, massKg: 75 }, null, 0);
+  const child = vitalSigns(seat, { age: 10, massKg: 30 }, null, 0);
   assert.equal(adult.remainingMl, 4830);
   assert.equal(child.remainingMl, 1680);
   assert.equal(child.bloodShare, .8);
@@ -26,7 +27,7 @@ test('oxygen changes on the simulation clock and fatal readings stop without era
   const progressed = vitalSigns(injured, profile, start, 20);
   assert.ok(progressed.oxygen < 90);
   assert.equal(vitalSigns(injured, profile, progressed, 20).oxygen, progressed.oxygen);
-  const fatal = vitalSigns({ ...injured, dead: true, bleedMlMin: 124 }, profile, progressed, 21);
+  const fatal = vitalSigns({ ...injured, dead: true, bloodLossMlMin: 124 }, profile, progressed, 21);
   assert.equal(fatal.oxygen, null);
   assert.equal(fatal.pulse, 0);
   assert.equal(fatal.respiration, 0);
@@ -34,4 +35,64 @@ test('oxygen changes on the simulation clock and fatal readings stop without era
   assert.equal(fatal.remainingMl, 5350);
   assert.equal(waveform('pulse', .37, fatal.pulse), 0);
   assert.ok(waveform('pulse', .37, healthy.pulse) > waveform('pulse', .07, healthy.pulse));
+});
+
+test('blood volume, active loss, and pulse respond to the same occupant state', () => {
+  const profile = { age: 35, massKg: 75 };
+  const injured = {
+    bleedMlMin: 516,
+    bloodLossMlMin: 206.4,
+    condition: [
+      { key: 'pain', level: 'excruciating' },
+      { key: 'breathing', level: 'laboured' },
+      { key: 'bloodLoss', label: 'Blood loss', level: 'none' }
+    ]
+  };
+  const initial = vitalSigns({ ...injured, bloodLostMl: 457 }, profile, null, 0);
+  const next = vitalSigns({ ...injured, bloodLostMl: 663.4 }, profile, initial, 60);
+  assert.equal(initial.remainingMl, 4793);
+  assert.equal(initial.pulse, 72 + initial.painPulse + initial.breathingPulse + initial.bloodLossPulse + initial.stressPulse);
+  assert.equal(initial.bloodLossPulse, 7);
+  assert.ok(Math.abs(initial.remainingMl - next.remainingMl - initial.bleed) < 1e-8);
+  assert.ok(next.pulse > initial.pulse);
+
+  const treated = vitalSigns({ ...injured, bloodLostMl: 663.4, bloodLossMlMin: 0 }, profile, next, 61);
+  assert.equal(treated.remainingMl, next.remainingMl);
+  assert.equal(treated.pulse, next.pulse);
+  assert.equal(treated.bleed, 0);
+  assert.equal(treated.conditions.find(condition => condition.key === 'bloodLoss').plainDescription, 'No ongoing blood loss.');
+
+  const shock = vitalSigns({ ...injured, bloodLostMl: 2100 }, profile, null, 120);
+  const failing = vitalSigns({ ...injured, bloodLostMl: 2800 }, profile, shock, 180);
+  assert.equal(shock.status, 'critical');
+  assert.ok(shock.pulse > next.pulse);
+  assert.ok(failing.pulse < shock.pulse);
+});
+
+test('impact stress raises pulse, breathing and open-wound flow while an occupant is conscious', () => {
+  const profile = { age: 35, massKg: 75 };
+  const occupant = { impact: { peakG: 34, atS: 10 }, bloodLostMl: 200 };
+  const alarmed = vitalSigns(occupant, profile, null, 10);
+  const settled = vitalSigns(occupant, profile, alarmed, 40);
+  assert.ok(alarmed.pulse > settled.pulse && alarmed.respiration > settled.respiration);
+  assert.equal(alarmed.bleed, 0);
+  assert.ok(circulation(occupant, profile, 10).flowScale > circulation(occupant, profile, 40).flowScale);
+
+  const unconscious = { ...occupant, condition: [{ key: 'consciousness', level: 'unresponsive' }] };
+  assert.equal(vitalSigns(unconscious, profile, null, 10).stressPulse, 0);
+  const shock = { ...occupant, bloodLostMl: 2100 };
+  assert.ok(circulation(shock, profile, 10).flowScale < 1);
+  assert.equal(vitalSigns(shock, profile, null, 10).oxygen, 98);
+});
+
+test('breathing support and limb stabilization change the treated occupant readings without restoring blood volume', () => {
+  const profile = { age: 35, massKg: 75 };
+  const seat = { bloodLostMl: 700, bloodLossMlMin: 123,
+    condition: [{ key: 'breathing', level: 'laboured' }, { key: 'pain', level: 'severe' }] };
+  const untreated = vitalSigns(seat, profile, null, 10);
+  const supported = vitalSigns({ ...seat, fieldCare: { breathing: true, limb: true } }, profile, untreated, 20);
+  assert.ok(supported.oxygen > untreated.oxygen);
+  assert.ok(supported.painPulse < untreated.painPulse);
+  assert.equal(supported.remainingMl, untreated.remainingMl);
+  assert.equal(supported.bleed, untreated.bleed);
 });

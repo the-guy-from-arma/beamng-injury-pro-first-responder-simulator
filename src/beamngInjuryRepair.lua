@@ -1,13 +1,64 @@
-local M = {version = 6}
+local M = {version = 9}
 local safeTeleport, wrappedTeleport
 local captureExtension, captureOriginal, captureWrapped
 local captureHistory
 local serial = 0
 local lastReset
+local visiblePassengers = {}
 
 local function playerId()
   local vehicle = getPlayerVehicle(0)
   return vehicle and vehicle:getId()
+end
+
+local function clearPassengerModels(id, seatSystem)
+  for seatId in pairs(visiblePassengers[id] or {}) do seatSystem.clearDummyOccupant(id, seatId) end
+  visiblePassengers[id] = nil
+end
+
+-- Only manage native dummy occupants that this extension placed itself.
+function M.syncPassengerModels(value)
+  local seatSystem = gameplay_seatOccupants
+  local id = playerId()
+  if not seatSystem or not seatSystem.getSeats or not seatSystem.setDummyOccupant or not id or
+      (core_replay and core_replay.getState() == 'playback') then return end
+  local ok, data = pcall(jsonDecode, value)
+  if not ok or type(data) ~= 'table' or data.id ~= id or type(data.seats) ~= 'table' then return end
+  for oldId in pairs(visiblePassengers) do
+    if oldId ~= id then clearPassengerModels(oldId, seatSystem) end
+  end
+  local seats, driverOnRight = {}, false
+  for _, seat in ipairs(seatSystem.getSeats(id)) do
+    seats[seat.seatId] = seat
+    if seat.isDriver then driverOnRight = seat.seatId == 'FR' end
+  end
+  local desired = {}
+  local function add(key, seatId)
+    local seat = seats[seatId]
+    local mass = tonumber(data.seats[key])
+    if mass and seat and not seat.isDriver and seat.partPath then
+      desired[seatId] = math.min(300, math.max(1, mass))
+    end
+  end
+  add('frontRight', driverOnRight and 'FL' or 'FR')
+  add('rearLeft', seats.RL and 'RL' or 'R1L')
+  add('rearRight', seats.RR and 'RR' or 'R1R')
+  local owned = visiblePassengers[id] or {}
+  for seatId in pairs(owned) do
+    local seat = seats[seatId]
+    if not seat or seat.occupantType ~= 'dummy' or not desired[seatId] then
+      if seat and seat.occupantType == 'dummy' then seatSystem.clearDummyOccupant(id, seatId) end
+      owned[seatId] = nil
+    end
+  end
+  for seatId, mass in pairs(desired) do
+    local seat = seats[seatId]
+    if (not seat.occupied or owned[seatId]) and (not seat.occupied or owned[seatId] ~= mass) and
+        seatSystem.setDummyOccupant(id, seatId, mass) then
+      owned[seatId] = mass
+    end
+  end
+  visiblePassengers[id] = next(owned) and owned or nil
 end
 
 local function resetVehicle(id, reason)
@@ -21,6 +72,8 @@ local function resetVehicle(id, reason)
   serial = serial + 1
   lastReset = {objID = id, serial = serial}
   guihooks.trigger('BeamNGInjuryRepair', lastReset)
+  local replay = extensions.beamngInjuryReplay
+  if replay and replay.clearSceneReplay then replay.clearSceneReplay() end
   log('I', 'beamngInjuryRepair', string.format('%s cleared the injury response for vehicle %d', reason, id))
 end
 
@@ -36,10 +89,16 @@ function M.onExtensionLoaded()
     captureOriginal = injury.onBufferReady
     local original = captureOriginal
     captureWrapped = function(id, payload)
+      if id ~= playerId() or not payload or not payload.gx or (core_replay and core_replay.getState() == 'playback') then
+        return original(id, payload)
+      end
+      local history = captureHistory and captureHistory.id == id and captureHistory
+        or {id = id, items = {}, key = ('capture-%d-%d-%d'):format(os.time(), id, serial)}
+      payload.injuryHistoryKey = history.key
       original(id, payload)
-      if id ~= playerId() or not payload or payload.vehicleId ~= id or not payload.gx then return end
-      if not captureHistory or captureHistory.id ~= id then captureHistory = {id = id, items = {}} end
-      local items = captureHistory.items
+      if payload.vehicleId ~= id then return end
+      captureHistory = history
+      local items = history.items
       if #items < 32 then items[#items + 1] = payload end
       local replay = extensions.beamngInjuryReplay
       if replay and replay.noteImpact then replay.noteImpact(payload.peakResultantG) end
@@ -59,7 +118,14 @@ function M.onExtensionLoaded()
   spawn.safeTeleport = wrappedTeleport
 end
 
+function M.getCrashRecordKey(id)
+  return captureHistory and captureHistory.id == id and captureHistory.key or nil
+end
+
 function M.onExtensionUnloaded()
+  if gameplay_seatOccupants then
+    for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
+  end
   if captureExtension and captureExtension.onBufferReady == captureWrapped then
     captureExtension.onBufferReady = captureOriginal
   end
@@ -84,6 +150,7 @@ function M.requestCaptureHistory()
 end
 
 function M.onVehicleDestroyed(id)
+  visiblePassengers[id] = nil
   if captureHistory and captureHistory.id == id then captureHistory = nil end
 end
 
@@ -126,6 +193,7 @@ function M.requestReportVehicle(id)
     key = current.key,
     name = name:match('^%s*(.-)%s*$'),
     config = config.Configuration,
+    plate = core_vehicles.getVehicleLicenseText and core_vehicles.getVehicleLicenseText(getPlayerVehicle(0)),
     gameValue = tonumber(config.Value or model.Value),
     level = getCurrentLevelIdentifier and getCurrentLevelIdentifier() or nil
   })
@@ -175,6 +243,9 @@ function M.publishStructure(id, token, data)
 end
 
 function M.onClientEndMission()
+  if gameplay_seatOccupants then
+    for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
+  end
   lastReset = nil
   captureHistory = nil
 end

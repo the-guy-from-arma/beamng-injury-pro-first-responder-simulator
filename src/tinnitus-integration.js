@@ -35,7 +35,7 @@
       }
 
       scope.previewInjuryTinnitus = function () {
-        if (!scope.injuryDriverView || !scope.injuryTinnitus.enabled || !scope.injuryTinnitus.volume) return;
+        if (!scope.injuryDriverView || scope.injuryReplayPlayback || !scope.injuryTinnitus.enabled || !scope.injuryTinnitus.volume) return;
         var ctx = unlockInjuryAudio();
         if (!ctx) return;
         stopTinnitusPreview();
@@ -71,8 +71,8 @@
       }
 
       function startRingingTone() {
-        if (ringingSourceNode || !scope.injuryDriverView || !scope.injuryTinnitus.enabled || !scope.injuryTinnitus.volume ||
-            !scope.realisticMode || scope.deathFadeActive || ringingFraction <= 0) return;
+        if (ringingSourceNode || !scope.injuryDriverView || scope.injuryReplayPlayback || !scope.injuryTinnitus.enabled ||
+            !scope.injuryTinnitus.volume || !scope.realisticMode || simPaused || scope.deathFadeActive || ringingFraction <= 0) return;
         var ctx = unlockInjuryAudio();
         if (!ctx) return;
         var source = ctx.createOscillator();
