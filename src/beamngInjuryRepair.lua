@@ -1,4 +1,4 @@
-local M = {version = 9}
+local M = {version = 10}
 local safeTeleport, wrappedTeleport
 local captureExtension, captureOriginal, captureWrapped
 local captureHistory
@@ -120,6 +120,14 @@ end
 
 function M.getCrashRecordKey(id)
   return captureHistory and captureHistory.id == id and captureHistory.key or nil
+end
+
+function M.reserveCrashRecordKey(id)
+  if id ~= playerId() or not id then return end
+  if not captureHistory or captureHistory.id ~= id then
+    captureHistory = {id = id, items = {}, key = ('capture-%d-%d-%d'):format(os.time(), id, serial)}
+  end
+  return captureHistory.key
 end
 
 function M.onExtensionUnloaded()

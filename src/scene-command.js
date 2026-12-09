@@ -1,16 +1,20 @@
       var command = scope.sceneCommand = {
-        mode: '', x: 0, y: 0, zoom: 72, heading: 0, angle: 0, kind: 'cone',
+        mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, angle: 0, kind: 'cone', tool: 'grab',
         kinds: [{ key: 'cone', label: 'Cone' }, { key: 'barrier', label: 'Roadblock' }, { key: 'flare', label: 'Flare' }],
         doors: [{ key: 'FL', label: 'Front left' }, { key: 'FR', label: 'Front right' },
           { key: 'RL', label: 'Rear left' }, { key: 'RR', label: 'Rear right' }],
-        door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow']
+        door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow'],
+        unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1'},
+        selectedUnits: {police: true, engine: true, ladder: true, ems: true}
       };
       var commandCanvasFrame;
       var commandIncident;
-      var commandOffered;
+      var crashSeen;
       var commandMap;
       var commandRequest;
       var commandSequence = 0;
+      var sceneGesture;
+      var lastWorldUpdate = 0;
 
       function commandEngine(action, data, done) {
         if (!scope.response.active || command.pending) return;
@@ -40,12 +44,17 @@
         var request = commandRequest;
         releaseCommandRequest();
         if (typeof data.result === 'string') command.error = data.result;
-        else if (data.result === true || request.action === 'map' && data.result && typeof data.result === 'object') {
+        else if (data.result === true ||
+            (request.action === 'map' || request.action === 'pick') && data.result && typeof data.result === 'object') {
           if (request.done) request.done(data.result);
         } else command.error = 'BeamNG did not accept the scene command.';
       });
 
       function commandMode(mode) {
+        if (command.mode === 'scene' && mode !== 'scene') {
+          sceneGesture = null;
+          worldPreview(null);
+        }
         command.mode = mode;
         command.error = '';
         appRootEl.classList.toggle('injury-command-open', !!mode);
@@ -73,12 +82,41 @@
       };
 
       scope.dispatchSceneUnits = function () {
-        if (!scope.response.active) scope.emsDispatch();
+        var units = scope.pendingDispatchUnits();
+        if (units.length) emsCommand('dispatch', {incidentId: scope.response.incidentId, units: units});
+      };
+
+      scope.pendingDispatchUnits = function () {
+        return command.unitKeys.filter(function (key) {
+          var unit = scope.response.units && scope.response.units[key];
+          return command.selectedUnits[key] && (!unit || unit.status === 'available');
+        });
+      };
+
+      scope.toggleDispatchUnit = function (key) {
+        command.selectedUnits[key] = !command.selectedUnits[key];
+      };
+
+      function viewParameters(view) {
+        return {view: view, x: command.panX || 0, y: command.panY || 0,
+          zoom: command.zoom, heading: command.heading, tilt: command.tilt};
+      }
+
+      scope.openGameMaster = function () {
+        if (scope.injuryReplayPlayback || scope.fullscreen || scope.response.settings.racingMode) return;
+        scope.emsClose();
+        if (!scope.response.active || !scope.response.scene || scope.response.scene.view === 'driver') {
+          commandMode('');
+          emsCommand('openGameMaster');
+        } else if (scope.response.scene.view !== 'overhead') scope.setSceneView('overhead');
+        else {
+          commandMode('scene');
+          loadCommandMap();
+        }
       };
 
       scope.setSceneView = function (view) {
-        commandEngine('view', { view: view, x: command.panX || 0, y: command.panY || 0,
-          zoom: command.zoom, heading: command.heading }, function () {
+        commandEngine('view', viewParameters(view), function () {
           if (view === 'driver') {
             commandMode('');
           } else {
@@ -86,6 +124,11 @@
             loadCommandMap();
           }
         });
+      };
+
+      scope.sceneTopDown = function () {
+        command.tilt = 0;
+        scope.setSceneView('overhead');
       };
 
       scope.closeSceneCommand = function () {
@@ -98,6 +141,8 @@
         if (control === 'recenter') {
           command.panX = 0;
           command.panY = 0;
+          command.tilt = 0;
+          command.heading = 0;
         } else if (control === 'center') {
           command.panX = Math.max(-55, Math.min(55, command.x));
           command.panY = Math.max(-55, Math.min(55, command.y));
@@ -107,6 +152,7 @@
       };
 
       scope.selectSceneEquipment = function (kind) {
+        command.tool = 'place';
         command.kind = kind;
         command.item = null;
         command.angle = 0;
@@ -114,6 +160,7 @@
       };
 
       scope.selectSceneItem = function (item) {
+        command.tool = 'grab';
         command.item = item.id;
         command.kind = item.kind;
         command.angle = item.angle;
@@ -121,6 +168,112 @@
         command.y = item.y;
         refreshCommandMap();
       };
+
+      scope.selectSceneGrab = function () {
+        command.tool = 'grab';
+        command.item = null;
+        worldPreview(null);
+        refreshCommandMap();
+      };
+
+      function worldCoordinates(event, target) {
+        var box = target.getBoundingClientRect();
+        return {sx: (event.clientX - box.left) / box.width, sy: (event.clientY - box.top) / box.height,
+          aspect: box.width / box.height};
+      }
+
+      function worldPreview(point) {
+        if (!scope.response.active) return;
+        emsCommand('commandScene', Object.assign({incidentId: scope.response.incidentId, action: 'preview', quiet: true,
+          clear: !point, kind: command.kind, item: command.item, angle: command.angle}, point));
+      }
+
+      function sceneCameraMove() {
+        emsCommand('commandScene', Object.assign({incidentId: scope.response.incidentId, action: 'view', quiet: true},
+          viewParameters(scope.response.scene.view)));
+      }
+
+      function sceneWorldEvent(event) {
+        var target = event.target.closest && event.target.closest('.injury-gm-world');
+        if (!target || command.mode !== 'scene' || !scope.response.scene) return;
+        if (event.type === 'contextmenu') { event.preventDefault(); return; }
+        var point = worldCoordinates(event, target);
+        if (event.type === 'pointerdown') {
+          if (command.pending || sceneGesture || event.button > 2) return;
+          var gesture = sceneGesture = {id: event.pointerId, button: event.button, x: event.clientX, y: event.clientY,
+            item: null, moved: false};
+          event.preventDefault();
+          if (target.setPointerCapture) {
+            try { target.setPointerCapture(event.pointerId); } catch (error) {
+              if (error.name !== 'NotFoundError') throw error;
+            }
+          }
+          if (event.button === 0 && command.tool === 'grab') {
+            gesture.picking = true;
+            scope.$applyAsync(function () {
+              commandEngine('pick', point, function (item) {
+                gesture.picking = false;
+                gesture.item = item.id;
+                command.kind = item.kind;
+                command.item = item.id;
+                command.angle = item.angle;
+                if (gesture.drop) commitDrag(gesture, gesture.drop);
+              });
+            });
+          }
+        } else if (event.type === 'pointermove') {
+          var active = sceneGesture;
+          if (active && event.pointerId !== active.id) return;
+          if (active && active.button !== 0) {
+            var dx = event.clientX - active.x, dy = event.clientY - active.y;
+            if (active.button === 2 && !event.shiftKey) {
+              command.heading = (command.heading - dx * .3) % 360;
+              command.tilt = Math.min(60, Math.max(0, command.tilt + dy * .23));
+            } else {
+              var radians = command.heading * Math.PI / 180, scale = command.zoom / target.clientHeight;
+              command.panX = Math.min(55, Math.max(-55, command.panX + (dy * Math.sin(radians) - dx * Math.cos(radians)) * scale));
+              command.panY = Math.min(55, Math.max(-55, command.panY + (dy * Math.cos(radians) + dx * Math.sin(radians)) * scale));
+            }
+            active.x = event.clientX; active.y = event.clientY;
+          } else if (active && Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) active.moved = true;
+          var now = Date.now();
+          if (now - lastWorldUpdate < 48) return;
+          lastWorldUpdate = now;
+          if (active && active.button !== 0) sceneCameraMove();
+          else if (command.tool === 'place' || active && active.item) worldPreview(point);
+          scope.$applyAsync(refreshCommandMap);
+        } else if (event.type === 'pointerup' || event.type === 'pointercancel') {
+          var finished = sceneGesture;
+          if (!finished || event.pointerId !== finished.id) return;
+          sceneGesture = null;
+          if (event.type === 'pointercancel') { worldPreview(null); return; }
+          if (finished.button !== 0) { sceneCameraMove(); return; }
+          if (command.tool === 'place') {
+            scope.$applyAsync(function () {
+              commandEngine('drop', Object.assign({kind: command.kind, angle: command.angle}, point));
+            });
+          } else if (finished.moved) {
+            if (finished.picking) finished.drop = point;
+            else if (finished.item) scope.$applyAsync(function () { commitDrag(finished, point); });
+          }
+        } else if (event.type === 'wheel') {
+          event.preventDefault();
+          if (event.shiftKey && (command.item || command.tool === 'place')) {
+            scope.rotateSceneEquipment(event.deltaY > 0 ? 15 : -15);
+            if (command.item && !sceneGesture) {
+              scope.$applyAsync(function () { commandEngine('rotate', {item: command.item, angle: command.angle}); });
+            } else worldPreview(point);
+          } else {
+            command.zoom = Math.max(26, Math.min(145, command.zoom * (event.deltaY > 0 ? 1.1 : .91)));
+            sceneCameraMove();
+          }
+          scope.$applyAsync();
+        } else if (event.type === 'pointerout' && !sceneGesture) worldPreview(null);
+      }
+
+      function commitDrag(gesture, point) {
+        if (gesture.item) commandEngine('drop', Object.assign({item: gesture.item, angle: command.angle}, point));
+      }
 
       scope.sceneMapClick = function (event) {
         var box = event.currentTarget.getBoundingClientRect();
@@ -244,26 +397,32 @@
 
       scope.$on('CrashEmergencyResponse', function (event, data) {
         if (staleInstance() || !data) return;
-        if (data.incidentId !== commandIncident) {
+        var changed = data.incidentId !== commandIncident;
+        var newCrash = data.crash && data.incidentId !== crashSeen;
+        if (newCrash) crashSeen = data.incidentId;
+        if (changed) {
           commandIncident = data.incidentId;
           commandMap = null;
           command.item = null;
           releaseCommandRequest();
           command.panX = command.panY = 0;
+          command.heading = command.tilt = 0;
+          command.zoom = 72;
           command.x = command.y = 0;
         }
+        command.patientCount = Object.keys(data.patients || {}).length;
+        command.injuredCount = Object.keys(data.patients || {}).filter(function (key) {
+          return data.patients[key].injured || data.patients[key].dead;
+        }).length;
         if (!data.active && command.mode === 'scene') commandMode('');
-        if (data.active && command.mode) commandOffered = data.incidentId;
-        if (!command.mode && data.scene && data.scene.view !== 'driver' && !scope.injuryReplayPlayback) {
+        if ((!command.mode || newCrash) && data.scene && data.scene.view !== 'driver' && !scope.injuryReplayPlayback) {
+          var camera = data.scene.camera;
+          if (camera) {
+            command.panX = camera.x; command.panY = camera.y;
+            command.heading = camera.heading; command.tilt = camera.tilt; command.zoom = camera.zoom;
+          }
           commandMode('scene');
           loadCommandMap();
-        }
-        if (data.active && data.scene && !command.mode && !ems.open && !scope.fullscreen && !scope.injuryReplayPlayback &&
-            !scope.seatPanelOpen && !scope.settingsOpen && !scope.responseSettingsOpen && !scope.deathFadeActive &&
-            scope.injuryEffectsInGame !== false && emsSpeed < 3 && ems.options.dispatchDesk &&
-            commandOffered !== data.incidentId) {
-          commandOffered = data.incidentId;
-          scope.openDispatchDesk();
         }
         if (command.mode === 'scene') refreshCommandMap();
       });
@@ -272,14 +431,26 @@
         if (active && command.mode) commandMode('');
       });
       function commandEscape(event) {
+        if (command.mode === 'scene' && !ems.open && !scope.fullscreen && !ems.historyOpen &&
+            scope.injuryEffectsInGame !== false && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) &&
+            (event.key === 'q' || event.key === 'e')) {
+          event.preventDefault();
+          scope.$applyAsync(function () {
+            scope.rotateSceneEquipment(event.key === 'q' ? -15 : 15);
+            if (command.item && !sceneGesture) commandEngine('rotate', {item: command.item, angle: command.angle});
+          });
+        }
         if (event.key === 'Escape' && command.mode && !ems.open && !scope.fullscreen && !ems.historyOpen &&
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
           scope.$evalAsync(scope.closeSceneCommand);
         }
       }
+      var worldEvents = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerout', 'wheel', 'contextmenu'];
+      worldEvents.forEach(function (name) { document.addEventListener(name, sceneWorldEvent, {passive: false}); });
       document.addEventListener('keydown', commandEscape);
       scope.$on('$destroy', function () {
+        worldEvents.forEach(function (name) { document.removeEventListener(name, sceneWorldEvent); });
         document.removeEventListener('keydown', commandEscape);
         releaseCommandRequest();
         if (commandCanvasFrame) window.cancelAnimationFrame(commandCanvasFrame);

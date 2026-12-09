@@ -1,4 +1,4 @@
-local M = {version = 3}
+local M = {version = 4}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local equipment = {
@@ -15,6 +15,12 @@ local speedLimit = 'ai.setSpeed(8); ai.setSpeedMode("limit")'
 local resumeTraffic = 'ai.setMode("traffic"); ai.setSpeed(nil); ai.setSpeedMode("legal")'
 local colorFlare = ColorF(1, .045, .018, 1)
 local colorTool = ColorF(1, .62, .15, 1)
+local colorValid = ColorF(.28, .94, .83, .95)
+local colorBlocked = ColorF(1, .33, .23, .95)
+local cameraActions = {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'toggleCamera',
+  'dropCameraAtPlayer', 'dropPlayerAtCamera', 'dropPlayerAtCameraNoReset', 'rotate_camera_hz_mouse',
+  'rotate_camera_vt_mouse', 'yawAbs', 'pitchAbs', 'rollAbs', 'xAxisAbs', 'yAxisAbs', 'zAxisAbs',
+  'moveleft', 'moveright', 'moveforward', 'movebackward', 'moveup', 'movedown'}
 
 local function groundAt(point)
   local distance = castRayStatic(point + up * 8, -up, 24)
@@ -32,29 +38,33 @@ local function stopCamera(scene, restore)
   if restore and core_camera.getActiveGlobalCameraName() == 'free' then
     core_camera.setContextCameraState(nil, scene.camera)
   end
-  scene.camera, scene.view = nil, 'driver'
+  scene.camera, scene.view, scene.pose, scene.preview = nil, 'driver', nil, nil
 end
 
 local function setCamera(scene, vehicle, data)
   if data.view == 'driver' then stopCamera(scene, true); return true end
-  if data.view ~= 'overhead' and data.view ~= 'helicopter' and data.view ~= 'ground' then return 'Choose a scene view.' end
-  if vehicle:getVelocity():length() > 2 then return 'Wait until the crash vehicle stops.' end
+  if data.view ~= 'overhead' and data.view ~= 'ground' then return 'Choose a scene view.' end
+  if data.view == 'ground' and vehicle:getVelocity():length() > 2 then return 'Wait until the crash vehicle stops.' end
   if not scene.firstView then
     scene.origin = vec3(vehicle:getPosition())
     scene.firstView = true
   end
-  if not scene.camera then scene.camera = core_camera.getContextCameraState() end
+  local opening = not scene.camera
+  if opening then scene.camera = core_camera.getContextCameraState() end
   if not scene.camera then return 'The scene camera is unavailable.' end
   local distance = math.max(26, math.min(145, tonumber(data.zoom) or 72))
-  local target = scene.origin + vec3(math.max(-55, math.min(55, tonumber(data.x) or 0)),
-    math.max(-55, math.min(55, tonumber(data.y) or 0)), .8)
-  local heading = math.rad(tonumber(data.heading) or 0)
+  local centerX = math.max(-55, math.min(55, tonumber(data.x) or 0))
+  local centerY = math.max(-55, math.min(55, tonumber(data.y) or 0))
+  local target = scene.origin + vec3(centerX, centerY, .8)
+  local yaw = (tonumber(data.heading) or 0) % 360
+  local pitch = math.max(0, math.min(60, tonumber(data.tilt) or 0))
+  local heading = math.rad(yaw)
   local direction = vec3(math.sin(heading), -math.cos(heading), 0)
   local pos, cameraUp
   if data.view == 'overhead' then
-    pos, cameraUp = target + up * distance, vec3(0, 1, 0)
-  elseif data.view == 'helicopter' then
-    pos, cameraUp = target + direction * distance * .68 + up * distance * .8, up
+    local tilt = math.rad(pitch)
+    pos = target + direction * (distance * math.sin(tilt)) + up * (distance * math.cos(tilt))
+    cameraUp = pitch == 0 and -direction or up
   else
     local approach = target + direction * 12
     pos, cameraUp = (groundAt(approach) or approach) + up * 2.2, up
@@ -62,16 +72,22 @@ local function setCamera(scene, vehicle, data)
       pos = pos + up * 4
     end
   end
-  local rotation = quatFromDir((target - pos):normalized(), cameraUp)
-  if core_input_actionFilter then
-    local actions = {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'toggleCamera',
-      'dropCameraAtPlayer', 'dropPlayerAtCamera', 'dropPlayerAtCameraNoReset'}
-    core_input_actionFilter.setGroup(inputGroup, actions)
+  local forward = (target - pos):normalized()
+  local right = forward:cross(cameraUp):normalized()
+  local rotation = quatFromDir(forward, cameraUp)
+  if opening and core_input_actionFilter then
+    core_input_actionFilter.setGroup(inputGroup, cameraActions)
     core_input_actionFilter.addAction(inputFilter, inputGroup, true)
   end
   core_camera.setContextCameraState(nil, {cam = 'free', pos = pos, rot = rotation, fov = 57})
   scene.view = data.view
+  scene.pose = {pos = pos, forward = forward, right = right, up = right:cross(forward),
+    x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance}
   return true
+end
+
+function M.openOverhead(scene, vehicle)
+  return setCamera(scene, vehicle, {view = 'overhead'})
 end
 
 local function roadAt(point)
@@ -126,23 +142,42 @@ local function flareAt(position)
   return flare
 end
 
-local function place(scene, data)
+local function worldPoint(scene, data)
+  local camera, sx, sy = scene.pose, data.sx, data.sy
+  if not camera or type(sx) ~= 'number' or type(sy) ~= 'number' or sx < 0 or sx > 1 or sy < 0 or sy > 1 then return end
+  local aspect = math.max(.5, math.min(5, tonumber(data.aspect) or 1.78))
+  local spread = math.tan(math.rad(57) / 2)
+  local ray = (camera.forward + camera.right * ((sx * 2 - 1) * spread * aspect) +
+    camera.up * ((1 - sy * 2) * spread)):normalized()
+  local distance = castRayStatic(camera.pos, ray, 240)
+  if not distance or distance >= 240 then return end
+  local pos = camera.pos + ray * distance
+  local offset = pos - scene.origin
+  if math.abs(offset.x) <= mapRange and math.abs(offset.y) <= mapRange and math.abs(offset.z) < 18 then return pos end
+end
+
+local function placementHeading(kind, pos, angle)
+  local along = roadAt(pos)
+  local base = along or vec3(0, 1, 0)
+  if kind == 'barrier' then base = vec3(-base.y, base.x, 0) end
+  return vec3(base.x * math.cos(angle) - base.y * math.sin(angle),
+    base.y * math.cos(angle) + base.x * math.sin(angle), 0), along
+end
+
+local function place(scene, data, pos)
   local old = data.item and scene.props[data.item]
+  if data.item and not old then return 'That item is no longer on scene.' end
   local kind = old and old.kind or data.kind
   local spec = equipment[kind]
   if not spec then return 'Choose cone, roadblock, or flare.' end
   if not old and tableSize(scene.props) >= 24 then return 'This scene already has 24 equipment items.' end
-  local pos = groundOffset(scene, data.x, data.y)
+  pos = pos or groundOffset(scene, data.x, data.y)
   if not pos then return 'Choose nearby ground inside the command map.' end
   local surface = map.surfaceNormal(pos, 1)
   if surface.z < .7 then return 'Choose a flatter spot for scene equipment.' end
   if not hasClearance(scene, pos, spec.radius, old and old.objectId) then return 'That spot is occupied. Pick another position.' end
-  local along = roadAt(pos)
-  local base = along or vec3(0, 1, 0)
-  if kind == 'barrier' then base = vec3(-base.y, base.x, 0) end
   local angle = math.rad((tonumber(data.angle) or 0) % 360)
-  local heading = vec3(base.x * math.cos(angle) - base.y * math.sin(angle),
-    base.y * math.cos(angle) + base.x * math.sin(angle), 0)
+  local heading, along = placementHeading(kind, pos, angle)
   local object = old and propObject(scene, old)
   if object and kind == 'flare' then
     object:setPosition(pos + up * .18)
@@ -163,6 +198,35 @@ local function place(scene, data)
   if not old then scene.nextId = id + 1 end
   scene.props[id] = {id = id, kind = kind, pos = pos, angle = angle, heading = heading,
     road = along, objectId = object:getId()}
+  return true
+end
+
+local function pick(scene, data)
+  local pos = worldPoint(scene, data)
+  if not pos then return 'Point at equipment inside the incident area.' end
+  local closest, distance
+  for _, prop in pairs(scene.props) do
+    local object = propObject(scene, prop)
+    local point = object and object:getPosition()
+    local gap = point and math.sqrt((pos.x - point.x)^2 + (pos.y - point.y)^2)
+    if gap and gap <= equipment[prop.kind].radius + 1.4 and (not distance or gap < distance) then
+      closest, distance = prop, gap
+    end
+  end
+  if not closest then return 'Point at a cone, roadblock, or flare to grab it.' end
+  return {id = closest.id, kind = closest.kind, angle = closest.angle}
+end
+
+local function preview(scene, data)
+  local prop = data.item and scene.props[data.item]
+  local kind = prop and prop.kind or data.kind
+  local pos = not data.clear and equipment[kind] and worldPoint(scene, data)
+  scene.preview = nil
+  if pos then
+    local heading = placementHeading(kind, pos, math.rad(tonumber(data.angle) or 0))
+    local valid = map.surfaceNormal(pos, 1).z >= .7 and hasClearance(scene, pos, equipment[kind].radius, prop and prop.objectId)
+    scene.preview = {pos = pos + up * .12, heading = heading, radius = equipment[kind].radius, valid = valid}
+  end
   return true
 end
 
@@ -302,6 +366,8 @@ function M.snapshot(scene, incident)
     openDoors = scene.openDoors, lastTool = scene.lastTool, slowed = 0, waiting = 0,
     engineReady = incident.units.engine.status == 'on_scene', groundReady = incident.units.police.status == 'on_scene' or
       incident.units.engine.status == 'on_scene' or incident.units.ems.status == 'on_scene'}
+  local pose = scene.pose
+  if pose then result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt} end
   for _, prop in pairs(scene.props) do
     result.props[#result.props + 1] = {id = prop.id, kind = prop.kind, label = equipment[prop.kind].label,
       x = prop.pos.x - scene.origin.x, y = prop.pos.y - scene.origin.y, angle = prop.angle}
@@ -323,9 +389,19 @@ function M.command(scene, incident, vehicle, data, now, say)
     return setCamera(scene, vehicle, data)
   end
   if scene.view == 'driver' then return 'Open the scene camera before using scene tools.' end
-  if data.action == 'place' or data.action == 'remove' then
+  if data.action == 'pick' then return pick(scene, data) end
+  if data.action == 'preview' then return preview(scene, data) end
+  if data.action == 'place' or data.action == 'drop' or data.action == 'remove' or data.action == 'rotate' then
     local result
-    if data.action == 'place' then result = place(scene, data) else result = removeProp(scene, data.item) end
+    if data.action == 'place' then result = place(scene, data)
+    elseif data.action == 'drop' then
+      local pos = worldPoint(scene, data)
+      result = pos and place(scene, data, pos) or 'Choose ground inside the incident area.'
+      scene.preview = nil
+    elseif data.action == 'rotate' then
+      local old = scene.props[data.item]
+      result = old and place(scene, data, old.pos) or 'Select an item to rotate.'
+    else result = removeProp(scene, data.item) end
     if result == true then updateTraffic(scene, incident.vehicleId) end
     return result
   end
@@ -373,6 +449,19 @@ function M.step(scene, incident, vehicle, now, say)
 end
 
 function M.draw(scene, vehicle, clock)
+  local ghost = scene.preview
+  if ghost then
+    local right = ghost.heading:cross(up) * .36
+    local forward = ghost.heading * math.max(.45, ghost.radius)
+    local a, b = ghost.pos - forward - right, ghost.pos - forward + right
+    local c, d = ghost.pos + forward + right, ghost.pos + forward - right
+    local color = ghost.valid and colorValid or colorBlocked
+    debugDrawer:drawLine(a, b, color)
+    debugDrawer:drawLine(b, c, color)
+    debugDrawer:drawLine(c, d, color)
+    debugDrawer:drawLine(d, a, color)
+    debugDrawer:drawLine(ghost.pos, ghost.pos + forward * 1.5, color)
+  end
   for _, prop in pairs(scene.props) do
     if prop.kind == 'flare' then
       local tip = prop.pos + up * .1 + prop.heading * .14

@@ -2,7 +2,7 @@
     <header>
       <strong>EMS response</strong>
       <span ng-class="{ 'is-on-scene': response.atScene && !response.settings.racingMode }">{{ response.settings.racingMode ? 'Disabled in racing mode' :
-        (response.atScene ? 'Medic on scene' : (response.active ? 'Dispatched' : 'Standing by')) }}</span>
+        (response.atScene ? 'Medic on scene' : (response.dispatched ? 'Dispatched' : (response.active ? 'Awaiting dispatch' : 'Standing by'))) }}</span>
     </header>
     <div class="injury-ems-mini-actions">
       <button type="button" class="injury-ems-button is-primary" ng-if="response.active && response.atScene" ng-click="emsOpen()">Open treatment <span aria-hidden="true">→</span></button>
@@ -28,11 +28,10 @@
     <p class="injury-ems-radio-caption" ng-if="blueLineNow"><b>On air</b> {{ blueLineNow }}</p>
     <div class="injury-ems-options" ng-if="ems.showOptions">
       <label><input type="checkbox" ng-model="ems.options.racingMode" ng-change="emsSaveSettings()"> Racing mode</label>
-      <label><input type="checkbox" ng-model="ems.options.autoDispatch" ng-change="emsSaveSettings()"> Auto-dispatch</label>
-      <label><input type="checkbox" ng-model="ems.options.dispatchDesk" ng-change="emsSaveSettings()"> Open dispatch after a crash</label>
+      <label><input type="checkbox" ng-model="ems.options.autoGameMaster" ng-change="emsSaveSettings()"> Open Game Master on impact</label>
       <label><input type="checkbox" ng-model="ems.options.arrivalPopup" ng-change="emsSaveSettings()"> Open treatment when parked</label>
       <label><input type="checkbox" ng-model="ems.options.autoClearTraffic" ng-change="emsSaveSettings()"> Clear traffic blocking staging spots</label>
-      <label>Auto-dispatch threshold <select ng-model="ems.options.minSeverity" ng-change="emsSaveSettings()"><option ng-value="2">Moderate injuries or worse</option><option ng-value="3">Serious injuries or worse</option></select></label>
+      <label>Injury threshold for opening a case <select ng-model="ems.options.minSeverity" ng-change="emsSaveSettings()"><option ng-value="2">Moderate injuries or worse</option><option ng-value="3">Serious injuries or worse</option></select></label>
       <label>Dispatch delay (seconds) <input type="number" min="0" max="120" ng-model="ems.options.delay" ng-change="emsSaveSettings()"></label>
     </div>
   </section>

@@ -1621,3 +1621,28 @@
 @media (prefers-reduced-motion: reduce) {
   .cip-portal-root > .injury-command { animation: none; }
 }
+.cip-portal-root > .injury-gm-world {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482998;
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+.cip-portal-root > .injury-gm-world:active { cursor: grabbing; }
+.injury-command-keys { color: var(--ems-muted); margin: 4px 0 7px; font-size: 11px; }
+.injury-dispatch-summary {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 10px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid var(--ems-line);
+  padding-bottom: 8px;
+}
+.injury-dispatch-summary span, .injury-dispatch-units small { display: block; color: var(--ems-muted); }
+.injury-dispatch-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+.injury-dispatch-units .injury-ems-button { text-align: left; }
+.injury-dispatch-units small { margin-top: 3px; font-weight: 400; }
+@media (max-width: 390px) {
+  .injury-dispatch-units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

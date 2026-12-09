@@ -9,6 +9,7 @@ function mount() {
   const scope = {
     response: { active: true, incidentId: 12, scene: { view: 'driver' }, settings: {} },
     $on: (name, listener) => events.set(name, listener),
+    $applyAsync: callback => callback && callback(),
     $watch() {},
     emsClose() {},
     emsOpen() {},
@@ -40,12 +41,14 @@ function mount() {
   };
 }
 
-test('dispatch opens the aerial view, requests the incident map and sends placement and ground commands', () => {
+test('Dispatch Center sends selected units and Game Master sends placement and ground commands', () => {
   const { scope, calls, publish, result } = mount();
   scope.response.active = false;
   scope.openDispatchDesk();
+  scope.toggleDispatchUnit('ladder');
   scope.dispatchSceneUnits();
-  assert.equal(calls.at(-1).action, 'dispatch');
+  assert.equal(calls.at(-1).name, 'dispatch');
+  assert.equal(calls.at(-1).units.join(','), 'police,engine,ems');
   scope.response.active = true;
   publish();
   scope.setSceneView('overhead');
@@ -78,4 +81,38 @@ test('dispatch opens the aerial view, requests the incident map and sends placem
   assert.equal(scope.sceneCommand.mode, '');
   publish();
   assert.equal(scope.sceneCommand.mode, '', 'Returning to the driver dismisses this incident’s dispatch popup');
+});
+
+test('an impact opens Game Master immediately without sending a dispatch request', () => {
+  const { scope, calls, publish, result } = mount();
+  scope.openDispatchDesk();
+  scope.response.crash = true;
+  scope.response.dispatched = false;
+  scope.response.scene.view = 'overhead';
+  publish();
+  assert.equal(scope.sceneCommand.mode, 'scene');
+  assert.equal(calls.at(-1).action, 'map');
+  assert.ok(calls.every(call => call.name !== 'dispatch'));
+  result({roads: [], range: 84});
+  scope.openDispatchDesk();
+  publish();
+  assert.equal(scope.sceneCommand.mode, 'dispatch');
+  scope.openGameMaster();
+  assert.equal(scope.sceneCommand.mode, 'scene');
+});
+
+test('Game Master opens from a desk without an incident and Top down resets only camera tilt', () => {
+  const { scope, calls, publish, result } = mount();
+  scope.response.active = false;
+  scope.openDispatchDesk();
+  scope.openGameMaster();
+  assert.equal(calls.at(-1).name, 'openGameMaster');
+  scope.response.active = true;
+  scope.response.scene = {view: 'overhead', camera: {x: 5, y: 7, heading: 35, tilt: 20, zoom: 64}};
+  publish();
+  assert.equal(scope.sceneCommand.mode, 'scene');
+  result({roads: [], range: 84});
+  scope.sceneTopDown();
+  assert.equal(calls.at(-1).tilt, 0);
+  assert.equal(calls.at(-1).heading, 35);
 });

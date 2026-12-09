@@ -263,7 +263,7 @@ foreach ($name in $assets.Keys) {
 }
 $names += @($assets.Keys)
 $js = $js.Replace('document.documentElement.appendChild(portalRoot);', 'document.body.appendChild(portalRoot);')
-$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, .injury-command, .injury-command-launch, $2')
+$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, .injury-command, .injury-command-launch, .injury-gm-world, $2')
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
@@ -519,6 +519,14 @@ if ($capture -and $capture.Contains('    preImpactVzMs = contactTelemetry.preImp
       return ok and v and math.sqrt(v.x^2 + v.y^2) or nil
     end)(),
 '@)
+    $captureStart = '  rollCapturePeakRateDegS = rollPeakRateDegS'
+    $modified[$captureName] = Replace-Once $modified[$captureName] $captureStart (@'
+  if resultantG >= 7 or rollUnclaimedQuarterTurns() >= 1 or
+      math.max(roofPeakDepthM or 0, doorPeakDepthM or 0, dashPeakDepthM or 0) >= 0.04 then
+    obj:queueGameEngineLua(string.format(
+      "local r=rawget(extensions,'crashEmergencyResponse'); if r then r.noticeImpact(%d) end", obj:getId()))
+  end
+'@ + "`n" + $captureStart)
     $source[$captureName] = $capture
     $manifest.files[$captureName] = @{ wasLoose = $captureLoose }
     $names += $captureName

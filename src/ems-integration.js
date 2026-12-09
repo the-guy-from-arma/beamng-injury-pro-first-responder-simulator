@@ -5,7 +5,7 @@
       var emsSpeed = 0;
       var passengerModelSnapshot = '';
       var passengerModelAt = 0;
-      scope.response = { active: false, settings: { racingMode: false, autoDispatch: true, delay: 10 } };
+      scope.response = { active: false, settings: { racingMode: false, autoGameMaster: true, delay: 0 } };
 
       function emsCommand(command, value, callback) {
         if (!emsApi || !emsApi.engineLua) return;
@@ -18,7 +18,7 @@
       var towRequestedFor;
       function requestTotalLossTow(estimate) {
         var response = scope.response;
-        if (!estimate || estimate.decision.status !== 'total' || !response || !response.active ||
+        if (!estimate || estimate.decision.status !== 'total' || !response || !response.active || response.dispatched === false ||
             !response.incidentId || response.vehicleId !== Number(currentVehId) ||
             response.units && response.units.tow || towRequestedFor === response.incidentId) return;
         towRequestedFor = response.incidentId;
@@ -141,7 +141,6 @@
         scope.emsClose();
         scope.openReport(key);
       };
-      scope.emsDispatch = function () { emsCommand('dispatch'); };
       scope.emsClearTraffic = function () { if (scope.response.active) emsCommand('clearNearbyTraffic'); };
       scope.emsRetryAccess = function () { if (scope.response.active) emsCommand('retryAccess'); };
       scope.emsSaveSettings = function () {
@@ -162,7 +161,7 @@
       };
 
       function offerEmsArrival() {
-        if (!ems.options.arrivalPopup || ems.options.dispatchDesk || scope.sceneCommand && scope.sceneCommand.mode ||
+        if (!ems.options.arrivalPopup || scope.sceneCommand && scope.sceneCommand.mode ||
             !scope.response.atScene || ems.offered === scope.response.incidentId ||
             (emsSpeed > 3 && !scope.deathFadeActive) || scope.injuryEffectsInGame === false || scope.fullscreen ||
             scope.settingsOpen || scope.seatPanelOpen || scope.responseSettingsOpen || scope.injuryReplayPlayback) return;
@@ -177,7 +176,7 @@
         if (!emsConfigured) {
           emsConfigured = true;
           var saved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsOptionsKey, {}) || {};
-          ems.options = Object.assign({ arrivalPopup: true, dispatchDesk: true }, data.settings, saved);
+          ems.options = Object.assign({ arrivalPopup: true }, data.settings, saved);
           emsCommand('setSettings', ems.options);
         } else angular.extend(ems.options, data.settings);
         scope.response = data;
@@ -236,8 +235,8 @@
         emsApi.engineLua([
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
           "local oldFleet = fleet and fleet.version ~= 4",
-          "local oldScene = scene and scene.version ~= 3",
-          "if response and (response.version ~= 24 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "local oldScene = scene and scene.version ~= 4",
+          "if response and (response.version ~= 25 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

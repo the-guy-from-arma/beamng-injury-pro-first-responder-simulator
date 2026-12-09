@@ -1,7 +1,7 @@
-local M = {version = 24, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
-local incident, latest, eligibleAt, minimapUpdate
+local M = {version = 25, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
+local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
-local settings = {racingMode = false, autoDispatch = true, delay = 10, minSeverity = 2, autoClearTraffic = true}
+local settings = {racingMode = false, autoGameMaster = true, delay = 0, minSeverity = 2, autoClearTraffic = true}
 local units = {
   {key = 'engine', label = 'Engine 1'},
   {key = 'police', label = 'Police 1'},
@@ -71,6 +71,8 @@ local function emit()
     state.recordKey = incident.recordKey
     state.vehicleId = incident.vehicleId
     state.location = incident.location
+    state.crash = incident.crash == true
+    state.dispatched = incident.dispatched == true
     state.elapsed = clock - incident.startedAt
     state.units = incident.units
     state.patients = incident.patients
@@ -118,13 +120,13 @@ local function clear()
     if incident.scene then extensions.crashSceneCommand.finish(incident.scene) end
     extensions.crashEmergencyFleet.finish(incident.fleet)
   end
-  incident, latest, eligibleAt = nil, nil, nil
+  incident, latest = nil, nil
 end
 
 function M.setSettings(value)
   local data = object(value)
   if type(data.racingMode) == 'boolean' then settings.racingMode = data.racingMode end
-  if type(data.autoDispatch) == 'boolean' then settings.autoDispatch = data.autoDispatch end
+  if type(data.autoGameMaster) == 'boolean' then settings.autoGameMaster = data.autoGameMaster end
   if type(data.autoClearTraffic) == 'boolean' then settings.autoClearTraffic = data.autoClearTraffic end
   if tonumber(data.delay) then settings.delay = math.max(0, math.min(120, tonumber(data.delay))) end
   if tonumber(data.minSeverity) then settings.minSeverity = math.max(2, math.min(3, tonumber(data.minSeverity))) end
@@ -161,6 +163,9 @@ local function updateRecords(seats)
         record.doa = not onScene()
         record.state = record.doa and 'doa' or 'died_after_arrival'
         if incident.task and incident.task.key == record.key then incident.task = nil end
+      end
+      if record.deadAt and incident.dispatched and not record.deathReported then
+        record.deathReported = true
         say('Dispatch', label .. (record.doa and ' was deceased before Medic 1 arrived.' or ' has deteriorated. No signs of life remain.'),
           record.doa and 'doa' or 'deceased')
       end
@@ -171,36 +176,76 @@ local function updateRecords(seats)
   end
 end
 
-function M.dispatch()
-  local vehicle = getPlayerVehicle(0)
-  if incident or settings.racingMode or inReplay() or not vehicle or not extensions.crashEmergencyFleet or
-      (career_career and career_career.isActive()) then return end
+local function eligible(vehicle)
+  return vehicle and not settings.racingMode and not inReplay() and extensions.crashEmergencyFleet and
+    not (career_career and career_career.isActive())
+end
+
+local function beginIncident(vehicle, crash)
   local id = vehicle:getId()
   serial = serial + 1
   local repair = extensions.beamngInjuryRepair
-  local captureKey = repair and repair.getCrashRecordKey and repair.getCrashRecordKey(id)
+  local captureKey = repair and (crash and repair.reserveCrashRecordKey or repair.getCrashRecordKey)
+  captureKey = captureKey and captureKey(id)
   incident = {id = serial, recordKey = captureKey or ('%d-%d-%d'):format(os.time(), id, serial), vehicleId = id,
-    location = locationOf(vehicle), startedAt = clock,
+    location = locationOf(vehicle), startedAt = clock, crash = crash == true,
     units = {}, patients = {}, log = {}, radio = {}, eventId = 0, fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
   if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
-    incident.units[unit.key] = {label = unit.label, status = 'dispatching', message = 'Alerted',
-      dispatchAt = clock + settings.delay}
+    incident.units[unit.key] = {label = unit.label, status = 'available', message = 'Available'}
   end
   local seats = latest and latest.vehicleId == id and latest.patients or {}
-  local hasInjury = false
-  for _, seat in ipairs(seats) do
-    if seat.injured or seat.dead or seat.unconscious or (tonumber(seat.bleeding) or 0) > 0 then
-      hasInjury = true
-      break
+  updateRecords(seats)
+end
+
+function M.noticeImpact(id)
+  local vehicle = getPlayerVehicle(0)
+  if not eligible(vehicle) or id ~= vehicle:getId() then return end
+  if incident then
+    if incident.vehicleId ~= id or incident.crash then return end
+    incident.crash = true
+    local repair = extensions.beamngInjuryRepair
+    local key = repair and repair.reserveCrashRecordKey and repair.reserveCrashRecordKey(id)
+    incident.recordKey = key or incident.recordKey
+  else beginIncident(vehicle, true) end
+  say('Incident', 'Collision recorded. Assess the scene and send the required crews from Dispatch Center.')
+  if settings.autoGameMaster and incident.scene then extensions.crashSceneCommand.openOverhead(incident.scene, vehicle) end
+  emit()
+end
+
+function M.dispatch(value)
+  local data = object(value)
+  local vehicle = getPlayerVehicle(0)
+  if not eligible(vehicle) or data.incidentId and (not incident or data.incidentId ~= incident.id) then return end
+  if incident and incident.vehicleId ~= vehicle:getId() then return end
+  local selected = {}
+  if type(data.units) == 'table' then
+    for _, key in ipairs(data.units) do selected[key] = true end
+  else
+    for _, spec in ipairs(units) do selected[spec.key] = true end
+  end
+  if not incident then beginIncident(vehicle, false) end
+  local sent = {}
+  for _, spec in ipairs(units) do
+    local unit = incident.units[spec.key]
+    if selected[spec.key] and unit.status == 'available' then
+      unit.status, unit.message, unit.dispatchAt = 'dispatching', 'Alerted', clock + settings.delay
+      sent[#sent + 1] = spec.label
     end
+  end
+  if #sent == 0 then emit(); return end
+  incident.dispatched = true
+  local hasInjury = incident.crash
+  for _, patient in pairs(incident.patients) do
+    if patient.injured or patient.dead then hasInjury = true; break end
   end
   local location = incident.location ~= 'Crash scene' and (' near ' .. incident.location) or ''
   local call = hasInjury and 'respond to a vehicle collision' or 'respond to a request for medical assistance'
-  say('Dispatch', 'Engine 1, Ladder 1, Police 1 and Medic 1, ' .. call .. location .. '.',
+  say('Dispatch', table.concat(sent, ', ') .. ', ' .. call .. location .. '.',
     hasInjury and 'dispatch' or 'dispatch_assistance')
-  updateRecords(seats)
+  if latest and latest.vehicleId == incident.vehicleId then updateRecords(latest.patients) end
   emit()
+  return true
 end
 
 function M.updatePatients(value)
@@ -209,18 +254,14 @@ function M.updatePatients(value)
   if not data.vehicleId or data.vehicleId ~= playerId() or type(data.patients) ~= 'table' then return end
   if incident and incident.vehicleId ~= data.vehicleId then clear() end
   latest = data
-  if incident then updateRecords(data.patients); return end
-  if not settings.autoDispatch then eligibleAt = nil; return end
-  local eligible = false
-  for _, seat in ipairs(data.patients) do
-    if seat.dead then M.dispatch(); return end
-    if seat.unconscious or (tonumber(seat.maxSeverity) or 0) >= settings.minSeverity or (tonumber(seat.bleeding) or 0) >= 100 then
-      eligible = true
-    end
+  if incident then
+    updateRecords(data.patients)
+    if incident.crash then return end
   end
-  if not eligible then eligibleAt = nil; return end
-  eligibleAt = eligibleAt or clock
-  if clock - eligibleAt >= 2 then M.dispatch() end
+  for _, seat in ipairs(data.patients) do
+    if seat.dead or seat.unconscious or (tonumber(seat.maxSeverity) or 0) >= settings.minSeverity or
+        (tonumber(seat.bleeding) or 0) >= 100 then M.noticeImpact(data.vehicleId); return end
+  end
 end
 
 function M.startAction(value)
@@ -320,7 +361,11 @@ function M.onUpdate(_, dtSim)
       say('Dispatch', spec.label .. ' responding.', spec.key .. '_responding', spec.key == 'ems' and 'scene_medic_responding' or nil)
     end
   end
-  local arrivals = extensions.crashEmergencyFleet.step(incident.fleet, incident.units, clock, settings.autoClearTraffic)
+  local sweep = (incident.fleet.sweepUntil or 0) > clock
+  local arrivals
+  if incident.dispatched or sweep then
+    arrivals = extensions.crashEmergencyFleet.step(incident.fleet, incident.units, clock, incident.dispatched and settings.autoClearTraffic)
+  end
   for _, key in ipairs(arrivals or {}) do
     incident.units[key].arrivedAt = clock - incident.startedAt
     if key == 'tow' then
@@ -341,7 +386,7 @@ function M.commandScene(value)
   if inReplay() or not incident or not incident.scene or data.incidentId ~= incident.id or
       not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The incident is no longer active.' end
   local result = extensions.crashSceneCommand.command(incident.scene, incident, vehicle, data, clock, say)
-  if result == true then emit() end
+  if result == true and not (data.quiet and (data.action == 'view' or data.action == 'preview')) then emit() end
   return result
 end
 
@@ -349,6 +394,16 @@ function M.commandSceneFromHud(value)
   local data = object(value)
   local result = M.commandScene(data)
   guihooks.trigger('CrashSceneCommandResult', {incidentId = data.incidentId, requestId = data.requestId, result = result})
+end
+
+function M.openGameMaster()
+  local vehicle = getPlayerVehicle(0)
+  if not eligible(vehicle) then return end
+  if not incident then beginIncident(vehicle, false) end
+  if incident.vehicleId == vehicle:getId() and incident.scene then
+    extensions.crashSceneCommand.openOverhead(incident.scene, vehicle)
+    emit()
+  end
 end
 
 function M.sceneCutResult(id, door, physical)
@@ -365,7 +420,7 @@ end
 
 function M.requestTotalLossTow(value)
   local data = object(value)
-  if inReplay() or not incident or playerId() ~= incident.vehicleId or
+  if inReplay() or not incident or not incident.dispatched or playerId() ~= incident.vehicleId or
       data.incidentId ~= incident.id or data.vehicleId ~= incident.vehicleId then return end
   if not incident.units.tow then
     incident.units.tow = {label = 'Tow 1', status = 'responding', message = 'Finding staging space'}

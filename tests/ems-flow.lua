@@ -44,8 +44,15 @@ local passenger = {key = 'frontRight', dead = true, injured = true, deathCause =
 local rear = {key = 'rearLeft', injured = true, maxSeverity = 3, internal = true}
 local snapshot = {vehicleId = 48, patients = {driver, passenger, rear}}
 
-ems.setSettings({racingMode = false, autoDispatch = false, delay = 0})
+ems.setSettings({racingMode = false, autoGameMaster = false, delay = 0})
 ems.updatePatients(snapshot)
+assert(current().crash and not current().dispatched and current().units.ems.status == 'available')
+arrive = true
+ems.clearNearbyTraffic()
+ems.onUpdate(3, 3)
+assert(current().clearingTraffic and not current().atScene and #radios == 0)
+assert(current().units.engine.status == 'available' and current().units.police.status == 'available')
+arrive = false
 ems.dispatch()
 assert(current().patients.frontRight.doa and not current().atScene)
 assert(radios[1].clip == 'dispatch')
