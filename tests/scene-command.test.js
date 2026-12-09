@@ -162,7 +162,7 @@ test('Xbox sticks have a deadzone and stop without drift while buttons navigate 
   frame(140);
   const view = calls.find(call => call.action === 'view');
   assert.equal(view.name, 'commandScene');
-  assert.ok(view.heading > 0);
+  assert.ok(view.heading > 180);
   pulse('thumbrx', .52);
   calls.length = 0;
   frame(175);
@@ -195,4 +195,24 @@ test('Xbox sticks have a deadzone and stop without drift while buttons navigate 
   app.menu(false);
   pulse('btn_b', 1);
   assert.equal(scope.sceneCommand.mode, 'scene');
+});
+
+test('Game Master reverses both axes of both sticks and preserves the trigger zoom direction', () => {
+  const { scope, calls, publish, result, pulse, frame } = mount();
+  scope.response.crash = true;
+  scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading: 0, tilt: 24, zoom: 72}};
+  publish();
+  result({roads: [], range: 84});
+
+  pulse('thumblx', .8);
+  pulse('thumbly', .8);
+  pulse('thumbrx', .8);
+  pulse('thumbry', .8);
+  pulse('triggerr', .8);
+  frame(140);
+
+  const view = calls.find(call => call.action === 'view');
+  assert.ok(view.x < 0 && view.y < 0);
+  assert.ok(view.heading > 180 && view.tilt < 24);
+  assert.ok(view.zoom < 72);
 });

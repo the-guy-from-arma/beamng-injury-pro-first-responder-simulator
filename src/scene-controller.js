@@ -163,8 +163,8 @@
         if (!action) return;
         if (data.control.indexOf('thumb') === 0 || data.control.indexOf('trigger') === 0) {
           var trigger = data.control.indexOf('trigger') === 0;
-          // BeamNG forwards raw sticks in [0, 1], with 0.5 at center.
-          var value = padAxis(trigger ? data.value : data.value * 2 - 1, trigger);
+          // Reverse both sticks around BeamNG's raw center of 0.5.
+          var value = padAxis(trigger ? data.value : 1 - data.value * 2, trigger);
           padAxes[action] = value;
           if (value && padFrame == null && padInWorld()) padFrame = window.requestAnimationFrame(padCameraFrame);
           if (!command.padActive && value) scope.$applyAsync(function () { command.padActive = true; padPoint(); });
