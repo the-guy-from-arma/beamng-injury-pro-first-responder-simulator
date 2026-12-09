@@ -1,4 +1,4 @@
-local M = {version = 4}
+local M = {version = 5}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local equipment = {
@@ -9,19 +9,13 @@ local equipment = {
 local doors = {FL = 'Front left door', FR = 'Front right door', RL = 'Rear left door', RR = 'Rear right door'}
 local field = 'injurySceneEquipment'
 local trafficField = 'injurySceneTraffic'
-local inputGroup = 'injurySceneCamera'
-local inputFilter = 27
+local cameraMode = 'injurySceneCamera'
 local speedLimit = 'ai.setSpeed(8); ai.setSpeedMode("limit")'
 local resumeTraffic = 'ai.setMode("traffic"); ai.setSpeed(nil); ai.setSpeedMode("legal")'
 local colorFlare = ColorF(1, .045, .018, 1)
 local colorTool = ColorF(1, .62, .15, 1)
 local colorValid = ColorF(.28, .94, .83, .95)
 local colorBlocked = ColorF(1, .33, .23, .95)
-local cameraActions = {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'toggleCamera',
-  'dropCameraAtPlayer', 'dropPlayerAtCamera', 'dropPlayerAtCameraNoReset', 'rotate_camera_hz_mouse',
-  'rotate_camera_vt_mouse', 'yawAbs', 'pitchAbs', 'rollAbs', 'xAxisAbs', 'yAxisAbs', 'zAxisAbs',
-  'moveleft', 'moveright', 'moveforward', 'movebackward', 'moveup', 'movedown'}
-
 local function groundAt(point)
   local distance = castRayStatic(point + up * 8, -up, 24)
   if distance and distance < 24 then return point + up * (8 - distance) end
@@ -34,8 +28,7 @@ end
 
 local function stopCamera(scene, restore)
   if not scene.camera then return end
-  if core_input_actionFilter then core_input_actionFilter.clear(inputFilter) end
-  if restore and core_camera.getActiveGlobalCameraName() == 'free' then
+  if restore and core_camera.getActiveGlobalCameraName() == cameraMode then
     core_camera.setContextCameraState(nil, scene.camera)
   end
   scene.camera, scene.view, scene.pose, scene.preview = nil, 'driver', nil, nil
@@ -45,12 +38,13 @@ local function setCamera(scene, vehicle, data)
   if data.view == 'driver' then stopCamera(scene, true); return true end
   if data.view ~= 'overhead' and data.view ~= 'ground' then return 'Choose a scene view.' end
   if data.view == 'ground' and vehicle:getVelocity():length() > 2 then return 'Wait until the crash vehicle stops.' end
+  local camera = core_camera.getGlobalCameras()[cameraMode]
+  if not camera then return 'Reload BeamNG to load the Game Master camera.' end
   if not scene.firstView then
     scene.origin = vec3(vehicle:getPosition())
     scene.firstView = true
   end
-  local opening = not scene.camera
-  if opening then scene.camera = core_camera.getContextCameraState() end
+  if not scene.camera then scene.camera = core_camera.getContextCameraState() end
   if not scene.camera then return 'The scene camera is unavailable.' end
   local distance = math.max(26, math.min(145, tonumber(data.zoom) or 72))
   local centerX = math.max(-55, math.min(55, tonumber(data.x) or 0))
@@ -75,11 +69,12 @@ local function setCamera(scene, vehicle, data)
   local forward = (target - pos):normalized()
   local right = forward:cross(cameraUp):normalized()
   local rotation = quatFromDir(forward, cameraUp)
-  if opening and core_input_actionFilter then
-    core_input_actionFilter.setGroup(inputGroup, cameraActions)
-    core_input_actionFilter.addAction(inputFilter, inputGroup, true)
+  if core_camera.getActiveGlobalCameraName() ~= cameraMode then
+    core_camera.setContextCameraState(nil, {cam = cameraMode, pos = pos, rot = rotation, fov = 57})
+  else
+    camera:setPosition(pos)
+    camera:setRotation(rotation)
   end
-  core_camera.setContextCameraState(nil, {cam = 'free', pos = pos, rot = rotation, fov = 57})
   scene.view = data.view
   scene.pose = {pos = pos, forward = forward, right = right, up = right:cross(forward),
     x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance}

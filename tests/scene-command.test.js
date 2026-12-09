@@ -6,6 +6,19 @@ const { runInNewContext } = require('node:vm');
 function mount() {
   const events = new Map();
   const calls = [];
+  const frames = new Map();
+  let nextFrame = 0;
+  let focused;
+  const buttons = ['Grab', 'Cone'].map(label => ({
+    getClientRects: () => [true],
+    focus() { focused = label; },
+    click: () => calls.push({ name: 'click', label })
+  }));
+  const panel = { querySelectorAll: () => buttons, getBoundingClientRect: () => ({ left: 780 }) };
+  const world = {
+    clientWidth: 1280, clientHeight: 720, style: { setProperty() {} },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 })
+  };
   const scope = {
     response: { active: true, incidentId: 12, scene: { view: 'driver' }, settings: {} },
     $on: (name, listener) => events.set(name, listener),
@@ -17,21 +30,35 @@ function mount() {
   };
   const timeout = callback => ({ callback });
   timeout.cancel = () => {};
-  runInNewContext(readFileSync(require.resolve('../src/scene-command.js'), 'utf8'), {
+  const source = ['scene-command.js', 'scene-controller.js'].map(file => readFileSync(
+    require.resolve('../src/' + file), 'utf8')).join('\n');
+  runInNewContext(source, {
     scope,
     ems: { options: { dispatchDesk: true } },
     emsSpeed: 0,
     staleInstance: () => false,
     emsCommand: (name, data) => calls.push({ name, ...data }),
-    portalRoot: { querySelector: () => null },
+    portalRoot: { querySelector: name => name === '.injury-command' ? panel : name === '.injury-gm-world' ? world : null },
     appRootEl: { classList: { toggle() {}, remove() {} } },
-    window: { requestAnimationFrame: () => 1, cancelAnimationFrame() {} },
+    window: {
+      requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
+      cancelAnimationFrame(id) { frames.delete(id); },
+      addEventListener() {}, removeEventListener() {}
+    },
     document: { addEventListener() {}, removeEventListener() {} },
     $timeout: timeout
   });
   return {
     scope, calls,
     publish() { events.get('CrashEmergencyResponse')(null, scope.response); },
+    get focus() { return focused; },
+    pulse(control, value, devName = 'xinput0') { events.get('RawInputChanged')(null, {devName, control, value}); },
+    menu(open) { events.get('CrashSceneGameMenu')(null, open); },
+    frame(timestamp) {
+      const active = [...frames.values()];
+      frames.clear();
+      active.forEach(callback => callback(timestamp));
+    },
     result(result, changes = {}) {
       const last = calls.at(-1);
       events.get('CrashSceneCommandResult')(null, {
@@ -115,4 +142,57 @@ test('Game Master opens from a desk without an incident and Top down resets only
   scope.sceneTopDown();
   assert.equal(calls.at(-1).tilt, 0);
   assert.equal(calls.at(-1).heading, 35);
+});
+
+test('Xbox sticks have a deadzone and stop without drift while buttons navigate and place equipment', () => {
+  const app = mount();
+  const { scope, calls, publish, result, pulse, frame } = app;
+  scope.response.crash = true;
+  scope.response.scene.view = 'overhead';
+  publish();
+  result({roads: [], range: 84});
+  calls.length = 0;
+  pulse('thumbrx', .55);
+  pulse('thumbry', .50);
+  pulse('thumbrx', .8, 'keyboard0');
+  frame(100);
+  assert.equal(calls.length, 0);
+
+  pulse('thumbrx', .8);
+  frame(140);
+  const view = calls.find(call => call.action === 'view');
+  assert.equal(view.name, 'commandScene');
+  assert.ok(view.heading > 0);
+  pulse('thumbrx', .52);
+  calls.length = 0;
+  frame(175);
+  assert.equal(calls.length, 0);
+
+  pulse('dpov', 1);
+  assert.equal(app.focus, 'Grab');
+  pulse('dpov', 1);
+  assert.equal(app.focus, 'Grab');
+  pulse('dpov', 0);
+  pulse('dpov', 1);
+  assert.equal(app.focus, 'Cone');
+  pulse('btn_a', 1);
+  frame(210);
+  assert.deepEqual(calls.at(-1), { name: 'click', label: 'Cone' });
+  scope.selectSceneEquipment('cone');
+  pulse('btn_x', 1);
+  const placement = calls.at(-1);
+  assert.equal(placement.action, 'drop');
+  assert.equal(placement.kind, 'cone');
+  assert.equal(placement.sx, .5);
+  assert.equal(placement.sy, .5);
+  result(true);
+
+  pulse('btn_y', 1);
+  assert.equal(scope.sceneCommand.mode, 'dispatch');
+  app.menu(true);
+  pulse('btn_b', 1);
+  assert.equal(scope.sceneCommand.mode, 'dispatch');
+  app.menu(false);
+  pulse('btn_b', 1);
+  assert.equal(scope.sceneCommand.mode, 'scene');
 });

@@ -22,9 +22,10 @@ $replayName = 'beamngInjuryReplay.lua'
 $responseName = 'crashEmergencyResponse.lua'
 $fleetName = 'crashEmergencyFleet.lua'
 $sceneName = 'crashSceneCommand.lua'
+$sceneCameraName = 'injurySceneCamera.lua'
 $captureName = 'crashInjuryProCapture.lua'
 $captureRelative = "lua/vehicle/extensions/auto/$captureName"
-$luaNames = @($repairName, $replayName, $responseName, $fleetName, $sceneName)
+$luaNames = @($repairName, $replayName, $responseName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = @{
@@ -51,6 +52,7 @@ $destinations = @{
     $responseName = Join-Path $userPath "lua/ge/extensions/$responseName"
     $fleetName = Join-Path $userPath "lua/ge/extensions/$fleetName"
     $sceneName = Join-Path $userPath "lua/ge/extensions/$sceneName"
+    $sceneCameraName = Join-Path $userPath "lua/ge/extensions/core/cameraModes/$sceneCameraName"
     $captureName = Join-Path $userPath $captureRelative
     $brandName = Join-Path $appFolder "brand/$brandName"
 }
@@ -335,7 +337,7 @@ $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && cu
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
 $js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
     (Get-Asset 'report-integration.js') + (Get-Asset 'capture-history.js') + (Get-Asset 'vitals-integration.js') +
-    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js') + (Get-Asset 'ems-integration.js') + (Get-Asset 'scene-command.js') +
+    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js') + (Get-Asset 'ems-integration.js') + (Get-Asset 'scene-command.js') + (Get-Asset 'scene-controller.js') +
     ((Get-Asset 'ems-units.js').Replace('__INJURY_TRAFFIC_CATALOG__', (Get-Asset 'ems-traffic.json'))) + (Get-Asset 'ems-history.js'))
 $js = Replace-Once $js '      function resetNow() {' @'
       function resetNow() {

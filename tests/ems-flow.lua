@@ -151,4 +151,21 @@ assert(ems.conclude({incidentId = current().incidentId}) == true and repaired an
 ems.setSettings({racingMode = true})
 ems.dispatch()
 assert(not current().active)
-print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, and reset passed.')
+
+local rawEvents, controlsBlocked = false, false
+Input = {setForwardRawEvents = function(active) rawEvents = active end}
+core_input_actionFilter = {
+  setGroup = function() end,
+  createActionTemplate = function(_, _, actions) return actions end,
+  addAction = function(_, _, active) controlsBlocked = active end,
+  clear = function() controlsBlocked = false end
+}
+ems.setGameMasterControls('true')
+assert(rawEvents and controlsBlocked, 'Game Master must capture controller input')
+ems.onUiChangedState('menu')
+assert(not rawEvents and not controlsBlocked, 'The stock pause menu must receive buttons')
+ems.onUiChangedState('play')
+assert(rawEvents and controlsBlocked, 'Controller input must return to the open Game Master')
+ems.onClientEndMission()
+assert(not rawEvents and not controlsBlocked, 'Leaving the mission must release control')
+print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, reset, and controller ownership passed.')

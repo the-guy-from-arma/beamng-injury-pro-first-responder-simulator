@@ -1630,6 +1630,23 @@
   touch-action: none;
 }
 .cip-portal-root > .injury-gm-world:active { cursor: grabbing; }
+.injury-gm-reticle {
+  position: absolute;
+  left: var(--gm-reticle-x, 50%);
+  top: 50%;
+  width: 17px;
+  height: 17px;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 2px solid #e8fff9;
+  border-radius: 50%;
+  background: radial-gradient(circle, #9ff7e9 1px, transparent 2px);
+  box-shadow: 0 0 0 2px #14222b, 0 1px 8px #14222b;
+  pointer-events: none;
+}
+.injury-command-pad-keys { padding: 0 13px; }
+.injury-command :is(button, input):focus,
+.injury-ems-dialog :is(button, input):focus-visible { outline: 2px solid #a8f5e5; outline-offset: -2px; }
 .injury-command-keys { color: var(--ems-muted); margin: 4px 0 7px; font-size: 11px; }
 .injury-dispatch-summary {
   display: grid;

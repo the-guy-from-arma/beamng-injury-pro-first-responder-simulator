@@ -152,6 +152,7 @@
       };
 
       scope.selectSceneEquipment = function (kind) {
+        command.padCarrying = false;
         command.tool = 'place';
         command.kind = kind;
         command.item = null;
@@ -160,6 +161,7 @@
       };
 
       scope.selectSceneItem = function (item) {
+        command.padCarrying = false;
         command.tool = 'grab';
         command.item = item.id;
         command.kind = item.kind;
@@ -170,6 +172,7 @@
       };
 
       scope.selectSceneGrab = function () {
+        command.padCarrying = false;
         command.tool = 'grab';
         command.item = null;
         worldPreview(null);
@@ -200,6 +203,10 @@
         var point = worldCoordinates(event, target);
         if (event.type === 'pointerdown') {
           if (command.pending || sceneGesture || event.button > 2) return;
+          if (command.padActive) scope.$applyAsync(function () {
+            command.padActive = false;
+            command.padCarrying = false;
+          });
           var gesture = sceneGesture = {id: event.pointerId, button: event.button, x: event.clientX, y: event.clientY,
             item: null, moved: false};
           event.preventDefault();
@@ -431,7 +438,7 @@
         if (active && command.mode) commandMode('');
       });
       function commandEscape(event) {
-        if (command.mode === 'scene' && !ems.open && !scope.fullscreen && !ems.historyOpen &&
+        if (command.mode === 'scene' && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen &&
             scope.injuryEffectsInGame !== false && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) &&
             (event.key === 'q' || event.key === 'e')) {
           event.preventDefault();
@@ -440,7 +447,7 @@
             if (command.item && !sceneGesture) commandEngine('rotate', {item: command.item, angle: command.angle});
           });
         }
-        if (event.key === 'Escape' && command.mode && !ems.open && !scope.fullscreen && !ems.historyOpen &&
+        if (event.key === 'Escape' && command.mode && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen &&
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
           scope.$evalAsync(scope.closeSceneCommand);

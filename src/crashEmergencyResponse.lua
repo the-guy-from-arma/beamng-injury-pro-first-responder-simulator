@@ -1,6 +1,42 @@
-local M = {version = 25, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
+local M = {version = 26, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
+local controlsRequested, controlsLive, gameMenu = false, false, false
+local controlsGroup, controlsFilter = 'injuryGameMasterControls', 27
+
+local function syncGameMasterControls()
+  local active = controlsRequested and not gameMenu
+  if active == controlsLive then return end
+  controlsLive = active
+  if Input and Input.setForwardRawEvents then Input.setForwardRawEvents(active) end
+  local filter = core_input_actionFilter
+  if filter and active then
+    filter.setGroup(controlsGroup, filter.createActionTemplate(
+      {'gameCam', 'freeCam', 'radialMenuActivate', 'radialMenu', 'vehicleTriggers', 'vehicleSwitching',
+        'missionPopup', 'resetPhysics', 'nodegrabber', 'bigMap'},
+      nil, {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'shiftUp', 'shiftDown',
+        'moveleft', 'moveright', 'moveforward', 'movebackward',
+        'menu_item_select', 'menu_item_back', 'menu_item_up', 'menu_item_down', 'menu_item_left', 'menu_item_right',
+        'menu_tab_left', 'menu_tab_right', 'cui_action_2', 'cui_action_3', 'cui_action_4', 'cui_context', 'cui_subtab_l', 'cui_subtab_r'}))
+    filter.addAction(controlsFilter, controlsGroup, true)
+  elseif filter then
+    filter.clear(controlsFilter)
+  end
+end
+
+function M.setGameMasterControls(active)
+  controlsRequested = active == 'true' or active == true
+  syncGameMasterControls()
+  if controlsRequested and gameMenu then guihooks.trigger('CrashSceneGameMenu', true) end
+end
+
+function M.onUiChangedState(route)
+  local blocked = route ~= 'play'
+  if gameMenu == blocked then return end
+  gameMenu = blocked
+  syncGameMasterControls()
+  if controlsRequested then guihooks.trigger('CrashSceneGameMenu', gameMenu) end
+end
 local settings = {racingMode = false, autoGameMaster = true, delay = 0, minSeverity = 2, autoClearTraffic = true}
 local units = {
   {key = 'engine', label = 'Engine 1'},
@@ -181,6 +217,21 @@ local function eligible(vehicle)
     not (career_career and career_career.isActive())
 end
 
+function M.onRegisterQuickAccessMenus()
+  if not core_quickAccess then return end
+  core_quickAccess.addEntry({level = '/root/sandbox/quick/', uniqueID = 'injuryProDispatchCenter',
+    generator = function(entries)
+      if rawget(extensions, 'crashEmergencyResponse') ~= M or not eligible(getPlayerVehicle(0)) then return end
+      entries[#entries + 1] = {title = 'Dispatch Center', icon = 'medical', uniqueID = 'injuryProOpenDispatch',
+        onSelect = function()
+          guihooks.trigger('CrashSceneOpenDispatch')
+          return {'hide'}
+        end}
+    end})
+end
+
+M.onExtensionLoaded = M.onRegisterQuickAccessMenus
+
 local function beginIncident(vehicle, crash)
   local id = vehicle:getId()
   serial = serial + 1
@@ -351,7 +402,6 @@ function M.onUpdate(_, dtSim)
   if not incident then return end
   local vehicle = getPlayerVehicle(0)
   if not vehicle or vehicle:getId() ~= incident.vehicleId then
-    if incident.scene then extensions.crashSceneCommand.leaveView(incident.scene, false) end
     clear(); emit(); return
   end
   for _, spec in ipairs(units) do
@@ -469,6 +519,7 @@ function M.conclude(value)
 end
 
 function M.onClientEndMission()
+  M.setGameMasterControls(false)
   M.setReportOpen(false)
   clear()
   emit()
