@@ -1,6 +1,6 @@
   <header ng-if="fullscreen" class="injury-analysis-header">
     <div class="injury-analysis-heading">
-      <div><h1>Crash report</h1><span>{{ injuryReport.vehicle.name || 'Current vehicle' }}</span></div>
+      <div class="injury-brand-title"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><div><h1>Crash report</h1><span>{{ injuryReport.vehicle.name || 'Current vehicle' }}</span></div></div>
       <button type="button" ng-click="toggleFullscreen()">Close report</button>
     </div>
     <nav aria-label="Crash report sections">

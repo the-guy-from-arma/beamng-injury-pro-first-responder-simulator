@@ -1,4 +1,4 @@
-local M = {version = 22, dependencies = {'crashEmergencyFleet'}}
+local M = {version = 24, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
 local incident, latest, eligibleAt, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local settings = {racingMode = false, autoDispatch = true, delay = 10, minSeverity = 2, autoClearTraffic = true}
@@ -79,6 +79,7 @@ local function emit()
     state.arrivedAt = incident.units.ems.arrivedAt
     state.trafficCleared = incident.fleet.trafficCleared
     state.clearingTraffic = (incident.fleet.sweepUntil or 0) > clock
+    if incident.scene then state.scene = extensions.crashSceneCommand.snapshot(incident.scene, incident) end
   end
   guihooks.trigger('CrashEmergencyResponse', state)
   if incident and #incident.radio > 0 then
@@ -113,7 +114,10 @@ function M.setReportOpen(active)
 end
 
 local function clear()
-  if incident then extensions.crashEmergencyFleet.finish(incident.fleet) end
+  if incident then
+    if incident.scene then extensions.crashSceneCommand.finish(incident.scene) end
+    extensions.crashEmergencyFleet.finish(incident.fleet)
+  end
   incident, latest, eligibleAt = nil, nil, nil
 end
 
@@ -178,6 +182,7 @@ function M.dispatch()
   incident = {id = serial, recordKey = captureKey or ('%d-%d-%d'):format(os.time(), id, serial), vehicleId = id,
     location = locationOf(vehicle), startedAt = clock,
     units = {}, patients = {}, log = {}, radio = {}, eventId = 0, fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
+  if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
     incident.units[unit.key] = {label = unit.label, status = 'dispatching', message = 'Alerted',
       dispatchAt = clock + settings.delay}
@@ -293,10 +298,21 @@ local function advanceTask()
 end
 
 function M.onUpdate(_, dtSim)
-  if inReplay() or not dtSim or dtSim <= 0 then return end
+  if inReplay() then
+    if incident and incident.scene and incident.scene.view ~= 'driver' then
+      extensions.crashSceneCommand.leaveView(incident.scene, false)
+      emit()
+    end
+    return
+  end
+  if not dtSim or dtSim <= 0 then return end
   clock = clock + dtSim
   if not incident then return end
-  if playerId() ~= incident.vehicleId then clear(); emit(); return end
+  local vehicle = getPlayerVehicle(0)
+  if not vehicle or vehicle:getId() ~= incident.vehicleId then
+    if incident.scene then extensions.crashSceneCommand.leaveView(incident.scene, false) end
+    clear(); emit(); return
+  end
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]
     if unit.status == 'dispatching' and clock >= unit.dispatchAt then
@@ -315,7 +331,36 @@ function M.onUpdate(_, dtSim)
     end
   end
   if incident.task then advanceTask() end
+  if incident.scene then extensions.crashSceneCommand.step(incident.scene, incident, vehicle, clock, say) end
   if clock >= publishAfter then emit() end
+end
+
+function M.commandScene(value)
+  local data = object(value)
+  local vehicle = getPlayerVehicle(0)
+  if inReplay() or not incident or not incident.scene or data.incidentId ~= incident.id or
+      not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The incident is no longer active.' end
+  local result = extensions.crashSceneCommand.command(incident.scene, incident, vehicle, data, clock, say)
+  if result == true then emit() end
+  return result
+end
+
+function M.commandSceneFromHud(value)
+  local data = object(value)
+  local result = M.commandScene(data)
+  guihooks.trigger('CrashSceneCommandResult', {incidentId = data.incidentId, requestId = data.requestId, result = result})
+end
+
+function M.sceneCutResult(id, door, physical)
+  if not incident or not incident.scene or incident.id ~= id or playerId() ~= incident.vehicleId then return end
+  extensions.crashSceneCommand.cutResult(incident.scene, door, physical == true, say)
+  emit()
+end
+
+function M.onPreRender()
+  if not incident or not incident.scene or inReplay() then return end
+  local vehicle = getPlayerVehicle(0)
+  if vehicle and vehicle:getId() == incident.vehicleId then extensions.crashSceneCommand.draw(incident.scene, vehicle, clock) end
 end
 
 function M.requestTotalLossTow(value)
@@ -352,6 +397,7 @@ function M.conclude(value)
   if inReplay() or not onScene() or data.incidentId ~= incident.id or
       not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The scene is no longer available.' end
   if incident.task then return 'Wait for the medic to finish the current task.' end
+  if incident.scene and incident.scene.task then return 'Wait for Engine 1 to finish the current task.' end
   if incident.units.tow and incident.units.tow.status ~= 'on_scene' then
     return 'Wait for the flatbed to stage before concluding the scene.'
   end
@@ -376,5 +422,4 @@ end
 M.onExtensionUnloaded = M.onClientEndMission
 M.requestState = emit
 M.retry = M.retryAccess
-M.onExtensionUnloaded = M.onClientEndMission
 return M

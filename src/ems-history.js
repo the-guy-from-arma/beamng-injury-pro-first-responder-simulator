@@ -83,6 +83,8 @@
         });
         var scene = {
           elapsed: response.elapsed,
+          equipment: response.scene && Array.isArray(response.scene.props) ? response.scene.props.slice() : [],
+          access: response.scene && response.scene.openDoors || {},
           units: Object.keys(response.units || {}).map(function (id) {
             var unit = response.units[id];
             return { label: unit.label, status: unit.status, arrived: unit.arrivedAt };
@@ -145,7 +147,7 @@
       };
       scope.concludeEmsScene = function () {
         var response = scope.response;
-        if (!response.atScene || response.task || ems.concluding ||
+        if (!response.atScene || response.task || response.scene && response.scene.tool || ems.concluding ||
             (response.units.tow && response.units.tow.status !== 'on_scene')) return;
         var incident = response.incidentId;
         ems.concluding = true;

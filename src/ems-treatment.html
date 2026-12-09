@@ -1,7 +1,7 @@
   <div class="injury-ems-backdrop" ng-show="ems.open && response.active && response.atScene && !fullscreen && !injuryReplayPlayback && injuryEffectsInGame !== false">
     <section class="injury-ems-dialog" role="dialog" aria-labelledby="injury-ems-title" aria-modal="true">
       <header class="injury-ems-header">
-        <span class="injury-ems-mark" aria-hidden="true"></span>
+        <img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png">
         <div class="injury-ems-heading">
           <div class="injury-ems-kicker">Emergency medical response</div>
           <h2 id="injury-ems-title" tabindex="-1">Scene treatment</h2>
@@ -23,7 +23,7 @@
           <p ng-if="response.units.tow && response.units.tow.status !== 'on_scene'">{{ response.units.tow.message }}. The flatbed must stage first.</p></div>
         <button type="button" class="injury-ems-button" ng-if="response.units.tow.status === 'unavailable'" ng-click="emsRetryAccess()">Retry staging</button>
         <button type="button" class="injury-ems-button is-primary" ng-click="concludeEmsScene()"
-                ng-disabled="response.task || ems.concluding || (response.units.tow && response.units.tow.status !== 'on_scene')">{{ ems.concluding ? 'Saving scene…' : 'Save and recover' }}</button>
+                ng-disabled="response.task || response.scene.tool || ems.concluding || (response.units.tow && response.units.tow.status !== 'on_scene')">{{ ems.concluding ? 'Saving scene…' : 'Save and recover' }}</button>
       </div>
 
       <div class="injury-ems-units" aria-label="Responding units">

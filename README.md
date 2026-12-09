@@ -1,5 +1,7 @@
 # Injury Pro & First Responder Simulator
 
+![ThunderLink community mark](src/thunderlink-mark.png)
+
 Injury Pro & First Responder Simulator extends Pityxa's Injury Mod for BeamNG.drive with occupant injuries and live vitals, dispatch and on-scene treatment, traffic citations, insurance and recovery, and native replay. It also adds editable occupant profiles, cockpit injury effects, and a driving HUD. [Required Injury Mod](https://www.beamng.com/resources/injury-mod.39155/)
 
 ## Install on Windows
@@ -24,7 +26,7 @@ The installer uses the Injury Mod already on your computer. It applies local UI 
 
 If you already have the BlueLine 2.5 callout pack, add `-BlueLineAudioFolder 'D:\path\to\BlueLine - 2.5 CALLOUT AUDIO'` when running the installer. For an existing companion install, follow the update steps below and pass the option during reinstall.
 
-Open **Audio settings** from the EMS panel or **Injury settings**. **BlueLine recordings** uses matching clips from your local pack for dispatch, turnout, and arrival. **Live crew and patient dialogue** controls generated bedside dialogue and provides turnout and arrival dialogue when BlueLine is disabled. Preview dispatch, en route, arrival, or the death tone from this panel.
+Open **Audio settings** from the EMS panel or **Injury settings**. **BlueLine recordings** uses matching clips from your local pack for dispatch, turnout, arrival, and fatality calls. Other updates appear in the scene log and captions. **Generated voice fallback** is available when BlueLine is disabled and starts off by default. Preview dispatch, en route, arrival, or the death tone from this panel.
 
 ## Update
 
@@ -56,7 +58,15 @@ The dashboard displays **Total loss**, **Repairable under this policy**, or a st
 
 ## EMS response
 
-Dispatch units from the mini menu or enable auto-dispatch in **Response settings**. When Medic 1 arrives, the treatment panel opens once the vehicle is stopped. **Open treatment** brings it back. Select an occupant, assess them, and choose care based on their findings. Medic 1 handles one task at a time while all occupants continue to progress. The live timeline shows the current step, remaining time, and the injury being treated when identified by the simulator.
+### Dispatch and scene command
+
+Open **Dispatch** in Freeroam, or let the dispatch desk open when a qualifying crash comes to a stop. **Dispatch units** stages the response fleet. **Open aerial command** switches to the in-world overhead camera. Use **Top down**, **Helicopter**, and **On scene** to change the view. The last option unlocks when the first responder parks. **Return to driver** restores the previous camera and vehicle controls while the incident stays open.
+
+Pick a cone, roadblock, or flare, select a point on the scene map, then choose **Place equipment**. The arrow keys move the map cursor when the map has focus. Select a placed item to move, rotate, or remove it. Cones and flares slow approaching ambient traffic on mapped roads. A roadblock holds approaching traffic until it is clear. **Clear nearby traffic** is a separate option for making space for responders.
+
+After Engine 1 parks, enter **On scene**, select **Stabilize vehicle**, then choose an access door and **Use Jaws of Life**. Compatible vehicles such as the stock Vivace use native JBeam hinges and beams for physical door separation. Vehicles without compatible groups record simulated access. The panel shows the tool stage and time remaining. Use **Patient care & recovery** for treatment and scene conclusion, or **Reconstruction** to review vehicle damage and impact data. Closing the incident clears its equipment and restores traffic. Crash History retains the recorded scene layout and access results.
+
+Select an occupant after Medic 1 arrives, assess them, and choose care based on their findings. Medic 1 handles one task at a time while all occupants continue to progress. The live timeline shows the current step, remaining time, and the injury being treated when identified by the simulator. Turn off **Open dispatch after a crash** in **Response settings** to use the separate parked treatment popup.
 
 External bleeding care reduces controllable bleeding. Breathing support slows simulated respiratory deterioration and can improve oxygen readings. Limb stabilization can reduce pain. Suspected internal bleeding remains a hospital problem. The treatment panel records the simulated hospital handoff, and occupants who die before arrival or during response can be assessed and documented separately. The scene log timestamps calls, assessments, treatment, and handoffs. The injury list and vital signs are in **Full report → Occupants**.
 

@@ -67,9 +67,19 @@ test('the en route preview uses the same BlueLine clip as Medic 1 turnout', () =
 });
 
 test('generated turnout remains available for an installation without BlueLine', () => {
-  const { sounds, send } = audioInterface(false);
+  const { scope, sounds, send } = audioInterface(false);
+  send('engine', 'responding', 'scene_engine_responding');
+  assert.equal(sounds.length, 0);
+  scope.emsAudio.sceneVoice = true;
   send('engine', 'responding', 'scene_engine_responding');
   assert.equal(sounds[0].filename, 'scene_engine_responding.wav');
+});
+
+test('BlueLine mode keeps unmatched assessment dialogue out of the audio queue', () => {
+  const { scope, sounds, fatality } = audioInterface();
+  scope.emsAudio.sceneVoice = true;
+  fatality('assessment_detail', 'scene_assess_started');
+  assert.equal(sounds.length, 0);
 });
 
 test('DOA and the medic assessment select the recorded fatality call', () => {

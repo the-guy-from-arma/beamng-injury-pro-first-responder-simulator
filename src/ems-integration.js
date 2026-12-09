@@ -162,7 +162,8 @@
       };
 
       function offerEmsArrival() {
-        if (!ems.options.arrivalPopup || !scope.response.atScene || ems.offered === scope.response.incidentId ||
+        if (!ems.options.arrivalPopup || ems.options.dispatchDesk || scope.sceneCommand && scope.sceneCommand.mode ||
+            !scope.response.atScene || ems.offered === scope.response.incidentId ||
             (emsSpeed > 3 && !scope.deathFadeActive) || scope.injuryEffectsInGame === false || scope.fullscreen ||
             scope.settingsOpen || scope.seatPanelOpen || scope.responseSettingsOpen || scope.injuryReplayPlayback) return;
         scope.emsOpen();
@@ -176,7 +177,7 @@
         if (!emsConfigured) {
           emsConfigured = true;
           var saved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsOptionsKey, {}) || {};
-          ems.options = Object.assign({ arrivalPopup: true }, data.settings, saved);
+          ems.options = Object.assign({ arrivalPopup: true, dispatchDesk: true }, data.settings, saved);
           emsCommand('setSettings', ems.options);
         } else angular.extend(ems.options, data.settings);
         scope.response = data;
@@ -233,11 +234,13 @@
       });
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
-          "local response, fleet = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet",
-          "local oldFleet = fleet and fleet.version ~= 3",
-          "if response and (response.version ~= 22 or oldFleet) then extensions.unload('crashEmergencyResponse') end",
+          "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
+          "local oldFleet = fleet and fleet.version ~= 4",
+          "local oldScene = scene and scene.version ~= 3",
+          "if response and (response.version ~= 24 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
-          "extensions.load('crashEmergencyFleet', 'crashEmergencyResponse')",
+          "if oldScene then extensions.unload('crashSceneCommand') end",
+          "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",
           "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.requestState() end"
         ].join('; '));
       }

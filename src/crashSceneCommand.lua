@@ -1,0 +1,404 @@
+local M = {version = 3}
+local up = vec3(0, 0, 1)
+local mapRange = 84
+local equipment = {
+  cone = {label = 'Traffic cone', model = 'cones', config = 'small_orange_white_single', radius = .45},
+  barrier = {label = 'Roadblock', model = 'barrier', config = 'stripes_anchor', radius = 1.9},
+  flare = {label = 'Road flare', radius = .35}
+}
+local doors = {FL = 'Front left door', FR = 'Front right door', RL = 'Rear left door', RR = 'Rear right door'}
+local field = 'injurySceneEquipment'
+local trafficField = 'injurySceneTraffic'
+local inputGroup = 'injurySceneCamera'
+local inputFilter = 27
+local speedLimit = 'ai.setSpeed(8); ai.setSpeedMode("limit")'
+local resumeTraffic = 'ai.setMode("traffic"); ai.setSpeed(nil); ai.setSpeedMode("legal")'
+local colorFlare = ColorF(1, .045, .018, 1)
+local colorTool = ColorF(1, .62, .15, 1)
+
+local function groundAt(point)
+  local distance = castRayStatic(point + up * 8, -up, 24)
+  if distance and distance < 24 then return point + up * (8 - distance) end
+end
+
+local function groundOffset(scene, x, y)
+  if type(x) ~= 'number' or type(y) ~= 'number' or math.abs(x) > mapRange or math.abs(y) > mapRange then return end
+  return groundAt(scene.origin + vec3(x, y, 0))
+end
+
+local function stopCamera(scene, restore)
+  if not scene.camera then return end
+  if core_input_actionFilter then core_input_actionFilter.clear(inputFilter) end
+  if restore and core_camera.getActiveGlobalCameraName() == 'free' then
+    core_camera.setContextCameraState(nil, scene.camera)
+  end
+  scene.camera, scene.view = nil, 'driver'
+end
+
+local function setCamera(scene, vehicle, data)
+  if data.view == 'driver' then stopCamera(scene, true); return true end
+  if data.view ~= 'overhead' and data.view ~= 'helicopter' and data.view ~= 'ground' then return 'Choose a scene view.' end
+  if vehicle:getVelocity():length() > 2 then return 'Wait until the crash vehicle stops.' end
+  if not scene.firstView then
+    scene.origin = vec3(vehicle:getPosition())
+    scene.firstView = true
+  end
+  if not scene.camera then scene.camera = core_camera.getContextCameraState() end
+  if not scene.camera then return 'The scene camera is unavailable.' end
+  local distance = math.max(26, math.min(145, tonumber(data.zoom) or 72))
+  local target = scene.origin + vec3(math.max(-55, math.min(55, tonumber(data.x) or 0)),
+    math.max(-55, math.min(55, tonumber(data.y) or 0)), .8)
+  local heading = math.rad(tonumber(data.heading) or 0)
+  local direction = vec3(math.sin(heading), -math.cos(heading), 0)
+  local pos, cameraUp
+  if data.view == 'overhead' then
+    pos, cameraUp = target + up * distance, vec3(0, 1, 0)
+  elseif data.view == 'helicopter' then
+    pos, cameraUp = target + direction * distance * .68 + up * distance * .8, up
+  else
+    local approach = target + direction * 12
+    pos, cameraUp = (groundAt(approach) or approach) + up * 2.2, up
+    if castRayStatic(pos, (target - pos):normalized(), pos:distance(target)) < pos:distance(target) - 1.5 then
+      pos = pos + up * 4
+    end
+  end
+  local rotation = quatFromDir((target - pos):normalized(), cameraUp)
+  if core_input_actionFilter then
+    local actions = {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'toggleCamera',
+      'dropCameraAtPlayer', 'dropPlayerAtCamera', 'dropPlayerAtCameraNoReset'}
+    core_input_actionFilter.setGroup(inputGroup, actions)
+    core_input_actionFilter.addAction(inputFilter, inputGroup, true)
+  end
+  core_camera.setContextCameraState(nil, {cam = 'free', pos = pos, rot = rotation, fov = 57})
+  scene.view = data.view
+  return true
+end
+
+local function roadAt(point)
+  local a, b, distance = map.findClosestRoad(point, 18)
+  local nodes = map.getMap() and map.getMap().nodes
+  if not a or not b or not nodes or not nodes[a] or not nodes[b] or (distance and distance > 9) then return end
+  local direction = nodes[b].pos - nodes[a].pos
+  direction.z = 0
+  if direction:length() < .5 then return end
+  return direction:normalized()
+end
+
+local function hasClearance(scene, pos, radius, ignore)
+  for _, vehicle in ipairs(getAllVehicles()) do
+    if vehicle:getActive() and vehicle:getId() ~= ignore then
+      local box = vehicle:getWorldBox()
+      local center = box:getCenter()
+      local extents = box:getExtents() * .5
+      if math.abs(pos.z - center.z) < extents.z + 2 and math.abs(pos.x - center.x) < extents.x + radius and
+          math.abs(pos.y - center.y) < extents.y + radius then return false end
+    end
+  end
+  for _, prop in pairs(scene.props) do
+    if prop.objectId ~= ignore and pos:distance(prop.pos) < radius + equipment[prop.kind].radius then return false end
+  end
+  return true
+end
+
+local function propObject(scene, prop)
+  local object = prop.kind == 'flare' and scenetree.findObjectById(prop.objectId) or getObjectByID(prop.objectId)
+  if object and object:getDynDataFieldbyName(field, 0) == scene.tag then return object end
+end
+
+local function removeProp(scene, id)
+  local prop = scene.props[id]
+  if not prop then return 'That item is no longer on scene.' end
+  local object = propObject(scene, prop)
+  if object then object:delete() end
+  scene.props[id] = nil
+  return true
+end
+
+local function flareAt(position)
+  local flare = createObject('PointLight')
+  if not flare then return end
+  flare:setField('color', 0, '1 0.045 0.014 1')
+  flare:setField('brightness', 0, '3')
+  flare:setField('radius', 0, '4.5')
+  flare:setField('castShadows', 0, '0')
+  flare:setPosition(position + up * .18)
+  if not flare:registerObject('') then return end
+  return flare
+end
+
+local function place(scene, data)
+  local old = data.item and scene.props[data.item]
+  local kind = old and old.kind or data.kind
+  local spec = equipment[kind]
+  if not spec then return 'Choose cone, roadblock, or flare.' end
+  if not old and tableSize(scene.props) >= 24 then return 'This scene already has 24 equipment items.' end
+  local pos = groundOffset(scene, data.x, data.y)
+  if not pos then return 'Choose nearby ground inside the command map.' end
+  local surface = map.surfaceNormal(pos, 1)
+  if surface.z < .7 then return 'Choose a flatter spot for scene equipment.' end
+  if not hasClearance(scene, pos, spec.radius, old and old.objectId) then return 'That spot is occupied. Pick another position.' end
+  local along = roadAt(pos)
+  local base = along or vec3(0, 1, 0)
+  if kind == 'barrier' then base = vec3(-base.y, base.x, 0) end
+  local angle = math.rad((tonumber(data.angle) or 0) % 360)
+  local heading = vec3(base.x * math.cos(angle) - base.y * math.sin(angle),
+    base.y * math.cos(angle) + base.x * math.sin(angle), 0)
+  local object = old and propObject(scene, old)
+  if object and kind == 'flare' then
+    object:setPosition(pos + up * .18)
+  elseif object then
+    if spawn.safeTeleport(object, pos, quatFromDir(heading, surface), nil, nil, false, true, true) == false then
+      return 'BeamNG could not move the equipment to that position.'
+    end
+  elseif kind == 'flare' then
+    object = flareAt(pos)
+  else
+    object = core_vehicles.spawnNewVehicle(spec.model, {config = spec.config, pos = pos, rot = quatFromDir(heading, surface),
+      centeredPosition = true, autoEnterVehicle = false, safeSpawn = true, removeWhenNoPositionFound = true})
+    if object then object.playerUsable = false end
+  end
+  if not object then return 'BeamNG could not place the equipment here.' end
+  object:setDynDataFieldbyName(field, 0, scene.tag)
+  local id = old and old.id or scene.nextId
+  if not old then scene.nextId = id + 1 end
+  scene.props[id] = {id = id, kind = kind, pos = pos, angle = angle, heading = heading,
+    road = along, objectId = object:getId()}
+  return true
+end
+
+local function cameraMap(scene, vehicle)
+  local data = {roads = {}, range = mapRange, x = vehicle:getPosition().x - scene.origin.x,
+    y = vehicle:getPosition().y - scene.origin.y}
+  local network = map.getMap()
+  local nodes = network and network.nodes or {}
+  local seen = {}
+  for id, node in pairs(nodes) do
+    local a = node.pos - scene.origin
+    if math.abs(a.x) <= mapRange + 35 and math.abs(a.y) <= mapRange + 35 and math.abs(a.z) < 9 then
+      seen[id] = true
+      for otherId, link in pairs(node.links or {}) do
+        local other = nodes[otherId]
+        if other and not seen[otherId] and (link.drivability or 1) > .15 then
+          local b = other.pos - scene.origin
+          data.roads[#data.roads + 1] = {a.x, a.y, b.x, b.y, math.max(2, math.min(14, node.radius or 3))}
+          if #data.roads >= 240 then return data end
+        end
+      end
+    end
+  end
+  return data
+end
+
+local function eligibleTraffic(vehicle, data, subject)
+  return vehicle and vehicle:getActive() and vehicle:getId() ~= subject and not vehicle:isPlayerControlled() and
+    data.isAi and data.role and data.role.name == 'standard' and not data.reserved and not data.hasTrailer
+end
+
+local function desiredTrafficMode(scene, vehicle)
+  local pos, facing = vehicle:getPosition(), vehicle:getDirectionVector()
+  local previous = scene.traffic[vehicle:getId()]
+  if previous and previous.mode == 'hold' then
+    local barrier = scene.props[previous.barrier]
+    if barrier and barrier.pos:squaredDistance(previous.position) <= 6 ^ 2 and pos:squaredDistance(barrier.pos) < 100 ^ 2 then
+      return 'hold', barrier
+    end
+  end
+  local warning
+  local speed = vehicle:getVelocity():length()
+  for _, prop in pairs(scene.props) do
+    if prop.road then
+      local offset = prop.pos - pos
+      local forward = facing:dot(offset)
+      local side = math.abs(facing.x * offset.y - facing.y * offset.x)
+      if math.abs(offset.z) < 2.8 and forward > -3 and forward < math.max(28, speed * 2.5) and
+          math.abs(prop.road:dot(facing)) > .72 and side < 5.5 then
+        if prop.kind == 'barrier' then return 'hold', prop end
+        warning = 'limit'
+      end
+    end
+  end
+  return warning
+end
+
+local function releaseTraffic(scene, id)
+  local vehicle = getObjectByID(id)
+  if vehicle and vehicle:getDynDataFieldbyName(trafficField, 0) == scene.tag then
+    vehicle:setDynDataFieldbyName(trafficField, 0, '')
+    if not vehicle:isPlayerControlled() then vehicle:queueLuaCommand(resumeTraffic) end
+  end
+  scene.traffic[id] = nil
+end
+
+local function updateTraffic(scene, subject)
+  if not gameplay_traffic then return end
+  local seen = {}
+  for id, data in pairs(gameplay_traffic.getTrafficData()) do
+    local vehicle = getObjectByID(id)
+    if eligibleTraffic(vehicle, data, subject) and vehicle:getPosition():squaredDistance(scene.origin) < 155 ^ 2 then
+      local desired, barrier = desiredTrafficMode(scene, vehicle)
+      if desired then
+        seen[id] = true
+        local previous = scene.traffic[id]
+        if not previous or previous.mode ~= desired then
+          vehicle:setDynDataFieldbyName(trafficField, 0, scene.tag)
+          vehicle:queueLuaCommand(desired == 'hold' and 'ai.setMode("stop")' or resumeTraffic .. '; ' .. speedLimit)
+        end
+        scene.traffic[id] = {mode = desired, barrier = barrier and barrier.id, position = barrier and barrier.pos}
+      end
+    end
+  end
+  for id in pairs(scene.traffic) do if not seen[id] then releaseTraffic(scene, id) end end
+end
+
+local function operate(scene, incident, vehicle, data, now, say)
+  if incident.units.engine.status ~= 'on_scene' then return 'Wait for Engine 1 to stage.' end
+  if scene.task then return 'Engine 1 is already working.' end
+  if vehicle:getVelocity():length() > .65 then return 'Wait until the vehicle is still.' end
+  local stabilizing = data.action == 'stabilize'
+  if stabilizing and scene.anchor then return 'The vehicle is already stabilized.' end
+  if not stabilizing and not scene.anchor then return 'Stabilize the vehicle first.' end
+  if not stabilizing and (not doors[data.door] or scene.openDoors[data.door]) then return 'Select a door that has not been opened.' end
+  local work = stabilizing and 'Vehicle stabilization' or ('Jaws of Life · ' .. doors[data.door])
+  scene.task = {label = work, door = not stabilizing and data.door or nil, pos = vec3(vehicle:getPosition()),
+    started = now, endsAt = now + (stabilizing and 5 or 9)}
+  scene.lastTool = nil
+  say('Engine 1', stabilizing and 'Setting wheel chocks and checking the vehicle for movement.' or
+    'Hydraulic spreader going in at the ' .. doors[data.door]:lower() .. '.')
+  return true
+end
+
+local function cutDoor(incident, vehicle, task)
+  local front = task.door:sub(1, 1) == 'F'
+  local side = task.door:sub(2)
+  local group = 'door_' .. task.door
+  local part = 'door_' .. (front and side or task.door)
+  local code = ([=[
+local groups = {%q, %q, %q}
+local found = {}
+for _, beam in pairs(v.data.beams or {}) do
+  local beamGroups = type(beam.breakGroup) == 'table' and beam.breakGroup or {beam.breakGroup}
+  for _, name in ipairs(beamGroups) do
+    if name == groups[1] or name == groups[2] or name == groups[3] then found[name] = true end
+  end
+end
+local supported = found[groups[1]] and found[groups[2]]
+if supported then
+  beamstate.breakBreakGroup(groups[3])
+  beamstate.breakBreakGroup(groups[1])
+  beamstate.breakBreakGroup(groups[2])
+end
+obj:queueGameEngineLua([==[extensions.crashEmergencyResponse.sceneCutResult(%d,%q,]==] .. tostring(supported == true) .. ")")
+]=]):format(group .. '_hinge_upper', group .. '_hinge_lower', part .. '_supportBeams', incident.id, task.door)
+  vehicle:queueLuaCommand(code)
+end
+
+function M.begin(vehicle, id)
+  return {origin = vec3(vehicle:getPosition()), tag = 'injury-scene-' .. id, view = 'driver', props = {},
+    nextId = 1, traffic = {}, trafficAt = 0, openDoors = {}}
+end
+
+function M.snapshot(scene, incident)
+  local result = {view = scene.view, props = {}, stable = scene.anchor ~= nil,
+    openDoors = scene.openDoors, lastTool = scene.lastTool, slowed = 0, waiting = 0,
+    engineReady = incident.units.engine.status == 'on_scene', groundReady = incident.units.police.status == 'on_scene' or
+      incident.units.engine.status == 'on_scene' or incident.units.ems.status == 'on_scene'}
+  for _, prop in pairs(scene.props) do
+    result.props[#result.props + 1] = {id = prop.id, kind = prop.kind, label = equipment[prop.kind].label,
+      x = prop.pos.x - scene.origin.x, y = prop.pos.y - scene.origin.y, angle = prop.angle}
+  end
+  table.sort(result.props, function(a, b) return a.id < b.id end)
+  for _, traffic in pairs(scene.traffic) do
+    if traffic.mode == 'hold' then result.waiting = result.waiting + 1 else result.slowed = result.slowed + 1 end
+  end
+  if scene.task then
+    result.tool = {label = scene.task.label, door = scene.task.door, started = scene.task.started, endsAt = scene.task.endsAt}
+  end
+  return result
+end
+
+function M.command(scene, incident, vehicle, data, now, say)
+  if data.action == 'map' then return cameraMap(scene, vehicle) end
+  if data.action == 'view' then
+    if data.view == 'ground' and not M.snapshot(scene, incident).groundReady then return 'Wait for the first crew to stage.' end
+    return setCamera(scene, vehicle, data)
+  end
+  if scene.view == 'driver' then return 'Open the scene camera before using scene tools.' end
+  if data.action == 'place' or data.action == 'remove' then
+    local result
+    if data.action == 'place' then result = place(scene, data) else result = removeProp(scene, data.item) end
+    if result == true then updateTraffic(scene, incident.vehicleId) end
+    return result
+  end
+  if data.action == 'stabilize' or data.action == 'extricate' then
+    if scene.view ~= 'ground' then return 'Enter on-scene response to use rescue tools.' end
+    return operate(scene, incident, vehicle, data, now, say)
+  end
+  return 'Unknown scene command.'
+end
+
+function M.cutResult(scene, door, physical, say)
+  local task = scene.task
+  if not task or not task.queued or door ~= task.door then return end
+  scene.openDoors[door] = physical and 'physical' or 'simulated'
+  scene.lastTool = physical and (doors[door] .. ' opened with the spreader.') or
+    (doors[door] .. ' access simulated. This configuration has no compatible hinge groups.')
+  say('Engine 1', scene.lastTool)
+  scene.task = nil
+end
+
+function M.step(scene, incident, vehicle, now, say)
+  if now >= scene.trafficAt and (next(scene.props) or next(scene.traffic)) then
+    scene.trafficAt = now + .4
+    updateTraffic(scene, incident.vehicleId)
+  end
+  if scene.anchor and vehicle:getPosition():distance(scene.anchor) > 1.5 then scene.anchor = nil end
+  local task = scene.task
+  if task then
+    if task.queued and now >= task.endsAt + 3 then
+      scene.lastTool, scene.task = 'Tool operation could not be verified. Try the door again.', nil
+    elseif not task.queued and (vehicle:getVelocity():length() > .65 or vehicle:getPosition():distance(task.pos) > 1.2) then
+      scene.lastTool, scene.task = 'The vehicle moved. Tool operation stopped.', nil
+      say('Engine 1', scene.lastTool)
+    elseif not task.queued and now >= task.endsAt then
+      if task.door then
+        task.queued = true
+        cutDoor(incident, vehicle, task)
+      else
+        scene.anchor = vec3(vehicle:getPosition())
+        scene.lastTool, scene.task = 'Vehicle stabilized. Select an access door.', nil
+        say('Engine 1', scene.lastTool)
+      end
+    end
+  end
+end
+
+function M.draw(scene, vehicle, clock)
+  for _, prop in pairs(scene.props) do
+    if prop.kind == 'flare' then
+      local tip = prop.pos + up * .1 + prop.heading * .14
+      debugDrawer:drawLine(prop.pos + up * .06 - prop.heading * .14, tip, colorFlare)
+      debugDrawer:drawSphere(tip, .055 + .013 * math.sin(clock * 22 + prop.id), colorFlare)
+    end
+  end
+  local task = scene.task
+  if task and task.door and scene.view == 'ground' then
+    local forward = vehicle:getDirectionVector()
+    local right = forward:cross(up):normalized() * (task.door:sub(2) == 'R' and 1 or -1)
+    local body = vehicle:getWorldBox():getCenter() + right * .86 + forward * (task.door:sub(1, 1) == 'F' and .46 or -.65)
+    local spread = .06 + .26 * math.min(1, (clock - task.started) / (task.endsAt - task.started))
+    debugDrawer:drawLine(body + right * .55, body + forward * spread, colorTool)
+    debugDrawer:drawLine(body + right * .55, body - forward * spread, colorTool)
+  end
+end
+
+function M.leaveView(scene, restore)
+  stopCamera(scene, restore)
+end
+
+function M.finish(scene)
+  stopCamera(scene, true)
+  for id in pairs(scene.traffic) do releaseTraffic(scene, id) end
+  for id in pairs(scene.props) do removeProp(scene, id) end
+end
+
+return M

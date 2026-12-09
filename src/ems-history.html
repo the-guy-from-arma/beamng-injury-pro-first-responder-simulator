@@ -1,7 +1,7 @@
   <div class="injury-ems-backdrop injury-history-backdrop" ng-show="ems.historyOpen && !injuryReplayPlayback">
     <section class="injury-ems-dialog injury-history-dialog" role="dialog" aria-modal="true" aria-labelledby="injury-history-title">
       <header class="injury-history-header">
-        <div><h2 id="injury-history-title">Crash history</h2><p>{{ ems.sceneRecords.length }} saved incidents</p></div>
+        <div class="injury-brand-title"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><div><h2 id="injury-history-title">Crash history</h2><p>{{ ems.sceneRecords.length }} saved incidents</p></div></div>
         <button type="button" class="injury-ems-button" ng-click="closeCrashHistory()">Close <span aria-hidden="true">×</span></button>
       </header>
       <div class="injury-history-layout">
@@ -175,6 +175,13 @@
                 <ol class="injury-history-comms">
                   <li ng-repeat="line in record.scene.log | orderBy:'-time' track by $index"><time>{{ emsTime(line.time) }}</time><div><b>{{ line.speaker }}</b><p>{{ line.text }}</p></div></li>
                 </ol>
+              </section>
+              <section class="injury-history-card" ng-if="record.scene.equipment.length || record.scene.access.FL || record.scene.access.FR || record.scene.access.RL || record.scene.access.RR">
+                <h4>Equipment and extrication</h4>
+                <dl class="injury-history-specs">
+                  <div ng-repeat="item in record.scene.equipment track by item.id"><dt>{{ item.label }} {{ item.id }}</dt><dd>{{ historyValue(item.x, 'm E') }} · {{ historyValue(item.y, 'm N') }}</dd></div>
+                  <div ng-repeat="door in sceneCommand.doors track by door.key" ng-if="record.scene.access[door.key]"><dt>{{ door.label }} door</dt><dd>{{ record.scene.access[door.key] === 'physical' ? 'Physically opened' : 'Access simulated' }}</dd></div>
+                </dl>
               </section>
             </div>
             <div ng-switch-when="costs">

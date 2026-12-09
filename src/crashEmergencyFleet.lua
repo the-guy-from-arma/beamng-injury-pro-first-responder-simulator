@@ -1,4 +1,4 @@
-local M = {version = 3}
+local M = {version = 4}
 
 local fleetOrder = {'police', 'ems', 'engine', 'ladder', 'tow'}
 local configurations = {
@@ -165,7 +165,8 @@ end
 local function isAmbient(data, vehicle, subject)
   return data.isAi and data.role and data.role.name == 'standard' and not data.reserved and
     not data.hasTrailer and not data.ignoreForceTeleport and (data.damage or 0) < 250 and
-    vehicle and vehicle:getId() ~= subject and vehicle:getActive() and not vehicle:isPlayerControlled()
+    vehicle and vehicle:getId() ~= subject and vehicle:getActive() and not vehicle:isPlayerControlled() and
+    (vehicle:getDynDataFieldbyName('injurySceneTraffic', 0) or '') == ''
 end
 
 local function moveTraffic(fleet, now, sweep)

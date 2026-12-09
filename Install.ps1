@@ -21,9 +21,11 @@ $repairName = 'beamngInjuryRepair.lua'
 $replayName = 'beamngInjuryReplay.lua'
 $responseName = 'crashEmergencyResponse.lua'
 $fleetName = 'crashEmergencyFleet.lua'
+$sceneName = 'crashSceneCommand.lua'
 $captureName = 'crashInjuryProCapture.lua'
 $captureRelative = "lua/vehicle/extensions/auto/$captureName"
-$luaNames = @($repairName, $replayName, $responseName, $fleetName)
+$luaNames = @($repairName, $replayName, $responseName, $fleetName, $sceneName)
+$brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = @{
     'blueline_crash_one.wav' = 'YobbinCallouts Audio/CRIME_MOTOR_VEHICLE_ACCIDENT_01.wav'
@@ -48,7 +50,9 @@ $destinations = @{
     $replayName = Join-Path $userPath "lua/ge/extensions/$replayName"
     $responseName = Join-Path $userPath "lua/ge/extensions/$responseName"
     $fleetName = Join-Path $userPath "lua/ge/extensions/$fleetName"
+    $sceneName = Join-Path $userPath "lua/ge/extensions/$sceneName"
     $captureName = Join-Path $userPath $captureRelative
+    $brandName = Join-Path $appFolder "brand/$brandName"
 }
 foreach ($name in ($knownVoiceFiles + $generatedAudioNames)) {
     $destinations[$name] = Join-Path $appFolder "audio/dispatch/$name"
@@ -126,7 +130,7 @@ function New-InjuryTone([bool] $Dispatch) {
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $manifestPath)) { throw 'No Injury Effects installation backup was found.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    $installedNames = @(($names + $captureName + $knownVoiceFiles + $generatedAudioNames) | Where-Object { $manifest.files.$_ })
+    $installedNames = @(($names + $captureName + $brandName + $knownVoiceFiles + $generatedAudioNames) | Where-Object { $manifest.files.$_ })
     foreach ($name in $installedNames) {
         $path = $destinations[$name]
         $file = $manifest.files.$name
@@ -251,13 +255,15 @@ try {
 } catch {
     Write-Warning 'Windows speech voices are unavailable. Local recordings and monitor tones can still be used.'
 }
-foreach ($name in $audio.Keys) {
-    if (Test-Path -LiteralPath $destinations[$name]) { throw "A managed audio file already exists at $($destinations[$name])." }
+$assets = $audio.Clone()
+$assets[$brandName] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src/$brandName"))
+foreach ($name in $assets.Keys) {
+    if (Test-Path -LiteralPath $destinations[$name]) { throw "A managed asset already exists at $($destinations[$name])." }
     $manifest.files[$name] = @{ wasLoose = $false }
 }
-$names += @($audio.Keys)
+$names += @($assets.Keys)
 $js = $js.Replace('document.documentElement.appendChild(portalRoot);', 'document.body.appendChild(portalRoot);')
-$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, $2')
+$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, .injury-command, .injury-command-launch, $2')
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
@@ -329,7 +335,7 @@ $js = Replace-Once $js $anchor '        if (staleInstance() || (id != null && cu
 $anchor = "      scope.`$on('CrashInjuryProVehicleReset', resetNowFor);"
 $js = Replace-Once $js $anchor ($anchor + "`n" + (Get-Asset 'repair-integration.js') + (Get-Asset 'hud-integration.js') +
     (Get-Asset 'report-integration.js') + (Get-Asset 'capture-history.js') + (Get-Asset 'vitals-integration.js') +
-    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js') + (Get-Asset 'ems-integration.js') +
+    (Get-Asset 'replay-integration.js') + (Get-Asset 'review-integration.js') + (Get-Asset 'ems-integration.js') + (Get-Asset 'scene-command.js') +
     ((Get-Asset 'ems-units.js').Replace('__INJURY_TRAFFIC_CATALOG__', (Get-Asset 'ems-traffic.json'))) + (Get-Asset 'ems-history.js'))
 $js = Replace-Once $js '      function resetNow() {' @'
       function resetNow() {
@@ -412,7 +418,7 @@ $js = $js.Replace(',responseSettingsRestored=false;', ';')
 
 $html = $source['app.html']
 $html = $html.Replace('.cip-app:not(.cip-fullscreen) > :not(.cip-response) {',
-    '.cip-app:not(.cip-fullscreen) > :not(.cip-response):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle) {')
+    '.cip-app:not(.cip-fullscreen) > :not(.cip-response):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle):not(.injury-command):not(.injury-command-launch) {')
 $legacyAudioPanel = '(?m)^  <div class="cip-response-settings-overlay"[^\r\n]*\r?\n'
 $html = [regex]::Replace($html, $legacyAudioPanel, '')
 $html = $html.Replace('Emergency response · simulated', 'Emergency response')
@@ -444,13 +450,14 @@ $deathOverlayPattern = '(?m)^  <div class="cip-realistic-overlay cip-death-overl
 if ([regex]::Matches($html, $deathOverlayPattern).Count -ne 1) { throw 'Unsupported fatal injury screen.' }
 $deathOverlay = @'
   <div class="cip-realistic-overlay cip-death-overlay cip-active" role="dialog" aria-label="Fatality"
-       ng-show="injuryDriverView && !injuryReplayPlayback && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && injuryEffectsInGame !== false">
+       ng-show="injuryDriverView && !injuryReplayPlayback && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && !sceneCommand.mode && injuryEffectsInGame !== false">
 '@
 $html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $deathOverlay })
 $html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'
-    <div class="cip-death-text" role="alert"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
+    <div class="cip-death-text" role="alert"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
 '@
-$replayFatalButton = '      <button type="button" class="cip-death-report-btn" ng-click="viewFatalReplay()">View replay</button>'
+$replayFatalButton = '      <button type="button" class="cip-death-report-btn" ng-click="viewFatalReplay()">View replay</button>' + "`n" +
+    '      <button type="button" class="cip-death-report-btn" ng-if="!response.settings.racingMode" ng-click="openDispatchDesk()">Dispatch</button>'
 $html = Replace-Once $html 'ng-click="openDeathReport()">View full report</button>' ("ng-click=`"openDeathReport()`">View full report</button>`n" + $replayFatalButton)
 $html = [regex]::Replace($html, '(?m)^  <div ng-if="fullscreen" class="response-report-toolbar">.*</div>\r?\n', '')
 $html = [regex]::Replace($html, '(?m)^ +<div ng-if="seat\.bleedMlMin>0 \|\| seat\.bloodLostMl>0">[^\r\n]*\r?\n', '')
@@ -464,7 +471,7 @@ $html = $html.Replace('Medic 1 automatically starts 20-second external bleeding 
 $anchor = '  <div class="cip-body-row">'
 $emsTreatment = Replace-Once (Get-Asset 'ems-treatment.html') '<!-- EMS unit panel -->' (Get-Asset 'ems-unit-panel.html')
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
-    $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') + (Get-Asset 'report-toolbar.html') + $anchor)
+    (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') + (Get-Asset 'report-toolbar.html') + $anchor)
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -531,7 +538,7 @@ $written = @()
 try {
     foreach ($name in $names) {
         $path = $destinations[$name]
-        if ($audio.ContainsKey($name)) { Update-File $path $audio[$name] }
+        if ($assets.ContainsKey($name)) { Update-File $path $assets[$name] }
         else { Update-Text $path $modified[$name] }
         $written += $name
         $manifest.files[$name].installedHash = Get-Hash $path

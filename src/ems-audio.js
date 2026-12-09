@@ -6,7 +6,7 @@
         voice: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVoiceEnabled', true) !== false,
         volume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVolume', 40),
         blueLine: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipBlueLineVoiceEnabled', true) !== false,
-        sceneVoice: true,
+        sceneVoice: false,
         death: true,
         deathVolume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipDeathMonitorVolume', 65)
       }, emsAudioSaved, { hasBlueLine: __HAS_BLUELINE__, hasSceneVoice: __HAS_SCENE_VOICE__ });
@@ -77,7 +77,7 @@
         var unit = /^(engine|ladder|police|ems)_(responding|scene)$/.exec(message.clip);
         var useBlueLine = emsAudio.hasBlueLine && emsAudio.blueLine;
         var main = useBlueLine && blueLineCalls[message.clip];
-        if (!main && !(useBlueLine && unit) && emsAudio.hasSceneVoice && (alert || emsAudio.sceneVoice)) main = message.voice;
+        if (!useBlueLine && emsAudio.hasSceneVoice && emsAudio.sceneVoice) main = message.voice;
         var caption = unit && unit[2] === 'scene' ? message.speaker + ' · ' + message.text : message.text;
         if (alert) emsAudioQueue.push({ clip: 'ems_dispatch_tones', incidentId: message.incidentId });
         if (emsAudio.voice && main && emsAudioQueue.length < 18) {
@@ -201,7 +201,7 @@
         }
         var generated = { dispatch: 'scene_dispatch', ems_responding: 'scene_medic_responding', ems_scene: 'scene_medic_scene' };
         var voice = emsAudio.hasBlueLine && emsAudio.blueLine ? blueLineCalls[sample] :
-          (emsAudio.hasSceneVoice ? generated[sample] : null);
+          (emsAudio.hasSceneVoice && emsAudio.sceneVoice ? generated[sample] : null);
         emsAudioQueue.push({ clip: emsAudio.voice && voice ? voice : 'ems_dispatch_tones', preview: true });
         nextEmsAudio();
       };
