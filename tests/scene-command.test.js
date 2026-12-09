@@ -197,22 +197,48 @@ test('Xbox sticks have a deadzone and stop without drift while buttons navigate 
   assert.equal(scope.sceneCommand.mode, 'scene');
 });
 
-test('Game Master reverses both axes of both sticks and preserves the trigger zoom direction', () => {
+test('Game Master left stick follows screen directions at north-up and after rotating', () => {
+  const directions = [
+    { control: 'thumblx', value: .8, screenX: 1, screenY: 0 },
+    { control: 'thumblx', value: .2, screenX: -1, screenY: 0 },
+    { control: 'thumbly', value: .8, screenX: 0, screenY: 1 },
+    { control: 'thumbly', value: .2, screenX: 0, screenY: -1 }
+  ];
+  for (const heading of [0, 90, 225]) {
+    for (const direction of directions) {
+      const { scope, calls, publish, result, pulse, frame } = mount();
+      scope.response.crash = true;
+      scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading, tilt: 24, zoom: 72}};
+      publish();
+      result({roads: [], range: 84});
+      pulse(direction.control, direction.value);
+      frame(140);
+
+      const { x, y } = calls.find(call => call.action === 'view');
+      const yaw = heading * Math.PI / 180;
+      const screenX = x * Math.cos(yaw) + y * Math.sin(yaw);
+      const screenY = -x * Math.sin(yaw) + y * Math.cos(yaw);
+      assert.equal(Math.abs(screenX) < 1e-8 ? 0 : Math.sign(screenX), direction.screenX);
+      assert.equal(Math.abs(screenY) < 1e-8 ? 0 : Math.sign(screenY), direction.screenY);
+    }
+  }
+});
+
+test('Game Master preserves right-stick rotation and trigger zoom directions', () => {
   const { scope, calls, publish, result, pulse, frame } = mount();
   scope.response.crash = true;
   scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading: 0, tilt: 24, zoom: 72}};
   publish();
   result({roads: [], range: 84});
 
-  pulse('thumblx', .8);
-  pulse('thumbly', .8);
   pulse('thumbrx', .8);
   pulse('thumbry', .8);
   pulse('triggerr', .8);
   frame(140);
 
   const view = calls.find(call => call.action === 'view');
-  assert.ok(view.x < 0 && view.y < 0);
+  assert.equal(view.x, 0);
+  assert.equal(view.y, 0);
   assert.ok(view.heading > 180 && view.tilt < 24);
   assert.ok(view.zoom < 72);
 });

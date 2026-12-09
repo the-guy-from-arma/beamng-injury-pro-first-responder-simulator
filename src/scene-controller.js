@@ -55,8 +55,10 @@
           var heading = command.heading * Math.PI / 180;
           var x = padAxes.panX || 0, y = padAxes.panY || 0;
           var speed = command.zoom * .62 * dt;
-          command.panX = Math.max(-55, Math.min(55, command.panX + (x * Math.cos(heading) + y * Math.sin(heading)) * speed));
-          command.panY = Math.max(-55, Math.min(55, command.panY + (-x * Math.sin(heading) + y * Math.cos(heading)) * speed));
+          var cos = Math.cos(heading), sin = Math.sin(heading);
+          // Ground-plane projections of the rendered camera's right and up.
+          command.panX = Math.max(-55, Math.min(55, command.panX + (x * cos - y * sin) * speed));
+          command.panY = Math.max(-55, Math.min(55, command.panY + (x * sin + y * cos) * speed));
           command.heading = (command.heading + (padAxes.yaw || 0) * 95 * dt + 360) % 360;
           command.tilt = Math.max(0, Math.min(60, command.tilt + (padAxes.tilt || 0) * 64 * dt));
           var zoom = (padAxes.zoomOut || 0) - (padAxes.zoomIn || 0);
@@ -163,8 +165,10 @@
         if (!action) return;
         if (data.control.indexOf('thumb') === 0 || data.control.indexOf('trigger') === 0) {
           var trigger = data.control.indexOf('trigger') === 0;
-          // Reverse both sticks around BeamNG's raw center of 0.5.
-          var value = padAxis(trigger ? data.value : 1 - data.value * 2, trigger);
+          // Positive left-stick values mean screen right and screen up.
+          var centered = data.value * 2 - 1;
+          var pan = action === 'panX' || action === 'panY';
+          var value = padAxis(trigger ? data.value : (pan ? centered : -centered), trigger);
           padAxes[action] = value;
           if (value && padFrame == null && padInWorld()) padFrame = window.requestAnimationFrame(padCameraFrame);
           if (!command.padActive && value) scope.$applyAsync(function () { command.padActive = true; padPoint(); });
