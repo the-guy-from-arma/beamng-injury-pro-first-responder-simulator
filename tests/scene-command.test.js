@@ -170,6 +170,27 @@ test('the dispatch desk separates available and assigned units and locks an in-f
   assert.equal(scope.sceneCommand.error, '');
 });
 
+test('fatal dispatch allows an individually selected county medic instead of adding the local medic', () => {
+  const { scope, calls, publish } = mount();
+  scope.injuryFatalityLocked = () => true;
+  scope.response.unitRoster = [
+    {key: 'ems', label: 'Medic 1', role: 'ems'},
+    {key: 'ems2', label: 'Medic 2', role: 'ems'},
+    {key: 'countyEms', label: 'County Medic 3', role: 'ems', department: 'County EMS', travel: 45}
+  ];
+  scope.response.units = {
+    ems: {status: 'available'}, ems2: {status: 'available'}, countyEms: {status: 'available'}
+  };
+  publish();
+  assert.deepEqual(Array.from(scope.dispatchAvailableUnits('local')), ['ems', 'ems2']);
+  assert.deepEqual(Array.from(scope.dispatchAvailableUnits('mutual')), ['countyEms']);
+  scope.openDispatchDesk();
+  scope.toggleDispatchUnit('ems');
+  scope.toggleDispatchUnit('countyEms');
+  scope.dispatchSceneUnits();
+  assert.deepEqual(Array.from(calls.at(-1).units), ['countyEms']);
+});
+
 test('an impact opens Game Master immediately without sending a dispatch request', () => {
   const { scope, calls, publish, result } = mount();
   scope.openDispatchDesk();

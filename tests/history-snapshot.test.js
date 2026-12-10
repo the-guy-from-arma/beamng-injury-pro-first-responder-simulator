@@ -45,19 +45,26 @@ test('the archive updates one crash across dispatch and retains the stored vital
   const scope = {
     $on() {},
     $watchGroup() {},
+    $evalAsync(fn) { fn(); },
     refreshInjuryReplays() {},
+    emsClose() {},
     reportSeats: [{ key: 'driver', label: 'Driver', patientElapsedS: 5, injuries: [{ title: 'Bruised arm', aisSeverity: 1 }] }],
     injuryVitals: { bySeat: { driver: { pulse: 125, oxygen: 98, lostMl: 5, bleed: 1, status: 'watch' } } },
     injuryReport: { reconstruction: {}, region: 'us', labor: 'market', lossRule: 'threshold' },
     vehicleInfo: { model: 'civic' }
   };
   const ems = {};
+  let recoveryResult = false;
+  let recoveryRequest;
   let disk = [{ key: 'legacy', date: 1, vehicle: '1996', occupants: [] }];
   runInNewContext(readFileSync(require.resolve('../src/ems-history.js'), 'utf8'), {
     scope, ems, currentVehId: 10, staleInstance: () => false,
     sessionCrashPeakG: 14, sessionImpactDvXMs: 14, sessionImpactDvYMs: 0, sessionImpactDvZMs: 0, sessionCrush: {},
     reportVehicle: { id: 10, key: 'civic', name: 'Civic', gameValue: 20000 }, reportVehicleId: () => 10,
     vehicleYear: () => 1996, requestReportVehicle() {}, requestTotalLossTow() {}, $interval() {},
+    saveSceneReplay: callback => callback(''),
+    emsCommand: (name, fields, callback) => { recoveryRequest = { name, ...fields }; callback(recoveryResult); },
+    rotateOccupantIdentities() {},
     occupantIdentity: () => ({ name: 'Avery Reed', id: 'BL-123456789' }),
     activeOccupants: { driver: { age: 21, massKg: 65 } },
     window: { BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
@@ -83,6 +90,16 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.deepEqual(disk[0].occupants[0].readings.map(sample => sample.pulse), [125, 100]);
   assert.equal(disk[0].occupants[0].chart.entries[0].after.oxygen, 84);
   assert.equal(disk[0].occupants[0].coroner.receivedAt, 95);
+  Object.assign(scope.response, { atScene: true, incidentId: 42, vehicleDisposition: 'impound', totalLoss: true });
+  scope.concludeEmsScene();
+  assert.equal(recoveryRequest.disposition, 'impound');
+  assert.equal(recoveryRequest.incidentId, 42);
+  assert.equal(disk[0].vehicleDisposition, undefined);
+  recoveryResult = true;
+  scope.concludeEmsScene();
+  assert.equal(disk[0].status, 'Concluded');
+  assert.equal(disk[0].vehicleDisposition, 'impound');
+  assert.equal(disk[0].totalLoss, true);
   scope.response = { active: false };
   scope.openCrashHistory();
   assert.equal(disk[0].occupants[0].chart.entries[0].before.oxygen, 69);

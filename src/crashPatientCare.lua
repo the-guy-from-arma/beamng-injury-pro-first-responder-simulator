@@ -14,11 +14,11 @@ function M.readings(value)
   return result
 end
 
-function M.append(patient, clock, title, text, before, after)
+function M.append(patient, clock, title, text, before, after, provider)
   local chart = patient.chart
   chart.nextEntry = chart.nextEntry + 1
   local entries = chart.entries
-  entries[#entries + 1] = {id = chart.nextEntry, time = clock, title = title, text = text, before = before, after = after}
+  entries[#entries + 1] = {id = chart.nextEntry, time = clock, title = title, text = text, before = before, after = after, provider = provider}
   if #entries > 32 then table.remove(entries, 2) end
 end
 

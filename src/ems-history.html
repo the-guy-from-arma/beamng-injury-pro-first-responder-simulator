@@ -21,7 +21,7 @@
         <main class="injury-history-report" ng-repeat="record in (ems.sceneRecords | filter:{key:ems.history.key}:true) track by record.key">
           <header class="injury-history-case">
             <div>
-              <div class="injury-history-case-status"><span>{{ record.status }}</span><time>{{ record.date | date:'MMM d, yyyy · h:mm a' }}</time></div>
+              <div class="injury-history-case-status"><span>{{ emsDispositionLabel(record.vehicleDisposition) || record.status }}</span><time>{{ record.date | date:'MMM d, yyyy · h:mm a' }}</time></div>
               <h3>{{ record.vehicle }}</h3>
               <p>{{ record.location }}<span ng-if="record.vehicleData.config"> · {{ record.vehicleData.config }}</span></p>
             </div>
@@ -140,7 +140,7 @@
                 </div>
                 <section class="injury-history-card" ng-if="seat.chart.entries.length"><h4>Field care record</h4>
                   <div class="injury-history-finding" ng-repeat="entry in seat.chart.entries track by entry.id">
-                    <b>{{ entry.title }}</b><small>{{ emsTime(entry.time) }} into response</small><p>{{ entry.text }}</p>
+                    <b>{{ entry.title }}</b><small>{{ entry.provider ? entry.provider + ' · ' : '' }}{{ emsTime(entry.time) }} into response</small><p>{{ entry.text }}</p>
                     <small ng-if="entry.after.pulse !== undefined">Pulse {{ historyValue(entry.before.pulse, '') }} → {{ historyValue(entry.after.pulse, 'bpm') }} ·
                       SpO₂ {{ historyValue(entry.before.oxygen, '%') }} → {{ historyValue(entry.after.oxygen, '%') }} ·
                       Blood loss {{ historyValue(entry.before.bleed, '') }} → {{ historyValue(entry.after.bleed, 'mL/min') }}</small>
@@ -184,7 +184,8 @@
             <div ng-switch-when="response">
               <section class="injury-history-card"><h4>Response record <span ng-if="record.scene.elapsed">Elapsed {{ emsTime(record.scene.elapsed) }}</span></h4>
                 <dl class="injury-history-specs">
-                  <div ng-repeat="unit in record.scene.units track by unit.label"><dt>{{ unit.label }}</dt><dd class="injury-history-state">{{ unit.status.replace('_',' ') }}<small ng-if="unit.arrived !== undefined">Arrived at {{ emsTime(unit.arrived) }}</small></dd></div>
+                  <div ng-if="record.vehicleDisposition"><dt>Vehicle disposition</dt><dd>{{ emsDispositionLabel(record.vehicleDisposition) }}<small ng-if="record.totalLoss && record.vehicleDisposition === 'impound'">Insurer also marked a total loss</small></dd></div>
+                  <div ng-repeat="unit in record.scene.units track by unit.label"><dt>{{ unit.label }}<small ng-if="unit.department">{{ unit.department }}</small></dt><dd class="injury-history-state">{{ unit.status.replace('_',' ') }}<small ng-if="unit.arrived !== undefined">Arrived at {{ emsTime(unit.arrived) }}</small></dd></div>
                   <div ng-if="record.citations.length"><dt>Citations</dt><dd>{{ record.citations.join(', ') }}</dd></div>
                 </dl>
                 <details ng-repeat="unit in record.units track by $index"><summary>{{ unit.label }} assessment</summary>

@@ -5,11 +5,11 @@ extensions = {crashEmergencyFleet = {
   begin = function() return {trafficCleared = 0} end,
   finish = function() cleaned = cleaned + 1 end,
   clearTraffic = function(fleet, now) fleet.sweepUntil = now + 12 end,
-  step = function(_, units)
+  step = function(_, units, now)
     local arrivals = {}
     if arrive then
       for key, unit in pairs(units) do
-        if unit.status == 'responding' then
+        if unit.status == 'responding' and now >= (unit.arrivalDue or 0) then
           unit.status = 'on_scene'
           arrivals[#arrivals + 1] = key
         end
@@ -27,9 +27,15 @@ guihooks = {trigger = function(event, data)
     assert(state.active and state.incidentId == data.incidentId)
     local unit, status = (data.clip or ''):match('^(%a+)_(%a+)$')
     if status == 'responding' or status == 'scene' then
-      local currentStatus = state.units[unit].status
-      assert(currentStatus == (status == 'scene' and 'on_scene' or 'responding') or
-        data.wave and status == 'responding' and currentStatus == 'on_scene')
+      local expected = status == 'scene' and 'on_scene' or 'responding'
+      local matched = false
+      for key, assigned in pairs(state.units) do
+        if (assigned.role or key) == unit and (not data.wave or assigned.wave == data.wave) and
+            (assigned.status == expected or data.wave and status == 'responding' and assigned.status == 'on_scene') then
+          matched = true
+        end
+      end
+      assert(matched)
     end
     radios[#radios + 1] = data
   end
@@ -375,6 +381,7 @@ print('Driver control follows recurring cockpit blackouts, releases in Orbit for
 local critical = {key = 'driver', injured = true, unconscious = true, arrest = false, distress = true,
   failingBreathing = true, maxSeverity = 4, bloodShare = .7, vitals = {pulse = 113, systolic = 91, diastolic = 62}}
 extensions.crashSceneCommand.step = function() end
+extensions.crashSceneCommand.leaveView = function(scene) scene.view = 'driver' end
 ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
 ems.dispatch()
 ems.onUpdate(1, 1)
@@ -432,3 +439,43 @@ assert(current().patients.driver.chart.entries[#current().patients.driver.chart.
 assert(extensions.crashPatientCare.resuscitationResult({bloodShare = .43, fieldCare = {ventilation = true}},
   {count = 13, onBeat = 12}) == false)
 print('The EMS monitor measures and logs changing pressure. CPR rejects patients with pulses, tracks rhythm, and distinguishes unsuccessful and assisted recovery.')
+
+ems.resetForVehicle(vehicleId)
+local passengerA = {key = 'frontRight', injured = true, maxSeverity = 4, critical = true, external = true, distress = true,
+  failingBreathing = true, vitals = {pulse = 115}}
+local passengerB = {key = 'rearLeft', injured = true, maxSeverity = 3, limb = true, vitals = {pulse = 92}}
+critical.arrest = false
+ems.updatePatients({vehicleId = vehicleId, patients = {critical, passengerA, passengerB}})
+incident = current().incidentId
+assert(ems.dispatch({incidentId = incident, units = {'ems2', 'police2', 'countyEms', 'countyEngine'}}))
+ems.onUpdate(7, 7)
+assert(current().units.police2.status == 'on_scene' and current().units.police.status == 'available')
+assert(current().units.countyEms.status == 'responding' and not current().atScene)
+ems.onUpdate(1, 1)
+assert(current().atScene and current().medicKey == 'ems2' and current().policeKey == 'police2')
+assert(ems.startAction({incidentId = incident, key = 'driver', action = 'assess', interactive = true}))
+ems.onUpdate(36, 36)
+assert(not current().aiTasks.countyEms and current().units.countyEms.status == 'responding')
+ems.onUpdate(1, 1)
+assert(current().aiTasks.countyEms.key == 'frontRight' and current().task.key == 'driver')
+assert(ems.dispatch({incidentId = incident, units = {'ems'}}))
+ems.onUpdate(1, 1)
+assert(current().medicKey == 'ems2' and current().aiTasks.ems.key == 'rearLeft')
+assert(current().aiTasks.ems.key ~= current().aiTasks.countyEms.key)
+replayState = 'playback'
+ems.onUpdate(45, 45)
+assert(not current().patients.frontRight.assessed and current().task.awaitingChoice)
+replayState = 'inactive'
+for _ = 1, 85 do ems.onUpdate(1, 1) end
+assert(current().patients.frontRight.completed.bleeding and current().patients.frontRight.fieldCare.ventilation)
+assert(current().patients.rearLeft.completed.limb and current().patients.rearLeft.state == 'handed_off')
+assert(current().patients.frontRight.chart.entries[1].provider == 'County Medic 3')
+assert(current().patients.rearLeft.chart.entries[1].provider == 'Medic 1')
+assert(current().units.countyEngine.status == 'on_scene' and current().task.medicName == 'Medic 2')
+assert(ems.requestTotalLossTow({incidentId = incident, vehicleId = vehicleId}) == nil)
+assert(current().vehicleDisposition == 'tow' and current().totalLoss)
+critical.dead = true
+ems.updatePatients({vehicleId = vehicleId, patients = {critical, passengerA, passengerB}})
+ems.onUpdate(1, 1)
+assert(current().vehicleDisposition == 'impound' and current().totalLoss and current().units.tow.disposition == 'impound')
+print('Individual unit calls, delayed mutual aid, separate AI patient assignments, replay pause, and impound priority passed.')

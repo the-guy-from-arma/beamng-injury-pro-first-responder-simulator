@@ -92,7 +92,7 @@
       function navigatePad(direction) {
         var panel = padPanel();
         if (!panel) return;
-        var controls = Array.prototype.filter.call(panel.querySelectorAll('button, input[type=checkbox]'), function (element) {
+        var controls = Array.prototype.filter.call(panel.querySelectorAll('button, summary, input[type=checkbox]'), function (element) {
           return !element.disabled && element.getClientRects().length > 0;
         });
         var index = controls.indexOf(padFocus);

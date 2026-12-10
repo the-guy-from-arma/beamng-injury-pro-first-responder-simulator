@@ -1,4 +1,4 @@
-local M = {version = 7}
+local M = {version = 8}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local minZoom, maxZoom, closeZoom = 2, 145, 26
@@ -343,8 +343,9 @@ local function updateTraffic(scene, subject)
 end
 
 local function operate(scene, incident, vehicle, data, now, say)
-  if incident.units.engine.status ~= 'on_scene' then return 'Wait for Engine 1 to stage.' end
-  if scene.task then return 'Engine 1 is already working.' end
+  local rescue = incident.rescueKey and incident.units[incident.rescueKey]
+  if not rescue or rescue.status ~= 'on_scene' then return 'Wait for a fire or rescue unit to stage.' end
+  if scene.task then return scene.task.unitLabel .. ' is already working.' end
   if vehicle:getVelocity():length() > .65 then return 'Wait until the vehicle is still.' end
   local stabilizing = data.action == 'stabilize'
   if stabilizing and scene.anchor then return 'The vehicle is already stabilized.' end
@@ -352,9 +353,9 @@ local function operate(scene, incident, vehicle, data, now, say)
   if not stabilizing and (not doors[data.door] or scene.openDoors[data.door]) then return 'Select a door that has not been opened.' end
   local work = stabilizing and 'Vehicle stabilization' or ('Jaws of Life · ' .. doors[data.door])
   scene.task = {label = work, door = not stabilizing and data.door or nil, pos = vec3(vehicle:getPosition()),
-    started = now, endsAt = now + (stabilizing and 5 or 9)}
+    started = now, endsAt = now + (stabilizing and 5 or 9), unitLabel = rescue.label}
   scene.lastTool = nil
-  say('Engine 1', stabilizing and 'Setting wheel chocks and checking the vehicle for movement.' or
+  say(rescue.label, stabilizing and 'Setting wheel chocks and checking the vehicle for movement.' or
     'Hydraulic spreader going in at the ' .. doors[data.door]:lower() .. '.')
   return true
 end
@@ -392,8 +393,8 @@ end
 function M.snapshot(scene, incident)
   local result = {view = scene.view, props = {}, stable = scene.anchor ~= nil,
     openDoors = scene.openDoors, lastTool = scene.lastTool, slowed = 0, waiting = 0,
-    engineReady = incident.units.engine.status == 'on_scene', groundReady = incident.units.police.status == 'on_scene' or
-      incident.units.engine.status == 'on_scene' or incident.units.ems.status == 'on_scene'}
+    engineReady = incident.rescueKey ~= nil, groundReady = incident.groundReady ~= nil,
+    rescueUnit = incident.rescueKey and incident.units[incident.rescueKey].label}
   local pose = scene.pose
   if pose then result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt} end
   for _, prop in pairs(scene.props) do
@@ -446,7 +447,7 @@ function M.cutResult(scene, door, physical, say)
   scene.openDoors[door] = physical and 'physical' or 'simulated'
   scene.lastTool = physical and (doors[door] .. ' opened with the spreader.') or
     (doors[door] .. ' access simulated. This configuration has no compatible hinge groups.')
-  say('Engine 1', scene.lastTool)
+  say(task.unitLabel, scene.lastTool)
   scene.task = nil
 end
 
@@ -462,7 +463,7 @@ function M.step(scene, incident, vehicle, now, say)
       scene.lastTool, scene.task = 'Tool operation could not be verified. Try the door again.', nil
     elseif not task.queued and (vehicle:getVelocity():length() > .65 or vehicle:getPosition():distance(task.pos) > 1.2) then
       scene.lastTool, scene.task = 'The vehicle moved. Tool operation stopped.', nil
-      say('Engine 1', scene.lastTool)
+      say(task.unitLabel, scene.lastTool)
     elseif not task.queued and now >= task.endsAt then
       if task.door then
         task.queued = true
@@ -470,13 +471,22 @@ function M.step(scene, incident, vehicle, now, say)
       else
         scene.anchor = vec3(vehicle:getPosition())
         scene.lastTool, scene.task = 'Vehicle stabilized. Select an access door.', nil
-        say('Engine 1', scene.lastTool)
+        say(task.unitLabel, scene.lastTool)
       end
     end
   end
 end
 
-function M.draw(scene, vehicle, clock)
+function M.draw(scene, vehicle, clock, aiTasks, patients)
+  if scene.view == 'ground' and next(aiTasks) then
+    local center = vehicle:getWorldBox():getCenter()
+    local height = 1.5
+    for _, task in pairs(aiTasks) do
+      debugDrawer:drawText(center + up * height,
+        task.medicName .. ' · ' .. patients[task.key].label .. ' · ' .. task.steps[task.step].label, colorTool)
+      height = height + .36
+    end
+  end
   local ghost = scene.preview
   if ghost then
     local right = ghost.heading:cross(up) * .36

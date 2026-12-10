@@ -1,5 +1,6 @@
-local M = {version = 32, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 33, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
+local say
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
 local controlsGroup, controlsFilter = 'injuryGameMasterControls', 27
@@ -89,14 +90,22 @@ function M.onUiChangedState(route)
 end
 local settings = {racingMode = false, autoGameMaster = true, delay = 0, minSeverity = 2, autoClearTraffic = true}
 local units = {
-  {key = 'engine', label = 'Engine 1'},
-  {key = 'police', label = 'Police 1'},
-  {key = 'ladder', label = 'Ladder 1'},
-  {key = 'ems', label = 'Medic 1'},
-  {key = 'coroner', label = 'Coroner 1', afterDeath = true}
+  {key = 'police', role = 'police', label = 'Police 1', plate = 'POLICE 1', primary = true},
+  {key = 'police2', role = 'police', label = 'Police 2', plate = 'POLICE 2', travel = 6},
+  {key = 'ems', role = 'ems', label = 'Medic 1', plate = 'MEDIC 1', primary = true},
+  {key = 'ems2', role = 'ems', label = 'Medic 2', plate = 'MEDIC 2', travel = 8},
+  {key = 'engine', role = 'engine', label = 'Engine 1', plate = 'ENGINE 1', primary = true},
+  {key = 'ladder', role = 'ladder', label = 'Ladder 1', plate = 'LADDER 1', primary = true},
+  {key = 'countyEms', role = 'ems', label = 'County Medic 3', plate = 'CNTY M3', department = 'County EMS', travel = 45},
+  {key = 'countyPolice', role = 'police', label = 'Sheriff 1', plate = 'SHERIFF 1', department = 'County Sheriff', travel = 55},
+  {key = 'countyEngine', role = 'engine', label = 'County Engine 2', plate = 'CNTY E2', department = 'County Fire', travel = 70},
+  {key = 'tow', role = 'tow', label = 'Tow 1', recovery = true},
+  {key = 'coroner', role = 'coroner', label = 'Coroner 1', afterDeath = true}
 }
-local unitLabels = {}
-for _, unit in ipairs(units) do unitLabels[unit.key] = unit.label end
+local unitOrder, unitLabels = {}, {}
+for order, unit in ipairs(units) do
+  unitOrder[unit.key], unitLabels[unit.key] = order, unit.label
+end
 local actions = {
   assess = {time = 5, label = 'Assessment', steps = {
     {at = 0, label = 'Responsiveness', text = 'Checking whether the occupant responds to voice.'},
@@ -152,23 +161,73 @@ local function inReplay()
   return core_replay and core_replay.getState and core_replay.getState() == 'playback'
 end
 
+local function firstOnScene(role, otherRole)
+  if not incident then return end
+  local first, time
+  for _, spec in ipairs(units) do
+    local unit = incident.units[spec.key]
+    if (spec.role == role or spec.role == otherRole) and unit and unit.status == 'on_scene' and
+        (not first or (unit.arrivedAt or 0) < time) then
+      first, time = spec.key, unit.arrivedAt or 0
+    end
+  end
+  return first
+end
+
 local function onScene()
-  return incident and incident.units.ems.status == 'on_scene'
+  return firstOnScene('ems') ~= nil
+end
+
+local function clearCareTask(task)
+  if task.automated then incident.aiTasks[task.provider] = nil
+  else incident.task = nil end
+end
+
+local function interruptCare(task, patient, reason)
+  extensions.crashPatientCare.append(patient, clock - incident.startedAt, task.label .. ' interrupted',
+    reason, task.before, patient.vitals, task.medicName)
+  clearCareTask(task)
+end
+
+local function vehicleDisposition()
+  local driver = incident.patients.driver
+  if driver and driver.dead then return 'impound' end
+  return incident.totalLoss and 'tow' or 'reset'
+end
+
+local function queueVehicleRecovery()
+  if not incident.dispatched then return end
+  local outcome = vehicleDisposition()
+  if outcome == 'reset' then return end
+  local tow = incident.units.tow
+  if not tow then
+    tow = {label = 'Tow 1', role = 'tow', order = unitOrder.tow, status = 'responding', message = 'Finding staging space'}
+    incident.units.tow = tow
+  end
+  if tow.disposition ~= outcome then
+    tow.disposition = outcome
+    say('Dispatch', outcome == 'impound' and 'Vehicle hold requested. Flatbed assigned for impound.' or
+      'Flatbed requested. The insurer marked the vehicle a total loss.')
+  end
 end
 
 local function sceneClosureBlock()
-  if incident.task then return 'Wait for Medic 1 to finish the current task.' end
+  if incident.task or next(incident.aiTasks) then return 'Wait for the medics to finish patient care.' end
   if incident.coronerTask then return 'Wait for Coroner 1 to finish the current task.' end
-  if incident.scene and incident.scene.task then return 'Wait for Engine 1 to finish the current task.' end
+  if incident.scene and incident.scene.task then return 'Wait for the rescue crew to finish the current task.' end
   for _, patient in pairs(incident.patients) do
-    if patient.dead and not patient.completed.confirm then return 'Document each death with Medic 1 before closing the scene.' end
+    if patient.dead and not patient.completed.confirm then return 'Document each death before closing the scene.' end
     if patient.dead and patient.coroner.state ~= 'received' then return 'Complete the coroner transfer for each deceased patient.' end
   end
-  if incident.units.tow and incident.units.tow.status ~= 'on_scene' then return 'Wait for the flatbed to stage before concluding the scene.' end
+  if vehicleDisposition() ~= 'reset' and (not incident.units.tow or incident.units.tow.status ~= 'on_scene') then
+    return 'Wait for the flatbed to stage before concluding the scene.'
+  end
 end
 
 local function emit()
-  local state = {active = incident ~= nil, settings = settings, clock = clock, atScene = onScene() == true}
+  local medicKey = firstOnScene('ems')
+  local state = {active = incident ~= nil, settings = settings, clock = clock, atScene = medicKey ~= nil, unitRoster = units,
+    medicKey = medicKey, policeKey = firstOnScene('police')}
   if incident then
     state.incidentId = incident.id
     state.recordKey = incident.recordKey
@@ -181,9 +240,12 @@ local function emit()
     state.patients = incident.patients
     state.log = incident.log
     state.task = incident.task
+    state.aiTasks = incident.aiTasks
+    state.vehicleDisposition = vehicleDisposition()
+    state.totalLoss = incident.totalLoss == true
     state.coronerTask = incident.coronerTask
     state.closureBlock = sceneClosureBlock()
-    state.arrivedAt = incident.units.ems.arrivedAt
+    state.arrivedAt = medicKey and incident.units[medicKey].arrivedAt
     state.trafficCleared = incident.fleet.trafficCleared
     state.clearingTraffic = (incident.fleet.sweepUntil or 0) > clock
     if incident.scene then state.scene = extensions.crashSceneCommand.snapshot(incident.scene, incident) end
@@ -197,7 +259,7 @@ local function emit()
   publishAfter = clock + .25
 end
 
-local function say(speaker, message, clip, voice, task, wave)
+say = function(speaker, message, clip, voice, task, wave)
   local log = incident.log
   incident.eventId = incident.eventId + 1
   log[#log + 1] = {id = incident.eventId, time = clock - incident.startedAt, speaker = speaker, text = message}
@@ -282,7 +344,7 @@ local function updateRecords(seats)
         local arrest = data.arrest == true and not data.dead and clock >= (record.resumeGraceUntil or 0)
         if arrest and not record.arrest then
           record.arrestAt = clock - incident.startedAt
-          say('Medic 1', label .. ' is in cardiac arrest. No pulse detected.')
+          say('Scene', label .. ' is in cardiac arrest. No pulse detected.')
         end
         record.arrest = arrest
       end
@@ -292,16 +354,15 @@ local function updateRecords(seats)
         record.doa = not onScene()
         record.state = record.doa and 'doa' or 'died_after_arrival'
         record.coroner = {state = 'awaiting_documentation'}
-        if incident.task and incident.task.key == record.key then
-          local task = incident.task
-          extensions.crashPatientCare.append(record, clock - incident.startedAt, task.label .. ' interrupted',
-            'The patient deteriorated while care was in progress.', task.before, record.vitals)
-          incident.task = nil
+        local reason = 'The patient deteriorated while care was in progress.'
+        if incident.task and incident.task.key == record.key then interruptCare(incident.task, record, reason) end
+        for _, task in pairs(incident.aiTasks) do
+          if task.key == record.key then interruptCare(task, record, reason) end
         end
       end
       if record.deadAt and incident.dispatched and not record.deathReported then
         record.deathReported = true
-        say('Dispatch', label .. (record.doa and ' was deceased before Medic 1 arrived.' or ' has deteriorated. No signs of life remain.'),
+        say('Dispatch', label .. (record.doa and ' was deceased before the medics arrived.' or ' has deteriorated. No signs of life remain.'),
           record.doa and 'doa' or 'deceased')
       end
       record.dead = record.deadAt ~= nil
@@ -339,12 +400,15 @@ local function beginIncident(vehicle, crash)
   captureKey = captureKey and captureKey(id)
   incident = {id = serial, recordKey = captureKey or ('%d-%d-%d'):format(os.time(), id, serial), vehicleId = id,
     location = locationOf(vehicle), startedAt = clock, crash = crash == true,
-    units = {}, patients = {}, log = {}, radio = {}, eventId = 0, dispatchWave = 0, radioArrivals = {},
+    units = {}, patients = {}, aiTasks = {}, log = {}, radio = {}, eventId = 0, dispatchWave = 0, radioArrivals = {},
     fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
   if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
-    incident.units[unit.key] = {label = unit.label, status = unit.afterDeath and 'locked' or 'available',
-      message = unit.afterDeath and 'Requires documented death' or 'Available'}
+    if not unit.recovery then
+      incident.units[unit.key] = {label = unit.label, role = unit.role, plate = unit.plate, order = unitOrder[unit.key],
+        department = unit.department, status = unit.afterDeath and 'locked' or 'available',
+        message = unit.afterDeath and 'Requires documented death' or 'Available'}
+    end
   end
   local seats = latest and latest.vehicleId == id and latest.patients or {}
   updateRecords(seats)
@@ -377,21 +441,23 @@ function M.dispatch(value)
   if type(data.units) == 'table' then
     for _, key in ipairs(data.units) do selected[key] = true end
   else
-    for _, spec in ipairs(units) do if not spec.afterDeath then selected[spec.key] = true end end
+    for _, spec in ipairs(units) do if spec.primary then selected[spec.key] = true end end
   end
   if not incident then beginIncident(vehicle, false) end
   local sent, coronerSent = {}, false
   local wave, lead = incident.dispatchWave + 1
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]
-    if selected[spec.key] and unit.status == 'available' then
+    if selected[spec.key] and unit and not spec.recovery and unit.status == 'available' then
       unit.status, unit.message, unit.dispatchAt = 'dispatching', 'Alerted', clock + settings.delay
+      unit.arrivalDue = unit.dispatchAt + (spec.travel or 0)
       if spec.afterDeath then
         coronerSent = true
       else
         sent[#sent + 1] = spec.label
         unit.wave = wave
-        if not lead or spec.key == 'ems' then lead = unit end
+        if not lead or unit.arrivalDue < lead.arrivalDue or
+            unit.arrivalDue == lead.arrivalDue and unit.role == 'ems' then lead = unit end
       end
     end
   end
@@ -408,14 +474,15 @@ function M.dispatch(value)
     lead.radioTurnout = true
     local voice = hasInjury and 'dispatch' or 'dispatch_assistance'
     local clip = voice
-    if #sent == 1 and incident.units.ems.wave == wave then
+    if #sent == 1 and lead.role == 'ems' then
       clip = hasInjury and 'dispatch_ems_collision' or 'dispatch_ems_assistance'
     end
     say('Dispatch', table.concat(sent, ', ') .. ', ' .. call .. location .. '.',
       clip, 'scene_' .. voice)
   end
-  if coronerSent then say('Dispatch', 'Coroner 1 assigned. Coordinate the case transfer with Medic 1.') end
+  if coronerSent then say('Dispatch', 'Coroner 1 assigned. Coordinate the case transfer with the medics.') end
   if latest and latest.vehicleId == incident.vehicleId then updateRecords(latest.patients) end
+  queueVehicleRecovery()
   emit()
   return true
 end
@@ -428,6 +495,7 @@ function M.updatePatients(value)
   latest = data
   if incident then
     updateRecords(data.patients)
+    queueVehicleRecovery()
     if incident.crash then return end
   end
   for _, seat in ipairs(data.patients) do
@@ -436,14 +504,42 @@ function M.updatePatients(value)
   end
 end
 
+local function beginCare(patient, id, provider, interactive, automated)
+  local action = actions[id]
+  local target = id == 'limb' and patient.limbTarget or id == 'bleeding' and patient.bleedingTarget or nil
+  local task = {id = id, key = patient.key, provider = provider, medicName = unitLabels[provider], automated = automated,
+    token = incident.eventId + 1, label = action.label, startedAt = clock, endsAt = clock + action.time,
+    steps = action.steps, step = 1, target = target, before = patient.vitals,
+    prompt = interactive and extensions.crashPatientCare.prompt(id, patient) or nil}
+  if id == 'cpr' then
+    task.cpr = {count = 0, onBeat = 0, feedback = 'Waiting for compressions',
+      nextCompression = automated and clock + 1 or nil, ventilationAt = automated and clock + 3 or nil}
+  end
+  if automated then incident.aiTasks[provider] = task else incident.task = task end
+  if id == 'assess' then
+    say(task.medicName, patient.label .. ', can you hear me? Checking responsiveness and breathing.', nil,
+      not automated and 'scene_assess_started' or nil, task)
+    if not patient.dead and not task.prompt then
+      say(patient.label, patient.unconscious and 'No response to voice.' or 'I can hear you. What happened?', nil,
+        not automated and not patient.unconscious and 'scene_patient_reply' or nil, task)
+    end
+  else
+    say(task.medicName, action.label .. ' started for ' .. patient.label .. '.', not automated and id == 'bleeding' and 'treating' or nil,
+      not automated and 'scene_' .. id .. '_started' or nil, task)
+  end
+end
+
 function M.startAction(value)
   local data = object(value)
   if inReplay() or not onScene() or data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then
-    return 'Wait for Medic 1 to arrive.'
+    return 'Wait for a medic to arrive.'
   end
-  if incident.task then return 'Medic 1 is already working with a patient.' end
+  if incident.task then return incident.task.medicName .. ' is already working with a patient.' end
   local action, patient = actions[data.action], incident.patients[data.key]
   if not action or not patient or patient.state == 'handed_off' or patient.completed.confirm then return 'This patient is unavailable.' end
+  for _, job in pairs(incident.aiTasks) do
+    if job.key == patient.key then return job.medicName .. ' is already treating this patient.' end
+  end
   local id = data.action
   if id ~= 'assess' and not patient.assessed then return 'Complete the patient assessment first.' end
   if patient.dead and id ~= 'assess' and id ~= 'confirm' then return 'This patient has no signs of life.' end
@@ -456,28 +552,14 @@ function M.startAction(value)
   if id == 'transport' and patient.arrest and not patient.lastResuscitation then return 'Attempt resuscitation before the handoff.' end
   local breathingUpgrade = id == 'breathing' and not patient.fieldCare.ventilation and (patient.failingBreathing or patient.arrest)
   if patient.completed[id] and not breathingUpgrade then return 'This action is already complete.' end
-  local target = id == 'limb' and patient.limbTarget or id == 'bleeding' and patient.bleedingTarget or nil
-  incident.task = {id = id, key = patient.key, token = incident.eventId + 1, label = action.label, startedAt = clock, endsAt = clock + action.time,
-    steps = action.steps, step = 1, target = target, before = patient.vitals,
-    prompt = data.interactive == true and extensions.crashPatientCare.prompt(id, patient) or nil}
-  if id == 'cpr' then incident.task.cpr = {count = 0, onBeat = 0, feedback = 'Waiting for compressions'} end
-  if id == 'assess' then
-    say('Medic 1', patient.label .. ', can you hear me? Checking responsiveness and breathing.', nil, 'scene_assess_started', incident.task)
-    if not patient.dead and not incident.task.prompt then
-      say(patient.label, patient.unconscious and 'No response to voice.' or 'I can hear you. What happened?', nil,
-        not patient.unconscious and 'scene_patient_reply' or nil, incident.task)
-    end
-  else
-    say('Medic 1', action.label .. ' started for ' .. patient.label .. '.', id == 'bleeding' and 'treating' or nil,
-      'scene_' .. id .. '_started', incident.task)
-  end
+  beginCare(patient, id, firstOnScene('ems'), data.interactive == true, false)
   emit()
   return true
 end
 
 local function applyChoice(task, patient)
   task.effective, task.result = extensions.crashPatientCare.apply(task.id, task.choice.id, patient)
-  say('Medic 1', (task.result or task.choice.label) .. ' · ' .. patient.label)
+  say(task.medicName, (task.result or task.choice.label) .. ' · ' .. patient.label)
 end
 
 function M.chooseCare(value)
@@ -495,10 +577,10 @@ function M.chooseCare(value)
   if task.id == 'assess' then
     local speaker, reply = care.assessmentReply(patient, choice.id)
     task.result = reply
-    say(speaker, reply, nil, speaker == patient.label and 'scene_patient_reply' or nil, task)
+    say(speaker == patient.label and speaker or task.medicName, reply, nil, speaker == patient.label and 'scene_patient_reply' or nil, task)
   elseif task.id == 'bleeding' and (choice.id == 'pressure' or patient.bleedingLimb) then
     task.contact = {elapsed = 0, duration = 3}
-    say('Medic 1', 'Maintain bleeding control while I secure the dressing.')
+    say(task.medicName, 'Maintain bleeding control while I secure the dressing.')
   else
     applyChoice(task, patient)
   end
@@ -525,7 +607,7 @@ end
 function M.patientMonitor(value)
   local data = object(value)
   if inReplay() or not onScene() or data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then
-    return 'Wait for Medic 1 to arrive.'
+    return 'Wait for a medic to arrive.'
   end
   local patient = incident.patients[data.key]
   if not patient or not patient.assessed or patient.dead or patient.state == 'handed_off' then
@@ -561,7 +643,7 @@ function M.resuscitationSupport(value)
   local patient = incident.patients[task.key]
   if patient.fieldCare.ventilation or task.cpr.ventilationAt then return 'Ventilation is already assigned.' end
   task.cpr.ventilationAt = clock + 3
-  say('Medic 1', 'A second responder is preparing assisted ventilation.')
+  say(task.medicName, 'A second responder is preparing assisted ventilation.')
   emit()
   return true
 end
@@ -572,10 +654,8 @@ function M.cancelCare(value)
   if inReplay() or not task or data.incidentId ~= incident.id or data.token ~= task.token or
       playerId() ~= incident.vehicleId then return 'This task is no longer active.' end
   local patient = incident.patients[task.key]
-  extensions.crashPatientCare.append(patient, clock - incident.startedAt, task.label .. ' interrupted',
-    task.result or 'Medic reassigned before care was completed.', task.before, patient.vitals)
-  incident.task = nil
-  say('Medic 1', 'Task paused for ' .. patient.label .. '.')
+  interruptCare(task, patient, task.result or 'Medic reassigned before care was completed.')
+  say(task.medicName, 'Task paused for ' .. patient.label .. '.')
   emit()
   return true
 end
@@ -594,19 +674,18 @@ function M.writeCareNote(value)
   return true
 end
 
-local function finishTask()
-  local task = incident.task
+local function finishTask(task)
   local patient = incident.patients[task.key]
   local care = extensions.crashPatientCare
   local elapsed = clock - incident.startedAt
-  incident.task = nil
+  clearCareTask(task)
   if task.id == 'assess' then
     patient.assessed = true
     if not patient.chart.initial then patient.chart.initial = patient.vitals end
-    say('Medic 1', patient.label .. ': ' .. (patient.dead and 'No signs of life.' or patient.arrest and 'No pulse. Cardiac arrest.' or
+    say(task.medicName, patient.label .. ': ' .. (patient.dead and 'No signs of life.' or patient.arrest and 'No pulse. Cardiac arrest.' or
       (patient.summary or 'Assessment complete.') .. (patient.internal and ' Suspected internal bleeding. Request trauma transport.' or '')),
-      patient.dead and 'assessed_fatality' or nil,
-      patient.dead and 'scene_assess_deceased' or 'scene_assess_complete')
+      not task.automated and patient.dead and 'assessed_fatality' or nil,
+      not task.automated and (patient.dead and 'scene_assess_deceased' or 'scene_assess_complete') or nil)
   elseif task.id == 'cpr' then
     local restored, description = care.resuscitationResult(patient, task.cpr)
     task.result = description
@@ -615,33 +694,48 @@ local function finishTask()
       patient.arrest = false
       patient.resumeGraceUntil = clock + 2
     end
-    say('Medic 1', description .. ' · ' .. patient.label)
+    say(task.medicName, description .. ' · ' .. patient.label)
   else
     if task.effective ~= false then patient.completed[task.id] = true end
     if task.id == 'transport' then
       patient.state = 'handed_off'
       patient.chart.handoff = care.handoff(patient, task.choice and task.choice.id or 'emergency', elapsed)
-      say('Receiving hospital', 'Handoff accepted for ' .. patient.label .. '. Field care and injury findings logged.', nil, 'scene_transport_complete')
+      say('Receiving hospital', 'Handoff accepted from ' .. task.medicName .. ' for ' .. patient.label .. '.',
+        nil, not task.automated and 'scene_transport_complete' or nil)
     elseif task.id == 'confirm' then
       patient.coroner.state, patient.coroner.documentedAt = 'awaiting_coroner', elapsed
       if incident.units.coroner.status == 'locked' then
         incident.units.coroner.status, incident.units.coroner.message = 'available', 'Available for documented death'
       end
-      say('Medic 1', patient.label .. (patient.doa and ' documented deceased before arrival.' or ' documented deceased during response.'), 'confirmed_death')
+      say(task.medicName, patient.label .. (patient.doa and ' documented deceased before arrival.' or ' documented deceased during response.'),
+        not task.automated and 'confirmed_death' or nil)
     elseif task.effective == false then
-      say('Medic 1', patient.label .. ' needs a different care plan.')
+      say(task.medicName, patient.label .. ' needs a different care plan.')
     else
-      say('Medic 1', task.label .. ' complete for ' .. patient.label .. '.', actions[task.id].clip, 'scene_' .. task.id .. '_complete')
+      say(task.medicName, task.label .. ' complete for ' .. patient.label .. '.', not task.automated and actions[task.id].clip or nil,
+        not task.automated and 'scene_' .. task.id .. '_complete' or nil)
     end
   end
   local description = task.result or (task.id == 'assess' and patient.summary or 'Completed in the field.')
   if task.choice then description = task.choice.label .. '. ' .. description end
   if task.id == 'transport' then description = patient.chart.handoff.destination .. ' accepted the handoff.' end
-  care.append(patient, elapsed, task.label, description, task.before, patient.vitals)
+  care.append(patient, elapsed, task.label, description, task.before, patient.vitals, task.medicName)
 end
 
-local function advanceTask(dtSim)
-  local task = incident.task
+local function automatedChoice(task, patient)
+  local care = extensions.crashPatientCare
+  local choice = ({
+    bleeding = patient.bleedingLimb and 'limb_control' or 'pressure',
+    breathing = (patient.failingBreathing or patient.arrest) and 'ventilation' or 'oxygen',
+    limb = 'splint',
+    transport = (patient.internal or patient.priority == 'Immediate') and 'trauma' or 'emergency'
+  })[task.id]
+  if not choice then return end
+  task.choice = care.choose({prompt = care.prompt(task.id, patient)}, choice)
+  applyChoice(task, patient)
+end
+
+local function advanceTask(task, dtSim)
   if task.awaitingChoice then return end
   if task.contact then
     local contact = task.contact
@@ -657,14 +751,19 @@ local function advanceTask(dtSim)
     local patient = incident.patients[task.key]
     local _, description = extensions.crashPatientCare.apply('breathing', 'ventilation', patient)
     patient.completed.breathing = true
-    say('Medic 1', description .. ' · ' .. patient.label)
+    say(task.medicName, description .. ' · ' .. patient.label)
+  end
+  if task.automated and task.cpr and task.step == 2 and task.cpr.onBeat < 12 and
+      clock >= task.cpr.nextCompression then
+    extensions.crashPatientCare.compression(task.cpr, clock)
+    task.cpr.nextCompression = clock + .56
   end
   if task.cpr and task.cpr.onBeat >= 12 then
     if task.step == 2 then
       task.step, task.endsAt = 3, clock + 2
-      say('Medic 1', 'Pause compressions for the simulated pulse recheck.')
+      say(task.medicName, 'Pause compressions for the simulated pulse recheck.')
     elseif clock >= task.endsAt then
-      finishTask()
+      finishTask(task)
     end
     return
   end
@@ -676,16 +775,78 @@ local function advanceTask(dtSim)
       task.awaitingChoice = true
       local duration = actions[task.id].time
       task.startedAt, task.endsAt = clock - nextStep.at, clock + duration - nextStep.at
-      say('Medic 1', task.prompt.question)
+      say(task.medicName, task.prompt.question)
       return
     end
     nextStep = task.steps[task.step + 1]
   end
+  if task.automated and task.step >= 2 and not task.choice then
+    automatedChoice(task, incident.patients[task.key])
+  end
   if clock >= task.endsAt then
-    finishTask()
+    finishTask(task)
   elseif task.step ~= before then
     local step = task.steps[task.step]
-    say('Medic 1', incident.patients[task.key].label .. ': ' .. step.text, nil, 'scene_' .. task.id .. '_' .. task.step, task)
+    say(task.medicName, incident.patients[task.key].label .. ': ' .. step.text, nil,
+      not task.automated and 'scene_' .. task.id .. '_' .. task.step or nil, task)
+  end
+end
+
+local priorityRank = {Immediate = 1, Delayed = 2, Minor = 3, Deceased = 4}
+
+local function nextCare(patient)
+  if patient.state == 'handed_off' or patient.completed.confirm then return end
+  if not patient.assessed then return 'assess' end
+  if patient.dead then return 'confirm' end
+  if patient.arrest and not patient.lastResuscitation then return 'cpr' end
+  if patient.external and not patient.completed.bleeding then return 'bleeding' end
+  if patient.distress and (not patient.completed.breathing or patient.failingBreathing and not patient.fieldCare.ventilation) then
+    return 'breathing'
+  end
+  if patient.limb and not patient.completed.limb then return 'limb' end
+  if patient.injured then return 'transport' end
+end
+
+local function advanceMedics(dtSim)
+  local lead = firstOnScene('ems')
+  local busy = {}
+  if incident.task then
+    local task = incident.task
+    if incident.units[task.provider].status == 'on_scene' then
+      advanceTask(task, dtSim)
+      if incident.task then busy[task.key] = true end
+    else
+      interruptCare(task, incident.patients[task.key], 'The assigned medic left the scene.')
+    end
+  end
+  -- Reserve active patients before assigning anyone else.
+  for provider, task in pairs(incident.aiTasks) do
+    if provider == lead or incident.units[provider].status ~= 'on_scene' then
+      interruptCare(task, incident.patients[task.key],
+        provider == lead and 'Medic reassigned to lead patient care.' or 'The assigned medic left the scene.')
+    else
+      advanceTask(task, dtSim)
+      if incident.aiTasks[provider] then busy[task.key] = true end
+    end
+  end
+  if not lead then return end
+  local candidate, action
+  for _, spec in ipairs(units) do
+    local unit = incident.units[spec.key]
+    if spec.role == 'ems' and spec.key ~= lead and unit.status == 'on_scene' and not incident.aiTasks[spec.key] then
+      candidate, action = nil, nil
+      for key, patient in pairs(incident.patients) do
+        local requested = key ~= 'driver' and not busy[key] and nextCare(patient)
+        if requested and (not candidate or priorityRank[patient.priority] < priorityRank[candidate.priority] or
+            patient.priority == candidate.priority and key < candidate.key) then
+          candidate, action = patient, requested
+        end
+      end
+      if candidate then
+        busy[candidate.key] = true
+        beginCare(candidate, action, spec.key, false, true)
+      end
+    end
   end
 end
 
@@ -764,11 +925,11 @@ function M.onUpdate(dtReal, dtSim)
   end
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]
-    if unit.status == 'dispatching' and clock >= unit.dispatchAt then
-      unit.status, unit.message = 'responding', 'Finding staging space'
-      local clip = unit.radioTurnout and spec.key .. '_responding' or nil
+    if unit and unit.status == 'dispatching' and clock >= unit.dispatchAt then
+      unit.status, unit.message = 'responding', clock < unit.arrivalDue and 'En route' or 'Finding staging space'
+      local clip = unit.radioTurnout and not spec.afterDeath and spec.role .. '_responding' or nil
       say('Dispatch', spec.label .. ' responding.', clip,
-        clip and spec.key == 'ems' and 'scene_medic_responding' or nil, nil, unit.wave)
+        clip and (not spec.primary and 'scene_dispatch_ack' or spec.role == 'ems' and 'scene_medic_responding') or nil, nil, unit.wave)
     end
   end
   local sweep = (incident.fleet.sweepUntil or 0) > clock
@@ -779,7 +940,7 @@ function M.onUpdate(dtReal, dtSim)
   local radioArrivalByWave = {}
   for _, key in ipairs(arrivals or {}) do
     local wave = incident.units[key].wave
-    if wave and not incident.radioArrivals[wave] and (not radioArrivalByWave[wave] or key == 'ems') then
+    if wave and not incident.radioArrivals[wave] and (not radioArrivalByWave[wave] or incident.units[key].role == 'ems') then
       radioArrivalByWave[wave] = key
     end
   end
@@ -788,17 +949,22 @@ function M.onUpdate(dtReal, dtSim)
     if key == 'coroner' then
       say('Coroner 1', 'Staged. Ready to review documented deaths and open case records.')
     elseif key == 'tow' then
-      say(incident.units.tow.label, 'Flatbed staged for the totaled vehicle.')
+      say(incident.units.tow.label, incident.units.tow.disposition == 'impound' and
+        'Flatbed staged for impound transport.' or 'Flatbed staged for the totaled vehicle.')
     else
       local wave = incident.units[key].wave
-      local clip = wave and radioArrivalByWave[wave] == key and key .. '_scene' or nil
+      local role = incident.units[key].role
+      local clip = wave and radioArrivalByWave[wave] == key and role .. '_scene' or nil
       if clip then incident.radioArrivals[wave] = true end
-      say(unitLabels[key], key == 'ems' and 'On scene. Check the occupants and choose who to assess first.' or
-        'On scene. Securing the collision site.', clip, clip and key == 'ems' and 'scene_medic_scene' or nil, nil, wave)
+      say(unitLabels[key], role == 'ems' and 'On scene. Checking the occupants.' or
+        'On scene. Securing the collision site.', clip,
+        clip and (key ~= role and 'scene_dispatch_arrival' or role == 'ems' and 'scene_medic_scene') or nil, nil, wave)
     end
   end
-  if incident.task then advanceTask(dtSim) end
+  advanceMedics(dtSim)
   if incident.coronerTask and clock >= incident.coronerTask.endsAt then finishCoronerCase() end
+  incident.rescueKey = firstOnScene('engine', 'ladder')
+  incident.groundReady = incident.rescueKey or firstOnScene('police') or firstOnScene('ems')
   if incident.scene then extensions.crashSceneCommand.step(incident.scene, incident, vehicle, clock, say) end
   if clock >= publishAfter then emit() end
 end
@@ -838,18 +1004,18 @@ end
 function M.onPreRender()
   if not incident or not incident.scene or inReplay() then return end
   local vehicle = getPlayerVehicle(0)
-  if vehicle and vehicle:getId() == incident.vehicleId then extensions.crashSceneCommand.draw(incident.scene, vehicle, clock) end
+  if not vehicle or vehicle:getId() ~= incident.vehicleId then return end
+  extensions.crashSceneCommand.draw(incident.scene, vehicle, clock, incident.aiTasks, incident.patients)
 end
 
 function M.requestTotalLossTow(value)
   local data = object(value)
   if inReplay() or not incident or not incident.dispatched or playerId() ~= incident.vehicleId or
       data.incidentId ~= incident.id or data.vehicleId ~= incident.vehicleId then return end
-  if not incident.units.tow then
-    incident.units.tow = {label = 'Tow 1', status = 'responding', message = 'Finding staging space'}
-    say('Dispatch', 'Flatbed requested. The insurer marked the vehicle a total loss.')
-    emit()
-  end
+  if incident.totalLoss then return end
+  incident.totalLoss = true
+  queueVehicleRecovery()
+  emit()
 end
 
 function M.clearNearbyTraffic()
@@ -876,6 +1042,9 @@ function M.conclude(value)
       not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The scene is no longer available.' end
   local blocked = sceneClosureBlock()
   if blocked then return blocked end
+  if data.disposition and data.disposition ~= vehicleDisposition() then
+    return 'The vehicle disposition changed. Review the updated outcome.'
+  end
   if not spawn or not spawn.safeTeleport or (career_career and career_career.isActive()) then
     return 'Vehicle recovery from this panel is available in Freeroam.'
   end

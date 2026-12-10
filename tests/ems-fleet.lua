@@ -75,10 +75,11 @@ gameplay_traffic_trafficUtils={
   finalizeSpawnPoint=function(pos,heading) return pos,heading end
 }
 local count=10
-local models={}
+local models, plates={}, {}
 core_vehicles = {spawnNewVehicle=function(model,opt)
   count=count+1
   models[count]=model
+  plates[count]=opt.licenseText
   assert(opt.autoEnterVehicle==false and opt.safeSpawn and opt.centeredPosition)
   local distance = opt.pos:distance(subject.pos)
   assert(distance >= 11 and distance <= 72)
@@ -133,3 +134,25 @@ for key in pairs(units) do units[key]={status='responding'} end
 for time=0,24 do module.step(fleet,units,time,false) end
 assert(next(fleet.vehicles)==nil and units.ems.status=='unavailable')
 print('Fleet passed direct staging, parking validation, selective traffic clearing, cleanup, and open- and blocked-ground checks.')
+
+sealed = false
+fleet = module.begin(subject, 'mutual-aid')
+units = {
+  police2 = {status='responding', order=2, plate='POLICE 2', role='police', arrivalDue=6},
+  countyEms = {status='responding', order=7, plate='CNTY M3', role='ems', arrivalDue=45}
+}
+module.step(fleet, units, 5, false)
+assert(not next(fleet.vehicles))
+module.step(fleet, units, 6, false)
+assert(fleet.vehicles.police2 and not fleet.vehicles.countyEms)
+assert(plates[fleet.vehicles.police2.id]=='POLICE 2')
+module.step(fleet, units, 7, false)
+assert(units.police2.status=='on_scene')
+module.step(fleet, units, 44, false)
+assert(not fleet.vehicles.countyEms)
+module.step(fleet, units, 45, false)
+assert(models[fleet.vehicles.countyEms.id]=='van' and plates[fleet.vehicles.countyEms.id]=='CNTY M3')
+assert(units.countyEms.status=='responding')
+module.step(fleet, units, 46, false)
+assert(units.countyEms.status=='on_scene')
+module.finish(fleet)

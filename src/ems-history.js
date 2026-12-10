@@ -89,7 +89,7 @@
           access: response.scene && response.scene.openDoors || {},
           units: Object.keys(response.units || {}).map(function (id) {
             var unit = response.units[id];
-            return { label: unit.label, status: unit.status, arrived: unit.arrivedAt };
+            return { label: unit.label, status: unit.status, arrived: unit.arrivedAt, department: unit.department };
           }),
           log: (response.log || []).slice(-48).map(function (entry) {
             return { time: entry.time, speaker: entry.speaker, text: entry.text };
@@ -128,7 +128,8 @@
       scope.closeCrashHistory = function () { ems.historyOpen = false; };
       scope.historyMatches = function (record) {
         var query = String(ems.history.query || '').trim().toLowerCase();
-        return !query || [record.vehicle, record.location, record.status, record.vehicleData && record.vehicleData.config]
+        return !query || [record.vehicle, record.location, record.status, scope.emsDispositionLabel(record.vehicleDisposition),
+          record.vehicleData && record.vehicleData.config]
           .join(' ').toLowerCase().includes(query);
       };
       scope.selectCrashRecord = function (record) {
@@ -147,6 +148,9 @@
         scope.emsClose();
         scope.runInjuryReplay('watch', record.replay);
       };
+      scope.emsDispositionLabel = function (outcome) {
+        return {impound: 'Impounded', tow: 'Towed for total loss', reset: 'Reset on scene'}[outcome];
+      };
       scope.concludeEmsScene = function () {
         var response = scope.response;
         if (!response.atScene || response.closureBlock || response.scene && response.scene.tool || ems.concluding) return;
@@ -160,13 +164,16 @@
             ems.error = file === null ? 'The recording could not be saved. The scene is still open.' : 'The crash record could not be saved.';
             return;
           }
-          emsCommand('conclude', { incidentId: incident }, function (result) {
+          var disposition = response.vehicleDisposition || 'reset';
+          emsCommand('conclude', { incidentId: incident, disposition: disposition }, function (result) {
             if (staleInstance()) return;
             scope.$evalAsync(function () {
               ems.concluding = false;
               if (result === true) {
                 saveCrashHistory(sceneRecords.map(function (record) {
-                  return record.key === key ? Object.assign({}, record, { status: 'Concluded' }) : record;
+                  return record.key === key ? Object.assign({}, record, {
+                    status: 'Concluded', vehicleDisposition: disposition, totalLoss: response.totalLoss === true
+                  }) : record;
                 }));
                 ems.activeRecordKey = null;
                 rotateOccupantIdentities();

@@ -1,6 +1,6 @@
-local M = {version = 5}
+local M = {version = 6}
 
-local fleetOrder = {'police', 'ems', 'engine', 'ladder', 'tow', 'coroner'}
+local legacyOrder = {police = 1, ems = 2, engine = 3, ladder = 4, tow = 5, coroner = 6}
 local configurations = {
   police = {model = 'bastion', config = 'police_v8_awd_A', length = 3.2, width = 1.3, height = 1.8},
   ems = {model = 'van', config = 'ambulance', length = 3.8, width = 1.5, height = 3.0},
@@ -212,9 +212,8 @@ function M.clearTraffic(fleet, now)
 end
 
 function M.retry(fleet, units, vehicle)
-  for _, key in ipairs(fleetOrder) do
-    local unit = units[key]
-    if unit and unit.status == 'unavailable' then
+  for key, unit in pairs(units) do
+    if unit.status == 'unavailable' then
       removeUnit(fleet, fleet.vehicles[key])
       fleet.vehicles[key] = nil
       unit.status, unit.message, unit.retryAt, unit.waitStarted = 'responding', 'Finding staging space', nil, nil
@@ -226,8 +225,8 @@ function M.retry(fleet, units, vehicle)
   fleet.spots = nil
 end
 
-local function spawnUnit(fleet, key, order, now)
-  local config = configurations[key]
+local function spawnUnit(fleet, state, key, now)
+  local config = configurations[state.role or key]
   local checked = 0
   fleet.blockers = {}
   for _, spot in ipairs(fleet.spots) do
@@ -244,7 +243,7 @@ local function spawnUnit(fleet, key, order, now)
       else
         local options = {config = config.config, pos = ground, rot = quatFromDir(spot.direction, map.surfaceNormal(ground, 1)),
           autoEnterVehicle = false, centeredPosition = true, safeSpawn = true, removeWhenNoPositionFound = true,
-          licenseText = config.plate or ('RESP ' .. order)}
+          licenseText = state.plate or config.plate or ('RESP ' .. (state.order or legacyOrder[key] or 0))}
         local ok, vehicle = pcall(core_vehicles.spawnNewVehicle, config.model, options)
         if ok and vehicle then
           vehicle:setDynDataFieldbyName(tagField, 0, fleet.tag)
@@ -260,7 +259,7 @@ local function spawnUnit(fleet, key, order, now)
   end
 end
 
-local function dispatchNext(fleet, state, key, order, now)
+local function dispatchNext(fleet, state, key, now)
   if now < fleet.nextSpawn or now < (state.retryAt or 0) then return end
   fleet.nextSpawn = now + .75
   state.waitStarted = state.waitStarted or now
@@ -272,7 +271,7 @@ local function dispatchNext(fleet, state, key, order, now)
     end
     fleet.spots = stagingSpots(fleet)
   end
-  local newUnit = spawnUnit(fleet, key, order, now)
+  local newUnit = spawnUnit(fleet, state, key, now)
   if newUnit then
     fleet.vehicles[key] = newUnit
     state.message = 'Parking on scene'
@@ -293,17 +292,24 @@ function M.step(fleet, units, now, autoClear)
     moveTraffic(fleet, now, sweep)
   end
   local arrivals = {}
-  for order, key in ipairs(fleetOrder) do
+  local active = {}
+  for key, state in pairs(units) do
+    if state.status == 'responding' or state.status == 'on_scene' then active[#active + 1] = key end
+  end
+  table.sort(active, function(a, b)
+    return (units[a].order or legacyOrder[a] or 0) < (units[b].order or legacyOrder[b] or 0)
+  end)
+  for _, key in ipairs(active) do
     local state = units[key]
-    if state and state.status == 'responding' then
+    if state.status == 'responding' and now >= (state.arrivalDue or 0) then
       local responder = fleet.vehicles[key]
       if responder then
         if updateVehicle(fleet, responder, state, now) then arrivals[#arrivals + 1] = key end
         if not responder.id then fleet.vehicles[key] = nil end
       else
-        dispatchNext(fleet, state, key, order, now)
+        dispatchNext(fleet, state, key, now)
       end
-    elseif state and state.status == 'on_scene' then
+    elseif state.status == 'on_scene' then
       local vehicle = vehicleFor(fleet, fleet.vehicles[key])
       if not vehicle or not vehicle:getActive() or vehicle:getPosition():squaredDistance(fleet.scene) > sceneRadius ^ 2 then
         state.status, state.message = 'unavailable', 'Responder left the scene'

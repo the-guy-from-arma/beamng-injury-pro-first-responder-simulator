@@ -942,7 +942,36 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   padding: 12px 25px;
   background: #111821;
   border-bottom: 1px solid var(--ems-line);
+  max-height: 156px;
+  overflow-y: auto;
 }
+.injury-ems-ai-care {
+  display: flex;
+  gap: 8px;
+  padding: 8px 25px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ems-line);
+}
+.injury-ems-ai-care button {
+  display: grid;
+  gap: 3px;
+  min-width: min(240px, 70vw);
+  max-width: 340px;
+  padding: 8px 11px;
+  border: 1px solid #426071;
+  border-radius: 8px;
+  background: #162630;
+  color: var(--ems-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.injury-ems-ai-care button:hover { border-color: #88cdd0; }
+.injury-ems-ai-care span, .injury-command-ai p { color: #9ae1de; font-size: 11px; }
+.injury-ems-ai-care small { color: var(--ems-muted); }
+.injury-ems-ai-care progress { width: 100%; height: 5px; accent-color: #88cdd0; }
+.injury-command-ai p { margin: 6px 0; }
+.injury-command-ai b { margin-right: 5px; color: var(--ems-text); }
 .injury-ems-unit {
   display: flex;
   gap: 9px;
@@ -1879,6 +1908,8 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
 .injury-dispatch-assignment, .injury-dispatch-assigned { padding: 12px 0; border-bottom: 1px solid var(--ems-line); }
 .injury-command-desk :is(.injury-dispatch-assignment, .injury-dispatch-assigned) h3 { margin-bottom: 7px; }
 .injury-dispatch-units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.injury-dispatch-mutual { margin-top: 7px; border-top: 1px solid var(--ems-line); }
+.injury-dispatch-mutual summary { padding: 8px 2px; color: var(--ems-accent); cursor: pointer; font-weight: 650; }
 .injury-dispatch-unit:only-child { grid-column: 1 / -1; }
 .injury-command-desk .injury-dispatch-unit {
   display: grid;

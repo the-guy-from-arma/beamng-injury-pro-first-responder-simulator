@@ -151,8 +151,8 @@
         return Math.floor(value / 60) + ':' + ('0' + value % 60).slice(-2);
       };
       scope.emsSeatCodes = { driver: 'D', frontRight: 'FP', rearLeft: 'RL', rearRight: 'RR' };
-      scope.emsProgress = function () {
-        var task = scope.response.task;
+      scope.emsProgress = function (task) {
+        task = task || scope.response.task;
         if (!task || task.endsAt <= task.startedAt) return 0;
         var elapsed = task.awaitingChoice ? task.steps[task.step - 1].at : scope.response.clock - task.startedAt;
         var progress = elapsed / (task.endsAt - task.startedAt);
@@ -160,8 +160,28 @@
       };
       scope.emsUnitText = function (unit) {
         if (unit.status === 'dispatching') return 'Dispatch in ' + scope.emsTime(unit.dispatchAt - scope.response.clock);
+        if (unit.status === 'responding' && unit.arrivalDue > scope.response.clock) {
+          return 'En route · ' + scope.emsTime(Math.ceil(unit.arrivalDue - scope.response.clock));
+        }
         if (unit.status === 'responding' && Number.isFinite(unit.distance)) return unit.message + ' · ' + unit.distance + ' m';
         return unit.message;
+      };
+      scope.emsUnitRole = function (key) {
+        var unit = scope.response.units && scope.response.units[key];
+        return unit && unit.role || key;
+      };
+      scope.emsRosterKeys = function () {
+        var units = scope.response.units || {};
+        return (scope.response.unitRoster || []).map(function (spec) { return spec.key; }).filter(function (key) {
+          return units[key] && units[key].status !== 'available' && units[key].status !== 'locked';
+        });
+      };
+      scope.emsAiCare = function () {
+        var tasks = scope.response.aiTasks || {};
+        return Object.keys(tasks).map(function (medic) { return tasks[medic]; });
+      };
+      scope.emsAiTask = function (key) {
+        return scope.emsAiCare().find(function (task) { return task.key === key; });
       };
 
       scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; };
@@ -377,9 +397,9 @@
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
-          "local oldFleet = fleet and fleet.version ~= 5",
-          "local oldScene = scene and scene.version ~= 7",
-          "if response and (response.version ~= 32 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "local oldFleet = fleet and fleet.version ~= 6",
+          "local oldScene = scene and scene.version ~= 8",
+          "if response and (response.version ~= 33 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

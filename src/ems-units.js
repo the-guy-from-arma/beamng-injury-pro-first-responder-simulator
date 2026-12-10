@@ -96,10 +96,12 @@
       scope.$on('BeamNGInjuryReportVehicle', updateCitationVehicle);
 
       scope.emsSelectUnit = function (key) {
-        if (!scope.response.units || !scope.response.units[key] || !unitQuestions[key]) return;
+        var unit = scope.response.units && scope.response.units[key];
+        var role = unit && (unit.role || key);
+        if (!unit || !unitQuestions[role]) return;
         ems.unit = key;
         ems.unitForms[key] = ems.unitForms[key] || { answers: {}, notes: '' };
-        if (key === 'police') {
+        if (role === 'police') {
           populateOccupantIdentities();
           requestReportVehicle();
         }
@@ -168,13 +170,14 @@
       scope.emsIssueCitation = function () {
         var draft = ems.citation;
         var response = scope.response;
-        var police = response.units && response.units.police;
-        if (!response.active || !police || police.status !== 'on_scene' || !draft.driver.trim() || !draft.items.length) return;
+        var police = response.units && response.units[ems.unit];
+        if (!response.active || !police || (police.role || ems.unit) !== 'police' ||
+            police.status !== 'on_scene' || !draft.driver.trim() || !draft.items.length) return;
         var stamp = Date.now();
         var record = {
           id: 'C-' + stamp + '-' + citations.length, issuedAt: stamp, location: response.location, incident: response.recordKey,
           driver: draft.driver.trim(), subject: draft.subject && draft.subject.person, vehicle: draft.vehicle.trim(), items: draft.items.slice(),
-          notes: ems.unitForms.police && ems.unitForms.police.notes || '',
+          unit: police.label, notes: ems.unitForms[ems.unit] && ems.unitForms[ems.unit].notes || '',
           total: scope.emsCitationTotal(draft.items)
         };
         citations.unshift(record);

@@ -1,4 +1,6 @@
 {
+  "scene_dispatch_ack": "Copy. Unit en route.",
+  "scene_dispatch_arrival": "Unit on scene.",
   "scene_engine_responding": "Engine One responding.",
   "scene_ladder_responding": "Ladder One responding.",
   "scene_medic_responding": "Medic One en route.",

@@ -27,7 +27,7 @@
       </dl>
     </section>
     <div class="injury-ems-access" ng-if="response.active">
-      <div class="injury-ems-unit-mini" ng-repeat="key in ['police', 'ems', 'engine', 'ladder'] track by key">
+      <div class="injury-ems-unit-mini" ng-repeat="key in emsRosterKeys() track by key">
         <span>{{ response.units[key].label }}</span><b>{{ emsUnitText(response.units[key]) }}</b>
       </div>
       <div class="injury-ems-mini-actions">

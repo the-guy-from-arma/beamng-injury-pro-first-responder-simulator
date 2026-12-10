@@ -32,6 +32,14 @@ Once Medic 1 is on scene, assess a patient and connect the monitor. Pulse, respi
 
 In a simulated cardiac arrest, use **Start CPR**, assign ventilation, and tap **Compress** to the visual rhythm. The game evaluates the rhythm, ventilation, and remaining blood volume during the pulse recheck. A returning pulse can deteriorate again if the underlying injuries persist. The in-game workflow is modeled for gameplay. [American Heart Association adult basic life support](https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/adult-basic-life-support)
 
+## Additional units and vehicle disposition
+
+Select each responder in **Dispatch Center**. Medic 2 and Police 2 are available locally alongside Medic 1, Police 1, Engine 1, and Ladder 1. Expand **Mutual aid** for County Medic 3, Sheriff 1, or County Engine 2. These county units have 45, 55, and 70 seconds of simulated travel before they can stage. Each dispatch group still gets one en-route call and one arrival call.
+
+The first medic on scene handles player-directed care. Additional medics assess and treat different passengers while you work. The treatment window and Game Master show each AI medic’s current action. Completed care and hospital handoffs appear in the patient chart with the medic’s callsign.
+
+Scene closure records **Impounded** for a driver fatality, **Towed for total loss** for an insurer write-off with a surviving driver, or **Reset on scene** otherwise. If a vehicle meets both recovery conditions, the archive records the impound and the insurance total loss. A flatbed stages for either impound or a write-off. Concluding any outcome resets the player vehicle in Freeroam.
+
 ## Crash report and estimates
 
 Open **Full report** for the occupant dashboard, medical bills, collision assessment, repair estimate and crash reconstruction. The insurer examples use an unused $1,955 health deductible, 20% coinsurance and a $6,500 out-of-pocket cap for each occupant.

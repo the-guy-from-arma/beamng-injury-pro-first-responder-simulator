@@ -10,6 +10,7 @@
         unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1', coroner: 'Coroner 1'},
         unitDuties: {police: 'Secure the scene', engine: 'Vehicle stabilization and extrication',
           ladder: 'Fire and rescue support', ems: 'Assess and treat occupants', coroner: 'Document and receive the deceased'},
+        unitRoster: {},
         selectedUnits: {police: true, engine: true, ladder: true, ems: true}
       };
       var commandCanvasFrame;
@@ -118,10 +119,15 @@
         command.dispatching = false;
       }
 
-      scope.dispatchAvailableUnits = function () {
+      scope.dispatchUnit = function (key) {
+        return command.unitRoster[key] || {label: command.unitNames[key], role: key};
+      };
+
+      scope.dispatchAvailableUnits = function (group) {
         var units = scope.response.units || {};
         return command.unitKeys.filter(function (key) {
-          if (key === 'tow') return false;
+          var unit = scope.dispatchUnit(key);
+          if (key === 'tow' || (group === 'mutual' && !unit.department) || (group === 'local' && unit.department)) return false;
           return units[key] ? units[key].status === 'available' : key !== 'coroner';
         });
       };
@@ -134,13 +140,26 @@
       };
 
       scope.pendingDispatchUnits = function () {
-        return scope.dispatchAvailableUnits().filter(function (key) {
-          return command.selectedUnits[key] || scope.dispatchUnitRequired(key);
-        });
+        var available = scope.dispatchAvailableUnits();
+        var selected = available.filter(function (key) { return command.selectedUnits[key]; });
+        var required = requiredDispatchMedic(available, selected);
+        return required ? selected.concat(required) : selected;
       };
 
+      function requiredDispatchMedic(available, selected) {
+        if (typeof scope.injuryFatalityLocked !== 'function' || !scope.injuryFatalityLocked()) return;
+        var units = scope.response.units || {};
+        var isMedic = function (key) { return scope.dispatchUnit(key).role === 'ems'; };
+        if (selected.some(isMedic) || scope.dispatchAssignedUnits().some(function (key) {
+          return isMedic(key) && units[key].status !== 'unavailable';
+        })) return;
+        return available.find(isMedic);
+      }
+
       scope.dispatchUnitRequired = function (key) {
-        return key === 'ems' && typeof scope.injuryFatalityLocked === 'function' && scope.injuryFatalityLocked();
+        if (scope.dispatchUnit(key).role !== 'ems') return false;
+        var available = scope.dispatchAvailableUnits();
+        return key === requiredDispatchMedic(available, available.filter(function (id) { return command.selectedUnits[id]; }));
       };
 
       scope.toggleDispatchUnit = function (key) {
@@ -509,6 +528,13 @@
 
       scope.$on('CrashEmergencyResponse', function (event, data) {
         if (staleInstance() || !data) return;
+        if (Array.isArray(data.unitRoster) && command.rosterSource !== data.unitRoster.length) {
+          command.rosterSource = data.unitRoster.length;
+          command.unitKeys = data.unitRoster.map(function (unit) {
+            command.unitRoster[unit.key] = unit;
+            return unit.key;
+          });
+        }
         var changed = data.incidentId !== commandIncident;
         var newCrash = data.crash && data.incidentId !== crashSeen;
         if (newCrash) crashSeen = data.incidentId;

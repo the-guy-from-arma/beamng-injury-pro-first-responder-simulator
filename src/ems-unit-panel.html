@@ -5,7 +5,7 @@
             </header>
             <section class="injury-ems-assessment" ng-if="ems.unit === 'coroner'">
               <h4>Death investigation and transfer</h4>
-              <p ng-if="response.units.coroner.status === 'locked'">Medic 1 must assess and document a death before the coroner can be requested.</p>
+              <p ng-if="response.units.coroner.status === 'locked'">A medic must assess and document a death before the coroner can be requested.</p>
               <button type="button" class="injury-ems-button is-primary" ng-if="response.units.coroner.status === 'available'"
                 ng-disabled="ems.pending" ng-click="emsRequestCoroner()">Request Coroner 1</button>
               <p ng-if="response.units.coroner.status === 'on_scene' && !ems.coronerRoster.length">No deceased patients have been reported.</p>
@@ -34,7 +34,7 @@
             <div ng-if="ems.unit !== 'coroner'" ng-show="response.units[ems.unit].status === 'on_scene'">
               <section class="injury-ems-assessment">
                 <h4>Scene assessment</h4>
-                <fieldset class="injury-ems-choices" ng-repeat="question in ems.unitQuestions[ems.unit] track by question[0]">
+                <fieldset class="injury-ems-choices" ng-repeat="question in ems.unitQuestions[emsUnitRole(ems.unit)] track by question[0]">
                   <legend>{{ question[1] }}</legend>
                   <button type="button" class="injury-ems-button" ng-repeat="answer in question[2] track by answer"
                           ng-attr-aria-pressed="{{ ems.unitForms[ems.unit].answers[question[0]] === answer }}"
@@ -47,10 +47,10 @@
                 <p role="status" ng-if="ems.unitForms[ems.unit].dirty">Unsaved observations</p>
                 <p role="status" ng-if="ems.unitForms[ems.unit].saved && !ems.unitForms[ems.unit].dirty">Assessment logged at {{ emsTime(ems.unitForms[ems.unit].saved.time) }}.</p>
                 <ul class="injury-ems-completed" ng-if="ems.unitForms[ems.unit].saved">
-                  <li ng-repeat="question in ems.unitQuestions[ems.unit] track by question[0]" ng-if="ems.unitForms[ems.unit].saved.answers[question[0]]">{{ ems.unitForms[ems.unit].saved.answers[question[0]] }}</li>
+                  <li ng-repeat="question in ems.unitQuestions[emsUnitRole(ems.unit)] track by question[0]" ng-if="ems.unitForms[ems.unit].saved.answers[question[0]]">{{ ems.unitForms[ems.unit].saved.answers[question[0]] }}</li>
                 </ul>
               </section>
-              <section class="injury-ems-assessment" ng-if="ems.unit === 'police'">
+              <section class="injury-ems-assessment" ng-if="emsUnitRole(ems.unit) === 'police'">
                 <div class="injury-ems-section-heading"><h3>Police records</h3><span>CAD</span></div>
                 <fieldset class="injury-ems-choices injury-ems-identities">
                   <legend>Scene occupants</legend>
