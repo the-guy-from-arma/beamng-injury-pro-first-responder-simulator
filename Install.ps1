@@ -18,6 +18,8 @@ $backupFolder = Join-Path $userPath 'injury-effects-backup'
 $manifestPath = Join-Path $backupFolder 'install.json'
 $uiNames = @('app.js', 'app.html')
 $repairName = 'beamngInjuryRepair.lua'
+$passengerName = 'injuryPassengerModels.lua'
+$passengerAssetsName = 'injurypro-passengers.zip'
 $replayName = 'beamngInjuryReplay.lua'
 $responseName = 'crashEmergencyResponse.lua'
 $fleetName = 'crashEmergencyFleet.lua'
@@ -25,7 +27,7 @@ $sceneName = 'crashSceneCommand.lua'
 $sceneCameraName = 'injurySceneCamera.lua'
 $captureName = 'crashInjuryProCapture.lua'
 $captureRelative = "lua/vehicle/extensions/auto/$captureName"
-$luaNames = @($repairName, $replayName, $responseName, $fleetName, $sceneName, $sceneCameraName)
+$luaNames = @($repairName, $passengerName, $replayName, $responseName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = @{
@@ -48,6 +50,8 @@ $destinations = @{
     'app.js' = Join-Path $appFolder 'app.js'
     'app.html' = Join-Path $appFolder 'app.html'
     $repairName = Join-Path $userPath "lua/ge/extensions/$repairName"
+    $passengerName = Join-Path $userPath "lua/ge/extensions/$passengerName"
+    $passengerAssetsName = Join-Path $userPath "mods/$passengerAssetsName"
     $replayName = Join-Path $userPath "lua/ge/extensions/$replayName"
     $responseName = Join-Path $userPath "lua/ge/extensions/$responseName"
     $fleetName = Join-Path $userPath "lua/ge/extensions/$fleetName"
@@ -132,7 +136,7 @@ function New-InjuryTone([bool] $Dispatch) {
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $manifestPath)) { throw 'No Injury Effects installation backup was found.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    $installedNames = @(($names + $captureName + $brandName + $knownVoiceFiles + $generatedAudioNames) | Where-Object { $manifest.files.$_ })
+    $installedNames = @(($names + $captureName + $brandName + $passengerAssetsName + $knownVoiceFiles + $generatedAudioNames) | Where-Object { $manifest.files.$_ })
     foreach ($name in $installedNames) {
         $path = $destinations[$name]
         $file = $manifest.files.$name
@@ -259,6 +263,7 @@ try {
 }
 $assets = $audio.Clone()
 $assets[$brandName] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src/$brandName"))
+$assets[$passengerAssetsName] = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src/$passengerAssetsName"))
 foreach ($name in $assets.Keys) {
     if (Test-Path -LiteralPath $destinations[$name]) { throw "A managed asset already exists at $($destinations[$name])." }
     $manifest.files[$name] = @{ wasLoose = $false }

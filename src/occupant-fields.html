@@ -16,6 +16,8 @@
                  ng-change="injuryEffectsSaveOccupant(seat.key, 'massKg')"
                  ng-blur="injuryEffectsRestoreOccupantInput(seat.key, 'massKg')">
         </div>
+        <label><input type="checkbox" ng-model="injuryPassengerVisuals" ng-change="saveInjuryPassengerVisuals()">
+          Show realistic adult passengers</label>
         <p ng-if="!injuryEffectsQueuedOccupants">Changes apply to the next crash.</p>
         <p ng-if="injuryEffectsQueuedOccupants" role="status">Changes saved. Reset the vehicle to apply them after this incident.</p>
       </section>

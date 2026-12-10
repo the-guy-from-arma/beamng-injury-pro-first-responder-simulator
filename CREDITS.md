@@ -1,6 +1,7 @@
 # Credits and references
 
 - The ThunderLink badge and interface palette come from ThunderLink Cloud's community branding.
+- The bundled seated passenger models and texture atlas are adapted CC0 graphics from MakeHuman Community and OpenRCsimulator. [Passenger model sources and license](tools/passenger-assets-LICENSES.txt)
 
 - **Pityxa** created Injury Mod for BeamNG.drive. Install the original mod from the BeamNG Repository. Its source, artwork, archives, and proprietary assets are separate from this companion repository. [Injury Mod](https://www.beamng.com/resources/injury-mod.39155/)
 - **Keijiro Takahashi's BloodFx** is a reference for procedural splatter silhouettes and wet highlights. [BloodFx](https://github.com/keijiro/BloodFx)

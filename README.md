@@ -40,7 +40,9 @@ Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, includin
 
 Repair and vehicle reset clear the active injury simulation, cached occupant report, injury effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
 
-Occupied passenger seats use native BeamNG occupants on vehicles with compatible seat definitions and occupant mesh parts. The injury simulation also supports virtual passengers on vehicles without those parts. The passenger model uses BeamNG’s standard appearance and the configured seat weight. [MakeHuman MPFB2](https://github.com/makehumancommunity/mpfb2) is a source for future vehicle-specific character meshes. [MPFB2 asset license](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md)
+Enable passenger seats in **Occupants** to show the bundled seated adults in the front passenger and rear positions. Use **Show realistic adult passengers** in the same panel to switch between the bundled graphics and BeamNG's standard appearance. The bundled models are fitted to native occupant seats and the Spadie Civic Sport Touring's older seat geometry. Native occupants carry the configured passenger weight where BeamNG provides native seats. Younger profiles use the standard occupant appearance where available.
+
+The installer includes two clothed passenger models and their textures. The models follow the seat as the vehicle moves. Native replay playback and unsupported vehicle seats use BeamNG's standard presentation. [Passenger model credits and license](tools/passenger-assets-LICENSES.txt)
 
 ## Injury effects and telemetry
 

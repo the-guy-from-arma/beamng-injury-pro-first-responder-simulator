@@ -1,4 +1,4 @@
-local M = {version = 11}
+local M = {version = 12, dependencies = {'injuryPassengerModels'}}
 local safeTeleport, wrappedTeleport
 local captureExtension, captureOriginal, captureWrapped
 local captureHistory
@@ -26,7 +26,8 @@ end
 -- Only manage native dummy occupants that this extension placed itself.
 function M.syncPassengerModels(value)
   local seatSystem = gameplay_seatOccupants
-  local id = playerId()
+  local vehicle = getPlayerVehicle(0)
+  local id = vehicle and vehicle:getId()
   if not seatSystem or not seatSystem.getSeats or not seatSystem.setDummyOccupant or not id or
       (core_replay and core_replay.getState() == 'playback') then return end
   local ok, data = pcall(jsonDecode, value)
@@ -39,10 +40,15 @@ function M.syncPassengerModels(value)
     seats[seat.seatId] = seat
     if seat.isDriver then driverOnRight = seat.seatId == 'FR' end
   end
-  local desired = {}
+  local desired, modelSeats, profiles = {}, {}, {}
   local function add(key, seatId)
     local seat = seats[seatId]
-    local mass = tonumber(data.seats[key])
+    local profile = data.seats[key]
+    local mass = tonumber(type(profile) == 'table' and profile.mass or profile)
+    modelSeats[key] = seat
+    if mass then
+      profiles[key] = {age = type(profile) == 'table' and (tonumber(profile.age) or 35) or 35}
+    end
     if mass and seat and not seat.isDriver and seat.partPath then
       desired[seatId] = math.min(300, math.max(1, mass))
     end
@@ -66,6 +72,8 @@ function M.syncPassengerModels(value)
     end
   end
   visiblePassengers[id] = next(owned) and owned or nil
+  local models = extensions.injuryPassengerModels
+  if models then models.sync(vehicle, modelSeats, owned, profiles, data.realistic ~= false) end
 end
 
 local function resetVehicle(id, reason)
@@ -139,6 +147,8 @@ function M.reserveCrashRecordKey(id)
 end
 
 function M.onExtensionUnloaded()
+  local models = extensions.injuryPassengerModels
+  if models then models.clear() end
   M.stopFatalityTone()
   if gameplay_seatOccupants then
     for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end

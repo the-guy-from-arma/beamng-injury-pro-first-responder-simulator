@@ -5,6 +5,11 @@
       var emsSpeed = 0;
       var passengerModelSnapshot = '';
       var passengerModelAt = 0;
+      var passengerVisualsKey = 'beamngInjuryEffects.realisticPassengers';
+      scope.injuryPassengerVisuals = injuryEffectsApi.readPreference(injuryEffectsStorage, passengerVisualsKey, true) !== false;
+      scope.saveInjuryPassengerVisuals = function () {
+        injuryEffectsApi.savePreference(injuryEffectsStorage, passengerVisualsKey, scope.injuryPassengerVisuals === true);
+      };
       scope.response = { active: false, settings: { racingMode: false, autoGameMaster: true, delay: 0 } };
 
       function emsCommand(command, value, callback) {
@@ -92,9 +97,10 @@
         if (!emsApi || !emsApi.engineLua || scope.injuryReplayPlayback) return;
         var occupied = {};
         seats.forEach(function (seat) {
-          if (seat.key !== 'driver') occupied[seat.key] = activeOccupants[seat.key].massKg;
+          var profile = activeOccupants[seat.key];
+          if (seat.key !== 'driver' && profile) occupied[seat.key] = { mass: profile.massKg, age: profile.age };
         });
-        var payload = JSON.stringify({ id: Number(currentVehId), seats: occupied });
+        var payload = JSON.stringify({ id: Number(currentVehId), seats: occupied, realistic: scope.injuryPassengerVisuals });
         var now = Date.now();
         if (payload === passengerModelSnapshot && now - passengerModelAt < 2500) return;
         passengerModelSnapshot = payload;
