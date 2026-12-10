@@ -32,7 +32,7 @@ The dashboard displays **Total loss**, **Repairable under this policy**, or a st
 
 ### Dispatch and scene command
 
-In Freeroam, a qualifying impact in a third-person vehicle camera opens **Game Master** at a fixed, north-up overhead view. First-person crashes stay in the cockpit. A fatal crash there shows the **Fatality** screen and plays the death tone when enabled. Open **Dispatch Center**, select the units you want, and choose **Send selected units** to page them. The dispatch log tracks their response. You can return to **Game Master** and send more units later.
+In Freeroam, a qualifying impact in a third-person vehicle camera opens **Game Master** at a fixed, north-up overhead view. First-person crashes stay in the cockpit. A fatal crash there shows the **Fatality** screen and plays the death tone when enabled. Open **Dispatch Center**, check the occupants and injury counts, then select units and choose **Dispatch**. **Assigned units** tracks turnout, staging, and arrival. Open **Dispatch log** for radio updates or return to **Game Master** to manage the scene. **Patient care** appears after Medic 1 parks.
 
 Right-drag to turn and tilt the camera, middle-drag or Shift-right-drag to pan, and scroll to zoom. Select a cone, roadblock, or flare and click the ground to place it. Choose **Grab** and drag existing scene equipment to move it. Use **Q/E** or **Shift + scroll** to rotate an item. The scene map also supports click placement and arrow-key navigation. Cones and flares slow approaching ambient traffic on mapped roads. Roadblocks hold approaching traffic until the way is clear. **Clear nearby traffic** is available during setup.
 

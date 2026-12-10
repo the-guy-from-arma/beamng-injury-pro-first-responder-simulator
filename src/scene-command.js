@@ -8,6 +8,8 @@
           { key: 'RL', label: 'Rear left' }, { key: 'RR', label: 'Rear right' }],
         door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow', 'coroner'],
         unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1', coroner: 'Coroner 1'},
+        unitDuties: {police: 'Secure the scene', engine: 'Vehicle stabilization and extrication',
+          ladder: 'Fire and rescue support', ems: 'Assess and treat occupants', coroner: 'Document and receive the deceased'},
         selectedUnits: {police: true, engine: true, ladder: true, ems: true}
       };
       var commandCanvasFrame;
@@ -15,6 +17,7 @@
       var crashSeen;
       var commandMap;
       var commandRequest;
+      var dispatchRequest;
       var commandSequence = 0;
       var sceneGesture;
       var lastWorldUpdate = 0;
@@ -91,18 +94,53 @@
 
       scope.dispatchSceneUnits = function () {
         var units = scope.pendingDispatchUnits();
-        if (units.length) emsCommand('dispatch', {incidentId: scope.response.incidentId, units: units});
-      };
-
-      scope.pendingDispatchUnits = function () {
-        return command.unitKeys.filter(function (key) {
-          var unit = scope.response.units && scope.response.units[key];
-          return command.selectedUnits[key] && (!unit || unit.status === 'available');
+        if (!units.length || dispatchRequest) return;
+        var request = dispatchRequest = { incidentId: scope.response.incidentId };
+        command.dispatching = true;
+        command.error = '';
+        request.timeout = $timeout(function () {
+          clearDispatchRequest();
+          command.error = 'No response from dispatch. Check the unit status and try again.';
+        }, 5000);
+        emsCommand('dispatch', {incidentId: request.incidentId, units: units}, function (accepted) {
+          if (staleInstance()) return;
+          scope.$applyAsync(function () {
+            if (dispatchRequest !== request) return;
+            clearDispatchRequest();
+            if (accepted !== true) command.error = 'Dispatch could not assign those units. Check their current status.';
+          });
         });
       };
 
+      function clearDispatchRequest() {
+        if (dispatchRequest) $timeout.cancel(dispatchRequest.timeout);
+        dispatchRequest = null;
+        command.dispatching = false;
+      }
+
+      scope.dispatchAvailableUnits = function () {
+        var units = scope.response.units || {};
+        return command.unitKeys.filter(function (key) {
+          if (key === 'tow') return false;
+          return units[key] ? units[key].status === 'available' : key !== 'coroner';
+        });
+      };
+
+      scope.dispatchAssignedUnits = function () {
+        var units = scope.response.units || {};
+        return command.unitKeys.filter(function (key) {
+          return units[key] && units[key].status !== 'available' && units[key].status !== 'locked';
+        });
+      };
+
+      scope.pendingDispatchUnits = function () {
+        return scope.dispatchAvailableUnits().filter(function (key) { return command.selectedUnits[key]; });
+      };
+
       scope.toggleDispatchUnit = function (key) {
-        command.selectedUnits[key] = !command.selectedUnits[key];
+        if (!dispatchRequest && scope.dispatchAvailableUnits().indexOf(key) !== -1) {
+          command.selectedUnits[key] = !command.selectedUnits[key];
+        }
       };
 
       function viewParameters(view) {
@@ -467,11 +505,13 @@
         var newCrash = data.crash && data.incidentId !== crashSeen;
         if (newCrash) crashSeen = data.incidentId;
         if (changed) {
+          if (dispatchRequest && dispatchRequest.incidentId) clearDispatchRequest();
           commandIncident = data.incidentId;
           commandMap = null;
           command.item = null;
           command.catalog = [];
           command.catalogOpen = false;
+          command.dispatchLogOpen = false;
           releaseCommandRequest();
           command.panX = command.panY = 0;
           command.heading = command.tilt = 0;
@@ -479,8 +519,11 @@
           command.x = command.y = 0;
         }
         command.patientCount = Object.keys(data.patients || {}).length;
+        command.deceasedCount = Object.keys(data.patients || {}).filter(function (key) {
+          return data.patients[key].dead;
+        }).length;
         command.injuredCount = Object.keys(data.patients || {}).filter(function (key) {
-          return data.patients[key].injured || data.patients[key].dead;
+          return data.patients[key].injured && !data.patients[key].dead;
         }).length;
         if (!data.active && command.mode === 'scene') commandMode('');
         if ((!command.mode || newCrash) && data.scene && data.scene.view !== 'driver' && !scope.injuryReplayPlayback) {
@@ -512,7 +555,7 @@
             scope.rotateSceneSelection(event.key === 'q' ? -15 : 15);
           });
         }
-        if (event.key === 'Escape' && command.mode && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen &&
+        if (event.key === 'Escape' && command.mode && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen && !scope.responseSettingsOpen &&
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
           scope.$evalAsync(function () {
@@ -527,6 +570,7 @@
         worldEvents.forEach(function (name) { document.removeEventListener(name, sceneWorldEvent); });
         document.removeEventListener('keydown', commandEscape);
         releaseCommandRequest();
+        clearDispatchRequest();
         if (commandCanvasFrame) window.cancelAnimationFrame(commandCanvasFrame);
         appRootEl.classList.remove('injury-command-open');
       });

@@ -7,6 +7,7 @@ function mount() {
   const events = new Map();
   const listeners = new Map();
   const calls = [];
+  const dispatchCallbacks = [];
   const frames = new Map();
   let nextFrame = 0;
   let focused;
@@ -39,7 +40,10 @@ function mount() {
     ems: { options: { dispatchDesk: true } },
     emsSpeed: 0,
     staleInstance: () => false,
-    emsCommand: (name, data) => calls.push({ name, ...data }),
+    emsCommand: (name, data, callback) => {
+      calls.push({ name, ...data });
+      if (name === 'dispatch') dispatchCallbacks.push(callback);
+    },
     portalRoot: { querySelector: name => name === '.injury-command' ? panel : name === '.injury-gm-world' ? world : null },
     appRootEl: { classList: { toggle() {}, remove() {} } },
     window: {
@@ -52,6 +56,7 @@ function mount() {
   });
   return {
     scope, calls,
+    completeDispatch(value) { dispatchCallbacks.shift()(value); },
     publish() { events.get('CrashEmergencyResponse')(null, scope.response); },
     get focus() { return focused; },
     pulse(control, value, devName = 'xinput0') { events.get('RawInputChanged')(null, {devName, control, value}); },
@@ -113,6 +118,37 @@ test('Dispatch Center sends selected units and Game Master sends placement and g
   assert.equal(scope.sceneCommand.mode, '');
   publish();
   assert.equal(scope.sceneCommand.mode, '', 'Returning to the driver dismisses this incident’s dispatch popup');
+});
+
+test('the dispatch desk separates available and assigned units and locks an in-flight request', () => {
+  const { scope, calls, publish, completeDispatch } = mount();
+  scope.response.units = {
+    police: {status: 'available'}, engine: {status: 'on_scene'}, ladder: {status: 'unavailable'},
+    ems: {status: 'available'}, coroner: {status: 'locked'}, tow: {status: 'responding'}
+  };
+  scope.response.patients = {
+    driver: {injured: true}, frontRight: {injured: true, dead: true}, rearLeft: {injured: false}
+  };
+  publish();
+  assert.equal(scope.sceneCommand.injuredCount, 1);
+  assert.equal(scope.sceneCommand.deceasedCount, 1);
+  assert.equal(scope.dispatchAvailableUnits().join(','), 'police,ems');
+  assert.equal(scope.dispatchAssignedUnits().join(','), 'engine,ladder,tow');
+  scope.toggleDispatchUnit('coroner');
+  assert.equal(scope.pendingDispatchUnits().join(','), 'police,ems');
+  scope.dispatchSceneUnits();
+  scope.dispatchSceneUnits();
+  assert.equal(calls.filter(call => call.name === 'dispatch').length, 1);
+  assert.equal(scope.sceneCommand.dispatching, true);
+  completeDispatch(false);
+  assert.match(scope.sceneCommand.error, /could not assign/);
+  scope.response.units.coroner.status = 'available';
+  scope.toggleDispatchUnit('coroner');
+  scope.dispatchSceneUnits();
+  assert.equal(calls.at(-1).units.join(','), 'police,ems,coroner');
+  completeDispatch(true);
+  assert.equal(scope.sceneCommand.dispatching, false);
+  assert.equal(scope.sceneCommand.error, '');
 });
 
 test('an impact opens Game Master immediately without sending a dispatch request', () => {
