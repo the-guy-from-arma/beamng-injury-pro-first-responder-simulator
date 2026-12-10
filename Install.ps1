@@ -31,18 +31,7 @@ $captureRelative = "lua/vehicle/extensions/auto/$captureName"
 $luaNames = @($repairName, $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
-$voiceFiles = @{
-    'blueline_crash_one.wav' = 'YobbinCallouts Audio/CRIME_MOTOR_VEHICLE_ACCIDENT_01.wav'
-    'blueline_medical_request.wav' = 'CoastalCallouts/INCIDENTS/INCIDENT_MEDICAL_AID_REQUESTED_01.wav'
-    'blueline_officers_on_scene.wav' = 'UrbanCallouts/OFFICERS_ON_SCENE.wav'
-    'blueline_arrival_ack.wav' = 'BLK_HWYCallouts/BLK_OFFICER_ON_SCENE.wav'
-    'blueline_cad_ack.wav' = 'BLK_HWYCallouts/BLK_OFFICER_SCENE.wav'
-    'blueline_engine_turnout.wav' = 'BLK_HWYCallouts/BLK_COPY_10_4.wav'
-    'blueline_ladder_turnout.wav' = 'BLK_HWYCallouts/BLK_ROGER_THAT.wav'
-    'blueline_police_turnout.wav' = 'UrbanCallouts/IS_RESPONDING.wav'
-    'blueline_medic_turnout.wav' = 'BLK_HWYCallouts/BLK_AMB_ROUTE.wav'
-    'blueline_fatality_confirmed.wav' = 'CoastalCallouts/RESCUE_DETAIL/DETAIL_CIVILIAN_FATALITY_01.wav'
-}
+$voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/blueline-2.5.json') | ConvertFrom-Json -AsHashtable
 $knownVoiceFiles = @($voiceFiles.Keys) + @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
     'blueline_on_scene.wav', 'blueline_police.wav', 'blueline_responding.wav', 'blueline_arrival_confirmed.wav')
 $sceneVoiceLines = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'src/scene-voice.json') | ConvertFrom-Json -AsHashtable

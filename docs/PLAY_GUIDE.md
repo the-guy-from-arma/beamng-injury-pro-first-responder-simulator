@@ -4,6 +4,8 @@
 
 ## Occupant profiles
 
+The EMS mini menu shows a short condition for each occupied seat, such as **Fine**, **Concussed**, or **Critical**. Open **Full report → Occupants** for individual injury findings and live vital signs.
+
 Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, including tenths of a kilogram. The values are independent. When the vehicle has no active incident, the next crash uses the new values. Edits during an incident take effect after a vehicle reset. Age and weight are game inputs. Child-seat geometry and age-specific injury calibration depend on the upstream simulator.
 
 Repair and vehicle reset clear the active injury simulation, cached occupant report, injury effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.

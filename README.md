@@ -10,13 +10,13 @@ A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash int
 
 | In game | What you can do |
 | --- | --- |
-| **Occupants and cockpit effects** | Configure each seat’s age, weight, and restraints. See bundled seated adult passengers on supported vehicles. Control cockpit blackout, corner splatter, tinnitus, and fatality effects. The driving HUD shows speed, gear, RPM, temperatures, and fuel. |
+| **Occupants and cockpit effects** | Configure each seat’s age, weight, and restraints. Check each occupied seat’s condition in the mini menu. See bundled seated adult passengers on supported vehicles. Control cockpit blackout, corner splatter, tinnitus, and fatality effects. The driving HUD shows speed, gear, RPM, temperatures, and fuel. |
 | **Dispatch Center and Game Master** | Page police, medic, and fire crews. Work overhead with keyboard and mouse or an Xbox controller. Place, move, rotate, and duplicate traffic cones, flares, barriers, and signs. Clear nearby traffic and stabilize a vehicle for simulated or physical door extrication, depending on vehicle support. |
 | **Live patient care** | Assess occupants, interview responsive patients or witnesses, and choose bleeding control, breathing support, and limb stabilization. Hold the bleeding control during treatment. Watch simulated pulse, oxygen, blood pressure, breathing, and blood loss respond as the case progresses. Record field notes and hand off to a receiving hospital. |
 | **Police, coroner, and recovery** | Record scene observations and traffic citations against generated identities. Document deaths, stage a coroner van, and complete examination and custody records. Request a flatbed for a total loss and conclude the scene to recover the player vehicle. |
 | **Crash reconstruction and replay** | Step through impact pulses, direction, speed change, and measured deformation. Inspect the vehicle’s JBeam structure and review supported captures in BeamNG’s native replay player with camera, seek, speed, and frame controls. |
 | **Crash History and costs** | Reopen local incident records with vehicle and occupant details, treatment charts, coroner cases, and replay links. Compare simulated medical, collision, labor, insurance, and total-loss estimates. |
-| **Radio and accessibility** | Play matching dispatch, arrival, and fatality recordings from your local BlueLine pack. Read scene radio captions and adjust injury sounds and visual effects from the in-game settings. |
+| **Thunder Buddies Radio Comms** | Play matching dispatch, turnout, arrival, and fatality recordings from your local BlueLine pack. Read scene radio captions and adjust injury sounds and visual effects in game. [Radio Comms guide](radio/README.md) |
 
 ## In-game screenshots
 
@@ -50,11 +50,11 @@ Tested with BeamNG.drive 0.40.6 and Pityxa's Injury Mod 1.05. Install both befor
 
 The installer uses the Injury Mod already on your computer. It applies local UI and recorder overrides, installs the repair, replay, and emergency response extensions, and backs up existing loose overrides.
 
-### Optional local BlueLine voice
+### Thunder Buddies Radio Comms
 
 If you already have the BlueLine 2.5 callout pack, add `-BlueLineAudioFolder 'D:\path\to\BlueLine - 2.5 CALLOUT AUDIO'` when running the installer. For an existing companion install, follow the update steps below and pass the option during reinstall.
 
-Open **Audio settings** from the EMS panel or **Injury settings**. **BlueLine recordings** uses matching clips from your local pack for dispatch, turnout, arrival, and fatality calls. Other updates appear in the scene log and captions. **Generated voice fallback** is available when BlueLine is disabled and starts off by default. Preview dispatch, en route, arrival, or the death tone from this panel.
+Open **Audio settings** from the EMS panel or **Injury settings**. Select **BlueLine Vibes recordings** to play matching calls from your local pack. Preview dispatch, en route, arrival, or the death tone from this panel. **Generated voice fallback** is available when BlueLine is disabled and starts off by default. [Clip list and local ZIP exporter](radio/README.md)
 
 ## Update
 

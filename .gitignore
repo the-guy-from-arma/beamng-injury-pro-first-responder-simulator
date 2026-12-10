@@ -1,3 +1,4 @@
 injury-effects-backup/
 *.zip
 *.log
+radio/**/*.wav

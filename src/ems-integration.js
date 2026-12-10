@@ -11,6 +11,9 @@
         injuryEffectsApi.savePreference(injuryEffectsStorage, passengerVisualsKey, scope.injuryPassengerVisuals === true);
       };
       scope.response = { active: false, settings: { racingMode: false, autoGameMaster: true, delay: 0 } };
+      scope.emsSeatCondition = function (seat) {
+        return seat.dead ? 'Deceased' : (shortStateText(seat.stateText) || 'Fine');
+      };
       scope.responseCountdownUnits = function () {
         var units = scope.response.units || {};
         return Object.keys(units).filter(function (key) {

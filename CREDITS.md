@@ -1,6 +1,7 @@
 # Credits and references
 
 - The Thunder Buddies badge and interface palette come from ThunderLink Cloud's community branding. The cover and gallery use captures from BeamNG.drive test scenes.
+- Thunder Buddies Radio Comms imports compatible local recordings from BlueLine Vibes’ 2.5 callout audio. [Audio credits and source folders](radio/README.md#audio-credits)
 - The bundled seated passenger models and texture atlas are adapted CC0 graphics from MakeHuman Community and OpenRCsimulator. [Passenger model sources and license](tools/passenger-assets-LICENSES.txt)
 
 - **Pityxa** created Injury Mod for BeamNG.drive. Install the original mod from the BeamNG Repository. Its source, artwork, archives, and proprietary assets are separate from this companion repository. [Injury Mod](https://www.beamng.com/resources/injury-mod.39155/)

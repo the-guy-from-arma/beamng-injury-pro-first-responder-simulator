@@ -729,11 +729,15 @@
   font-family: "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif;
 }
 .injury-ems-mini {
+  min-height: 0;
   margin: 8px 0;
   padding: 12px;
   background: var(--ems-panel);
   border: 1px solid var(--ems-line);
   border-radius: 10px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
 }
 .injury-ems-mini header, .injury-ems-unit-mini {
   display: flex;
@@ -754,6 +758,14 @@
   margin: 8px 0 0;
 }
 .injury-ems-options { flex-direction: column; }
+.injury-ems-occupants { border-top: 1px solid var(--ems-line); margin-top: 10px; padding-top: 8px; }
+.injury-ems-occupants h3 { margin: 0 0 4px; font-size: 12px; }
+.injury-ems-occupants dl { display: grid; gap: 3px; margin: 0; font-size: 12px; }
+.injury-ems-occupants dl > div { display: flex; justify-content: space-between; gap: 8px; min-height: 19px; }
+.injury-ems-occupants dt { color: var(--ems-muted); }
+.injury-ems-occupants dd { margin: 0; color: var(--ems-accent); font-weight: 650; text-align: right; }
+.injury-ems-occupants dd.is-fine { color: var(--ems-scene); }
+.injury-ems-occupants dd.is-critical { color: #ffaca9; }
 .injury-ems-unit-mini { margin-top: 8px; }
 .injury-ems-access { border-top: 1px solid var(--ems-line); margin-top: 10px; }
 .injury-ems-access .injury-ems-unit-mini { gap: 6px; }

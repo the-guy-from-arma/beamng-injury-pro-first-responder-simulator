@@ -15,6 +15,17 @@
       <button type="button" class="injury-ems-button" ng-if="toggleSeatPanel" ng-click="toggleSeatPanel()">Occupants</button>
       <button type="button" class="injury-ems-button" ng-if="toggleSettings" ng-click="toggleSettings()">Injury settings</button>
     </div>
+    <section class="injury-ems-occupants" ng-if="reportSeats.length" aria-label="Occupant conditions">
+      <h3>Occupant conditions</h3>
+      <dl>
+        <div ng-repeat="seat in reportSeats track by seat.key">
+          <dt>{{ seat.label }}</dt>
+          <dd ng-class="{ 'is-fine': emsSeatCondition(seat) === 'Fine', 'is-critical': seat.dead || seat.care.key === 'critical' }">
+            {{ emsSeatCondition(seat) }}
+          </dd>
+        </div>
+      </dl>
+    </section>
     <div class="injury-ems-access" ng-if="response.active">
       <div class="injury-ems-unit-mini" ng-repeat="key in ['police', 'ems', 'engine', 'ladder'] track by key">
         <span>{{ response.units[key].label }}</span><b>{{ emsUnitText(response.units[key]) }}</b>
