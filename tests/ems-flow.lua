@@ -52,6 +52,41 @@ assert(not occlusion.injuryProTreatment and occlusion.nativeMenu)
 ems.setTreatmentMapHidden(true)
 ems.onClientEndMission()
 assert(not occlusion.injuryProTreatment and occlusion.nativeMenu)
+local cursor = {shows = 0, cursorVisibility = false, mouseLocked = false}
+core_vehicleTriggers = {state = cursor}
+package.loaded['client/canvas'] = {
+  showCursor = function() cursor.shows = cursor.shows + 1; cursor.cursorVisibility = true; cursor.mouseLocked = false end
+}
+scenetree = {findObject = function(name)
+  assert(name == 'Canvas')
+  return {setCursorVisible = function(_, visible) cursor.cursorVisibility = visible end}
+end}
+ems.setMenuCursor('true')
+ems.onUpdate(0, 0)
+assert(cursor.cursorVisibility and cursor.shows == 1)
+ems.onUpdate(0, 0)
+assert(cursor.shows == 1, 'The cursor must not be forced every frame')
+cursor.mouseLocked = true
+ems.onMouseLocked(true)
+replayState = 'playback'
+ems.onUpdate(0, 0)
+assert(not cursor.mouseLocked and cursor.shows == 2, 'Replay controls must release mouse capture')
+replayState = 'inactive'
+ems.setMenuCursor('false')
+assert(not cursor.cursorVisibility, 'Return to the previous driving cursor visibility')
+ems.setMenuCursor(true)
+ems.onUpdate(0, 0)
+ems.onUiChangedState('menu')
+ems.onCursorVisibilityChanged(false)
+ems.onUpdate(0, 0)
+assert(cursor.shows == 3, 'The native pause menu owns the cursor')
+ems.onUiChangedState('play')
+ems.onUpdate(0, 0)
+assert(cursor.shows == 4)
+ems.onClientEndMission()
+ems.onMouseLocked(true)
+ems.onUpdate(0, 0)
+assert(cursor.shows == 4)
 local driver = {key = 'driver', injured = true, maxSeverity = 4, external = true, internal = true,
   distress = true, limb = true, critical = true, bleeding = 230, summary = 'Chest and leg injuries.',
   limbTarget = 'Broken right foot'}

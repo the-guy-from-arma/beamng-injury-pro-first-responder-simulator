@@ -16,7 +16,7 @@ A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash int
 | **Police, coroner, and recovery** | Record scene observations and traffic citations against generated identities. Document deaths, stage a coroner van, and complete examination and custody records. Request a flatbed for a total loss and conclude the scene to recover the player vehicle. |
 | **Crash reconstruction and replay** | Step through impact pulses, direction, speed change, and measured deformation. Inspect the vehicle’s JBeam structure and review supported captures in BeamNG’s native replay player with camera, seek, speed, and frame controls. |
 | **Crash History and costs** | Reopen local incident records with vehicle and occupant details, treatment charts, coroner cases, and replay links. Compare simulated medical, collision, labor, insurance, and total-loss estimates. |
-| **Thunder Buddies Radio Comms** | Play matching dispatch, turnout, arrival, and fatality recordings from your local BlueLine pack. Read scene radio captions and adjust injury sounds and visual effects in game. [Radio Comms guide](radio/README.md) |
+| **ThunderLink Radio** | Play matching dispatch, turnout, arrival, and fatality recordings from your local callout audio folder. Read scene radio captions and adjust injury sounds and visual effects in game. [ThunderLink Radio guide](radio/README.md) |
 
 ## In-game screenshots
 
@@ -50,11 +50,11 @@ Tested with BeamNG.drive 0.40.6 and Pityxa's Injury Mod 1.05. Install both befor
 
 The installer uses the Injury Mod already on your computer. It applies local UI and recorder overrides, installs the repair, replay, and emergency response extensions, and backs up existing loose overrides.
 
-### Thunder Buddies Radio Comms
+### ThunderLink Radio
 
-If you already have the BlueLine 2.5 callout pack, add `-BlueLineAudioFolder 'D:\path\to\BlueLine - 2.5 CALLOUT AUDIO'` when running the installer. For an existing companion install, follow the update steps below and pass the option during reinstall.
+If you have the recordings listed in the [ThunderLink Radio guide](radio/README.md), add `-RadioAudioFolder 'D:\path\to\callout-audio'` when running the installer. For an existing companion install, follow the update steps below and pass the option during reinstall.
 
-Open **Audio settings** from the EMS panel or **Injury settings**. Select **BlueLine Vibes recordings** to play matching calls from your local pack. Preview dispatch, en route, arrival, or the death tone from this panel. **Generated voice fallback** is available when BlueLine is disabled and starts off by default. [Clip list and local ZIP exporter](radio/README.md)
+Open **Audio settings** from the EMS panel or **Injury settings**. Select **ThunderLink recordings** to play matching calls from your local pack. Preview dispatch, en route, arrival, or the death tone from this panel. **Generated voice fallback** is available when ThunderLink recordings are disabled and starts off by default. [Clip list and local ZIP exporter](radio/README.md)
 
 ## Update
 

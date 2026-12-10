@@ -207,6 +207,6 @@
         </div>
       </div>
     </div>
-    <p class="injury-command-radio" ng-if="blueLineNow"><b>{{ emsAudio.hasBlueLine && emsAudio.blueLine ? 'BlueLine' : 'Scanner' }}</b> {{ blueLineNow }}</p>
+    <p class="injury-command-radio" ng-if="radioNow"><b>{{ emsAudio.hasThunderLink && emsAudio.thunderLink ? 'ThunderLink' : 'Scanner' }}</b> {{ radioNow }}</p>
     <p class="injury-command-error" ng-if="sceneCommand.mode !== 'dispatch' && sceneCommand.error" role="status">{{ sceneCommand.error }}</p>
   </section>

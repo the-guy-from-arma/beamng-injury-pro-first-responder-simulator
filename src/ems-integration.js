@@ -175,6 +175,19 @@
         emsCommand('setTreatmentMapHidden', hidden);
       }
       scope.$watch(scope.emsTreatmentVisible, setTreatmentMapHidden);
+      var menuCursorActive = false;
+      function setInjuryMenuCursor(active) {
+        if (active === menuCursorActive) return;
+        menuCursorActive = active;
+        emsCommand('setMenuCursor', active);
+      }
+      scope.$watch(function () {
+        if (staleInstance() || scope.injuryEffectsInGame === false) return false;
+        return !!(scope.fullscreen || scope.settingsOpen || scope.seatPanelOpen || scope.responseSettingsOpen ||
+          ems.historyOpen || scope.emsTreatmentVisible() || (scope.sceneCommand && scope.sceneCommand.mode) ||
+          (scope.injuryReplay && scope.injuryReplay.mini) ||
+          (scope.injuryFatalityVisible && scope.injuryFatalityVisible()));
+      }, setInjuryMenuCursor);
       scope.emsOpen = function () {
         if (!scope.response.active || !scope.response.atScene || scope.injuryReplayPlayback) return;
         ems.previousFocus = document.activeElement;
@@ -338,6 +351,7 @@
       window.addEventListener('blur', releaseCareContact);
       var emsTimer = $interval(sendEmsSnapshot, 500);
       scope.$on('$destroy', function () {
+        setInjuryMenuCursor(false);
         setTreatmentMapHidden(false);
         releaseCareContact();
         document.removeEventListener('keydown', emsKeyboard);
@@ -351,7 +365,7 @@
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
           "local oldFleet = fleet and fleet.version ~= 5",
           "local oldScene = scene and scene.version ~= 7",
-          "if response and (response.version ~= 30 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 31 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

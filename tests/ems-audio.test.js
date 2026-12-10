@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 
-function audioInterface(blueLine = true, requireGesture = false, emsClips = []) {
+function audioInterface(thunderLink = true, requireGesture = false, emsClips = [], preferences = {}) {
   const listeners = new Map();
   const sounds = [];
   const nativeCalls = [];
@@ -16,12 +16,15 @@ function audioInterface(blueLine = true, requireGesture = false, emsClips = []) 
     $watchGroup: (_, fn) => { updateFatality = fn; }
   };
   const code = readFileSync(require.resolve('../src/ems-audio.js'), 'utf8')
-    .replace('__HAS_BLUELINE__', String(blueLine)).replace('__HAS_SCENE_VOICE__', 'true')
-    .replace('__BLUELINE_EMS_CLIPS__', JSON.stringify(emsClips));
+    .replace('__HAS_THUNDERLINK__', String(thunderLink)).replace('__HAS_SCENE_VOICE__', 'true')
+    .replace('__THUNDERLINK_EMS_CLIPS__', JSON.stringify(emsClips));
   runInNewContext(code, {
     scope,
     injuryEffectsStorage: {},
-    injuryEffectsApi: { readPreference: (_, key, fallback) => fallback },
+    injuryEffectsApi: {
+      readPreference: (_, key, fallback) => preferences[key] ?? fallback,
+      savePreference: (_, key, value) => { preferences[key] = value; }
+    },
     staleInstance: () => false,
     stopRingingTone() {},
     window: { bngApi: {
@@ -55,7 +58,7 @@ function audioInterface(blueLine = true, requireGesture = false, emsClips = []) 
   return { scope, sounds, send, fatality, updateFatality, nativeCalls };
 }
 
-test('independent turnout calls use the corresponding original BlueLine recording', () => {
+test('independent turnout calls play the corresponding ThunderLink recording', () => {
   const { scope, sounds, send } = audioInterface();
   const units = ['engine', 'police', 'ladder', 'ems'];
   for (const unit of units) send(unit, 'responding', 'scene_' + unit + '_responding');
@@ -64,17 +67,17 @@ test('independent turnout calls use the corresponding original BlueLine recordin
   const calls = ['engine', 'police', 'ladder', 'medic'];
   calls.forEach((call, index) => {
     assert.equal(sounds.length, index + 1);
-    assert.equal(sounds[index].filename, 'blueline_' + call + '_turnout.wav');
-    assert.equal(scope.blueLineNow, units[index] + ' responding');
+    assert.equal(sounds[index].filename, 'thunderlink_' + call + '_turnout.wav');
+    assert.equal(scope.radioNow, units[index] + ' responding');
     sounds[index].onended();
   });
   assert.equal(sounds.length, 4);
 });
 
-test('EMS-only dispatch uses local BlueLine callouts when available', () => {
+test('EMS-only dispatch uses local ThunderLink callouts when available', () => {
   const calls = [
-    ['dispatch_ems_collision', 'blueline_ems_injured_civilian', 'blueline_crash_one'],
-    ['dispatch_ems_assistance', 'blueline_ems_medical_emergency', 'blueline_medical_request']
+    ['dispatch_ems_collision', 'thunderlink_ems_injured_civilian', 'thunderlink_crash_one'],
+    ['dispatch_ems_assistance', 'thunderlink_ems_medical_emergency', 'thunderlink_medical_request']
   ];
   for (const [event, recording, fallback] of calls) {
     for (const clips of [[recording], []]) {
@@ -89,16 +92,16 @@ test('EMS-only dispatch uses local BlueLine callouts when available', () => {
   }
 });
 
-test('the en route preview uses the same BlueLine clip as Medic 1 turnout', () => {
+test('the en route preview uses the same ThunderLink clip as Medic 1 turnout', () => {
   const { scope, sounds, send } = audioInterface();
   scope.previewEmsAudio('ems_responding');
-  assert.equal(sounds[0].filename, 'blueline_medic_turnout.wav');
+  assert.equal(sounds[0].filename, 'thunderlink_medic_turnout.wav');
   sounds[0].onended();
   send('ems', 'responding', 'scene_medic_responding');
   assert.equal(sounds[1].filename, sounds[0].filename);
 });
 
-test('generated turnout remains available for an installation without BlueLine', () => {
+test('generated turnout remains available for an installation without ThunderLink recordings', () => {
   const { scope, sounds, send } = audioInterface(false);
   send('engine', 'responding', 'scene_engine_responding');
   assert.equal(sounds.length, 0);
@@ -107,20 +110,36 @@ test('generated turnout remains available for an installation without BlueLine',
   assert.equal(sounds[0].filename, 'scene_engine_responding.wav');
 });
 
-test('BlueLine mode keeps unmatched assessment dialogue out of the audio queue', () => {
+test('ThunderLink mode keeps unmatched assessment dialogue out of the audio queue', () => {
   const { scope, sounds, fatality } = audioInterface();
   scope.emsAudio.sceneVoice = true;
   fatality('assessment_detail', 'scene_assess_started');
   assert.equal(sounds.length, 0);
 });
 
+test('the radio rename retains user settings and saves them under the new name', () => {
+  const key = 'beamngInjuryEffects.emsAudio.v1';
+  const settings = { [key]: { blueLine: false, volume: 25 } };
+  const { scope, sounds, send } = audioInterface(true, false, [], settings);
+  assert.equal(scope.emsAudio.thunderLink, false);
+  assert.equal(scope.emsAudio.volume, 25);
+  send('ems', 'responding', 'scene_medic_responding');
+  assert.equal(sounds.length, 0);
+  scope.emsAudio.thunderLink = true;
+  scope.saveEmsAudio();
+  assert.equal(settings[key].thunderLink, true);
+  assert.equal(settings[key].blueLine, undefined);
+  send('ems', 'responding', 'scene_medic_responding');
+  assert.equal(sounds[0].filename, 'thunderlink_medic_turnout.wav');
+});
+
 test('DOA and the medic assessment select the recorded fatality call', () => {
   const { sounds, fatality } = audioInterface();
   fatality('doa', 'scene_doa');
-  assert.equal(sounds[0].filename, 'blueline_fatality_confirmed.wav');
+  assert.equal(sounds[0].filename, 'thunderlink_fatality_confirmed.wav');
   sounds[0].onended();
   fatality('assessed_fatality', 'scene_assess_deceased');
-  assert.equal(sounds[1].filename, 'blueline_fatality_confirmed.wav');
+  assert.equal(sounds[1].filename, 'thunderlink_fatality_confirmed.wav');
 });
 
 test('the fatality display and death tone follow the same cockpit and review state', () => {

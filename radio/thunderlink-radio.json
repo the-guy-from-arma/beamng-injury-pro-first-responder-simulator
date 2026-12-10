@@ -1,0 +1,12 @@
+{
+  "thunderlink_crash_one.wav": "YobbinCallouts Audio/CRIME_MOTOR_VEHICLE_ACCIDENT_01.wav",
+  "thunderlink_medical_request.wav": "CoastalCallouts/INCIDENTS/INCIDENT_MEDICAL_AID_REQUESTED_01.wav",
+  "thunderlink_officers_on_scene.wav": "UrbanCallouts/OFFICERS_ON_SCENE.wav",
+  "thunderlink_arrival_ack.wav": "BLK_HWYCallouts/BLK_OFFICER_ON_SCENE.wav",
+  "thunderlink_cad_ack.wav": "BLK_HWYCallouts/BLK_OFFICER_SCENE.wav",
+  "thunderlink_engine_turnout.wav": "BLK_HWYCallouts/BLK_COPY_10_4.wav",
+  "thunderlink_ladder_turnout.wav": "BLK_HWYCallouts/BLK_ROGER_THAT.wav",
+  "thunderlink_police_turnout.wav": "UrbanCallouts/IS_RESPONDING.wav",
+  "thunderlink_medic_turnout.wav": "BLK_HWYCallouts/BLK_AMB_ROUTE.wav",
+  "thunderlink_fatality_confirmed.wav": "CoastalCallouts/RESCUE_DETAIL/DETAIL_CIVILIAN_FATALITY_01.wav"
+}

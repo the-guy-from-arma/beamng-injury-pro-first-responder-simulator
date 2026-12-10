@@ -1,11 +1,11 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [string] $BlueLineAudioFolder,
+    [Parameter(Mandatory)] [Alias('BlueLineAudioFolder')] [string] $RadioAudioFolder,
     [Parameter(Mandatory)] [string] $OutputZip
 )
 
 $ErrorActionPreference = 'Stop'
-$source = (Resolve-Path -LiteralPath $BlueLineAudioFolder).Path
+$source = (Resolve-Path -LiteralPath $RadioAudioFolder).Path
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputZip)
 if ([IO.Path]::GetExtension($destination) -ine '.zip') {
     throw 'Use a .zip extension for the local bundle.'
@@ -14,12 +14,12 @@ if (Test-Path -LiteralPath $destination) {
     throw "A file already exists at $destination."
 }
 
-$manifest = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'blueline-2.5.json') | ConvertFrom-Json -AsHashtable
-$optional = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'blueline-ems.json') | ConvertFrom-Json -AsHashtable
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'thunderlink-radio.json') | ConvertFrom-Json -AsHashtable
+$optional = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'thunderlink-ems.json') | ConvertFrom-Json -AsHashtable
 $paths = @($manifest.Values)
 foreach ($relative in $paths) {
     if (!(Test-Path -LiteralPath (Join-Path $source $relative) -PathType Leaf)) {
-        throw "Missing BlueLine 2.5 recording $relative."
+        throw "Missing required ThunderLink radio recording $relative."
     }
 }
 $paths += @($optional.Values | Where-Object { Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf })
@@ -35,9 +35,9 @@ try {
         [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $archive, (Join-Path $PSScriptRoot 'README.md'), 'README.md')
         [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $archive, (Join-Path $PSScriptRoot 'blueline-2.5.json'), 'blueline-2.5.json')
+            $archive, (Join-Path $PSScriptRoot 'thunderlink-radio.json'), 'thunderlink-radio.json')
         [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $archive, (Join-Path $PSScriptRoot 'blueline-ems.json'), 'blueline-ems.json')
+            $archive, (Join-Path $PSScriptRoot 'thunderlink-ems.json'), 'thunderlink-ems.json')
     } finally {
         $archive.Dispose()
     }
@@ -45,4 +45,4 @@ try {
 } finally {
     [IO.File]::Delete($temporary)
 }
-Write-Output "Created local bundle with $($paths.Count) BlueLine recordings at $destination."
+Write-Output "Created local bundle with $($paths.Count) ThunderLink recordings at $destination."

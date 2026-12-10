@@ -2,7 +2,7 @@
 param(
     [string] $UserFolder = (Join-Path $env:LOCALAPPDATA 'BeamNG/BeamNG.drive/current'),
     [string] $BaseArchive,
-    [string] $BlueLineAudioFolder,
+    [Alias('BlueLineAudioFolder')] [string] $RadioAudioFolder,
     [switch] $EnableGraphicEffects,
     [switch] $Uninstall
 )
@@ -31,10 +31,12 @@ $captureRelative = "lua/vehicle/extensions/auto/$captureName"
 $luaNames = @($repairName, $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
-$voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/blueline-2.5.json') | ConvertFrom-Json -AsHashtable
-$extraVoiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/blueline-ems.json') | ConvertFrom-Json -AsHashtable
-$knownVoiceFiles = @($voiceFiles.Keys) + @($extraVoiceFiles.Keys) + @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
-    'blueline_on_scene.wav', 'blueline_police.wav', 'blueline_responding.wav', 'blueline_arrival_confirmed.wav')
+$voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/thunderlink-radio.json') | ConvertFrom-Json -AsHashtable
+$extraVoiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/thunderlink-ems.json') | ConvertFrom-Json -AsHashtable
+$recordedVoiceNames = @($voiceFiles.Keys) + @($extraVoiceFiles.Keys)
+$knownVoiceFiles = $recordedVoiceNames + @($recordedVoiceNames -replace '^thunderlink_', 'blueline_') +
+    @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
+      'blueline_on_scene.wav', 'blueline_police.wav', 'blueline_responding.wav', 'blueline_arrival_confirmed.wav')
 $sceneVoiceLines = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'src/scene-voice.json') | ConvertFrom-Json -AsHashtable
 $generatedAudioNames = @($sceneVoiceLines.Keys | ForEach-Object { "$_.wav" }) + @('ems_death_tone.wav', 'ems_dispatch_tones.wav')
 $destinations = @{
@@ -216,8 +218,8 @@ foreach ($name in $luaNames) {
 
 $js = $source['app.js']
 $audio = @{}
-if ($BlueLineAudioFolder) {
-    $voiceRoot = (Resolve-Path -LiteralPath $BlueLineAudioFolder).Path
+if ($RadioAudioFolder) {
+    $voiceRoot = (Resolve-Path -LiteralPath $RadioAudioFolder).Path
     foreach ($name in $extraVoiceFiles.Keys) {
         if (Test-Path -LiteralPath (Join-Path $voiceRoot $extraVoiceFiles[$name]) -PathType Leaf) {
             $voiceFiles[$name] = $extraVoiceFiles[$name]
@@ -227,11 +229,11 @@ if ($BlueLineAudioFolder) {
         if (Test-Path -LiteralPath $destinations[$name]) { throw "A local scanner file already exists at $($destinations[$name])." }
         $file = Get-Item -LiteralPath (Join-Path $voiceRoot $voiceFiles[$name])
         if ($file.PSIsContainer -or $file.Length -lt 44 -or $file.Length -gt 4MB) {
-            throw "Invalid BlueLine WAV file: $($file.FullName)"
+            throw "Invalid radio WAV file: $($file.FullName)"
         }
         [byte[]] $clip = [IO.File]::ReadAllBytes($file.FullName)
         if ([Text.Encoding]::ASCII.GetString($clip, 0, 4) -ne 'RIFF' -or [Text.Encoding]::ASCII.GetString($clip, 8, 4) -ne 'WAVE') {
-            throw "Invalid BlueLine WAV header: $($file.FullName)"
+            throw "Invalid radio WAV header: $($file.FullName)"
         }
         $audio[$name] = $clip
     }
@@ -413,9 +415,9 @@ $js = [regex]::Replace($js, '(?m)^      scope\.setRacingMode=function[^\r\n]*', 
       };
 '@)
 $js = $js.Replace('          var vol = Number(ret);', "          if (ret == null || ret === '') return;`n          var vol = Number(ret);")
-$hasBlueLine = ([bool]$BlueLineAudioFolder).ToString().ToLowerInvariant()
+$hasThunderLink = ([bool]$RadioAudioFolder).ToString().ToLowerInvariant()
 $installedEmsClips = @($extraVoiceFiles.Keys | Where-Object { $audio.ContainsKey($_) } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
-$audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_BLUELINE__', $hasBlueLine).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant()).Replace('__BLUELINE_EMS_CLIPS__', (ConvertTo-Json -InputObject $installedEmsClips -Compress))
+$audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_THUNDERLINK__', $hasThunderLink).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant()).Replace('__THUNDERLINK_EMS_CLIPS__', (ConvertTo-Json -InputObject $installedEmsClips -Compress))
 $js = Replace-Once $js "        window.bngApi.engineLua('extensions.crashInjuryPro.setRealisticControlState(' + JSON.stringify(jsonStr) + ')');" '        updateDriverInjuryControl(payload);'
 $js = Replace-Once $js "        var jsonStr = JSON.stringify(payload);`n        updateDriverInjuryControl(payload);" '        updateDriverInjuryControl(payload);'
 $audioAnchor = '      function currentOccupant() {'

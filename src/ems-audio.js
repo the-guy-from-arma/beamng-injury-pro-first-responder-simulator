@@ -1,37 +1,43 @@
       var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
       var emsAudioPath = '/ui/modules/apps/CrashInjuryPro/audio/dispatch/';
       var emsAudioSaved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsAudioKey, {}) || {};
+      var recordingsEnabled = emsAudioSaved.thunderLink;
+      if (typeof recordingsEnabled !== 'boolean') recordingsEnabled = emsAudioSaved.blueLine;
+      if (typeof recordingsEnabled !== 'boolean') {
+        recordingsEnabled = injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipBlueLineVoiceEnabled', true) !== false;
+      }
       var emsAudio = scope.emsAudio = Object.assign({
         enabled: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerEnabled', true) !== false,
         voice: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVoiceEnabled', true) !== false,
         volume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipScannerVolume', 40),
-        blueLine: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipBlueLineVoiceEnabled', true) !== false,
         sceneVoice: false,
         death: true,
         deathVolume: injuryEffectsApi.readPreference(injuryEffectsStorage, 'cipDeathMonitorVolume', 65)
-      }, emsAudioSaved, { hasBlueLine: __HAS_BLUELINE__, hasSceneVoice: __HAS_SCENE_VOICE__ });
+      }, emsAudioSaved, { thunderLink: recordingsEnabled, hasThunderLink: __HAS_THUNDERLINK__, hasSceneVoice: __HAS_SCENE_VOICE__ });
+      delete emsAudio.blueLine;
+      delete emsAudio.hasBlueLine;
       var emsAudioQueue = [];
       var emsAudioCurrent = null;
       var deathAudio = null;
       var deathMonitorPlayed = false;
-      var optionalEmsClips = __BLUELINE_EMS_CLIPS__;
-      var blueLineCalls = {
-        dispatch: 'blueline_crash_one',
-        dispatch_assistance: 'blueline_medical_request',
-        dispatch_ems_collision: optionalEmsClips.includes('blueline_ems_injured_civilian') ? 'blueline_ems_injured_civilian' : 'blueline_crash_one',
-        dispatch_ems_assistance: optionalEmsClips.includes('blueline_ems_medical_emergency') ? 'blueline_ems_medical_emergency' : 'blueline_medical_request',
-        engine_responding: 'blueline_engine_turnout',
-        ladder_responding: 'blueline_ladder_turnout',
-        police_responding: 'blueline_police_turnout',
-        ems_responding: 'blueline_medic_turnout',
-        police_scene: 'blueline_officers_on_scene',
-        engine_scene: 'blueline_arrival_ack',
-        ladder_scene: 'blueline_cad_ack',
-        ems_scene: 'blueline_arrival_ack',
-        doa: 'blueline_fatality_confirmed',
-        deceased: 'blueline_fatality_confirmed',
-        assessed_fatality: 'blueline_fatality_confirmed',
-        confirmed_death: 'blueline_fatality_confirmed'
+      var optionalEmsClips = __THUNDERLINK_EMS_CLIPS__;
+      var thunderLinkCalls = {
+        dispatch: 'thunderlink_crash_one',
+        dispatch_assistance: 'thunderlink_medical_request',
+        dispatch_ems_collision: optionalEmsClips.includes('thunderlink_ems_injured_civilian') ? 'thunderlink_ems_injured_civilian' : 'thunderlink_crash_one',
+        dispatch_ems_assistance: optionalEmsClips.includes('thunderlink_ems_medical_emergency') ? 'thunderlink_ems_medical_emergency' : 'thunderlink_medical_request',
+        engine_responding: 'thunderlink_engine_turnout',
+        ladder_responding: 'thunderlink_ladder_turnout',
+        police_responding: 'thunderlink_police_turnout',
+        ems_responding: 'thunderlink_medic_turnout',
+        police_scene: 'thunderlink_officers_on_scene',
+        engine_scene: 'thunderlink_arrival_ack',
+        ladder_scene: 'thunderlink_cad_ack',
+        ems_scene: 'thunderlink_arrival_ack',
+        doa: 'thunderlink_fatality_confirmed',
+        deceased: 'thunderlink_fatality_confirmed',
+        assessed_fatality: 'thunderlink_fatality_confirmed',
+        confirmed_death: 'thunderlink_fatality_confirmed'
       };
 
       scope.responseSettingsOpen = false;
@@ -46,7 +52,7 @@
       scope.saveEmsAudio = function () {
         var settings = Object.assign({}, emsAudio);
         delete settings.previewStatus;
-        delete settings.hasBlueLine;
+        delete settings.hasThunderLink;
         delete settings.hasSceneVoice;
         injuryEffectsApi.savePreference(injuryEffectsStorage, emsAudioKey, settings);
         if (emsAudioCurrent && !emsAudioAllowed(emsAudioCurrent.entry, true)) finishEmsAudio(emsAudioCurrent);
@@ -78,9 +84,9 @@
       function queueEmsVoice(message) {
         var alert = /^(dispatch|dispatch_assistance|dispatch_ems_collision|dispatch_ems_assistance)$/.test(message.clip);
         var unit = /^(engine|ladder|police|ems)_(responding|scene)$/.exec(message.clip);
-        var useBlueLine = emsAudio.hasBlueLine && emsAudio.blueLine;
-        var main = useBlueLine && blueLineCalls[message.clip];
-        if (!useBlueLine && emsAudio.hasSceneVoice && emsAudio.sceneVoice) main = message.voice;
+        var useThunderLink = emsAudio.hasThunderLink && emsAudio.thunderLink;
+        var main = useThunderLink && thunderLinkCalls[message.clip];
+        if (!useThunderLink && emsAudio.hasSceneVoice && emsAudio.sceneVoice) main = message.voice;
         var caption = unit && unit[2] === 'scene' ? message.speaker + ' · ' + message.text : message.text;
         if (alert) emsAudioQueue.push({ clip: 'ems_dispatch_tones', incidentId: message.incidentId });
         if (emsAudio.voice && main && emsAudioQueue.length < 18) {
@@ -108,7 +114,7 @@
           if (emsAudioCurrent !== current) return;
           scope.$evalAsync(function () {
             if (emsAudioCurrent !== current) return;
-            scope.blueLineNow = entry.caption || '';
+            scope.radioNow = entry.caption || '';
             if (entry.preview) emsAudio.previewStatus = 'Playing scanner sample…';
           });
         };
@@ -132,7 +138,7 @@
         current.sound.onended = current.sound.onplaying = current.sound.onerror = null;
         current.sound.pause();
         emsAudioCurrent = null;
-        scope.blueLineNow = '';
+        scope.radioNow = '';
         if (!staleInstance()) scope.$evalAsync();
         nextEmsAudio();
       }
@@ -236,7 +242,7 @@
           return;
         }
         var generated = { dispatch: 'scene_dispatch', ems_responding: 'scene_medic_responding', ems_scene: 'scene_medic_scene' };
-        var voice = emsAudio.hasBlueLine && emsAudio.blueLine ? blueLineCalls[sample] :
+        var voice = emsAudio.hasThunderLink && emsAudio.thunderLink ? thunderLinkCalls[sample] :
           (emsAudio.hasSceneVoice && emsAudio.sceneVoice ? generated[sample] : null);
         emsAudioQueue.push({ clip: emsAudio.voice && voice ? voice : 'ems_dispatch_tones', preview: true });
         nextEmsAudio();

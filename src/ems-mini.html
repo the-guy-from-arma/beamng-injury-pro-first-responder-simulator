@@ -38,7 +38,7 @@
       </div>
       <small class="injury-ems-muted" ng-if="response.trafficCleared">{{ response.trafficCleared }} traffic vehicles moved</small>
     </div>
-    <p class="injury-ems-radio-caption" ng-if="blueLineNow"><b>On air</b> {{ blueLineNow }}</p>
+    <p class="injury-ems-radio-caption" ng-if="radioNow"><b>On air</b> {{ radioNow }}</p>
     <div class="injury-ems-options" ng-if="ems.showOptions">
       <label><input type="checkbox" ng-model="ems.options.racingMode" ng-change="emsSaveSettings()"> Racing mode</label>
       <label><input type="checkbox" ng-model="ems.options.autoGameMaster" ng-change="emsSaveSettings()"> Open Game Master on third-person impact</label>

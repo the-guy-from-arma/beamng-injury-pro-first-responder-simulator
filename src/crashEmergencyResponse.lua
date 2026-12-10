@@ -1,8 +1,57 @@
-local M = {version = 30, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 31, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
 local controlsGroup, controlsFilter = 'injuryGameMasterControls', 27
+local cursorRequested, cursorOwned, cursorDirty, restoreHidden = false, false, false, false
+local cursorCheckIn = 0
+
+local function releaseMenuCursor(restore)
+  if not cursorOwned then return end
+  cursorOwned, cursorDirty = false, false
+  if restore and restoreHidden then
+    local canvas = scenetree.findObject('Canvas')
+    if canvas then canvas:setCursorVisible(false) end
+  end
+  restoreHidden = false
+end
+
+function M.setMenuCursor(active)
+  cursorRequested = active == true or active == 'true'
+  if not cursorRequested then
+    releaseMenuCursor(not gameMenu)
+  elseif not gameMenu then
+    cursorDirty = true
+  end
+end
+
+function M.onMouseLocked(locked)
+  if cursorRequested and locked then cursorDirty = true end
+end
+
+function M.onCursorVisibilityChanged(visible)
+  if cursorRequested and not visible then cursorDirty = true end
+end
+
+local function syncMenuCursor(dtReal)
+  if not cursorRequested or gameMenu then return end
+  cursorCheckIn = cursorCheckIn - (dtReal or 0)
+  if not cursorDirty and cursorCheckIn > 0 then return end
+  local canvas = scenetree.findObject('Canvas')
+  if not canvas then return end
+  cursorCheckIn = .12
+  local state = core_vehicleTriggers and core_vehicleTriggers.state
+  local visible = canvas.getCursorVisible and canvas:getCursorVisible()
+  if not canvas.getCursorVisible and state then visible = state.cursorVisibility end
+  if not cursorOwned then
+    restoreHidden = visible == false and not (state and state.mouseLocked)
+    cursorOwned = true
+  end
+  if not cursorDirty and visible ~= false then return end
+  cursorDirty = false
+  if canvas.showAndUnlockCursor then canvas:showAndUnlockCursor()
+  else require('client/canvas').showCursor() end
+end
 
 local function syncGameMasterControls()
   local active = controlsRequested and not gameMenu
@@ -34,6 +83,8 @@ function M.onUiChangedState(route)
   local blocked = route ~= 'play'
   if gameMenu == blocked then return end
   gameMenu = blocked
+  if gameMenu then releaseMenuCursor(false)
+  elseif cursorRequested then cursorDirty = true end
   syncGameMasterControls()
   if controlsRequested then guihooks.trigger('CrashSceneGameMenu', gameMenu) end
 end
@@ -599,7 +650,8 @@ local function finishCoronerCase()
   incident.coronerTask = nil
 end
 
-function M.onUpdate(_, dtSim)
+function M.onUpdate(dtReal, dtSim)
+  syncMenuCursor(dtReal)
   if inReplay() then
     if incident and incident.scene and incident.scene.view ~= 'driver' then
       extensions.crashSceneCommand.leaveView(incident.scene, false)
@@ -741,6 +793,8 @@ function M.conclude(value)
 end
 
 function M.onClientEndMission()
+  cursorRequested = false
+  releaseMenuCursor(false)
   M.setGameMasterControls(false)
   M.setReportOpen(false)
   M.setTreatmentMapHidden(false)
