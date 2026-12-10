@@ -70,8 +70,11 @@
       force: numeric(seat.peakG), permanent: !!seat.permanent, recoveryHours: numeric(care.hours),
       hospitalDays: numeric(care.hospitalDays), cause: seat.deathCause, priority: response.priority,
       outcome: response.state, care: Object.keys(seat.fieldCare || {}).filter(function (key) { return seat.fieldCare[key]; }),
+      chart: response.chart ? JSON.parse(JSON.stringify(response.chart)) : null,
+      coroner: response.coroner ? JSON.parse(JSON.stringify(response.coroner)) : null,
       assessed: response.assessed === true, vitals: {
         time: numeric(seat.patientElapsedS), pulse: numeric(vital.pulse), oxygen: numeric(vital.oxygen),
+        systolic: numeric(vital.systolic), diastolic: numeric(vital.diastolic),
         respiratory: numeric(vital.respiration), baseline: numeric(vital.baselineMl), remaining: numeric(vital.remainingMl),
         lost: numeric(vital.lostMl), bleed: numeric(vital.bleed), status: vital.status
       },

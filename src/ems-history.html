@@ -130,11 +130,30 @@
                       <div><dt>Pulse</dt><dd>{{ historyValue(seat.vitals.pulse, 'bpm') }}</dd></div>
                       <div><dt>SpO₂</dt><dd>{{ historyValue(seat.vitals.oxygen, '%') }}</dd></div>
                       <div><dt>Respiration</dt><dd>{{ historyValue(seat.vitals.respiratory, 'breaths/min') }}</dd></div>
+                      <div ng-if="seat.vitals.systolic"><dt>Blood pressure</dt><dd>{{ seat.vitals.systolic }}/{{ seat.vitals.diastolic }} mmHg</dd></div>
                       <div><dt>Blood remaining / baseline</dt><dd>{{ historyValue(seat.vitals.remaining, 'mL') }} / {{ historyValue(seat.vitals.baseline, 'mL') }}</dd></div>
                       <div><dt>Blood lost / ongoing</dt><dd>{{ historyValue(seat.vitals.lost, 'mL') }} / {{ historyValue(seat.vitals.bleed, 'mL/min') }}</dd></div>
                     </dl>
                   </section>
                 </div>
+                <section class="injury-history-card" ng-if="seat.chart.entries.length"><h4>Field care record</h4>
+                  <div class="injury-history-finding" ng-repeat="entry in seat.chart.entries track by entry.id">
+                    <b>{{ entry.title }}</b><small>{{ emsTime(entry.time) }} into response</small><p>{{ entry.text }}</p>
+                    <small ng-if="entry.after.pulse !== undefined">Pulse {{ historyValue(entry.before.pulse, '') }} → {{ historyValue(entry.after.pulse, 'bpm') }} ·
+                      SpO₂ {{ historyValue(entry.before.oxygen, '%') }} → {{ historyValue(entry.after.oxygen, '%') }} ·
+                      Blood loss {{ historyValue(entry.before.bleed, '') }} → {{ historyValue(entry.after.bleed, 'mL/min') }}</small>
+                  </div>
+                </section>
+                <section class="injury-history-card" ng-if="seat.chart.handoff"><h4>Hospital handoff</h4>
+                  <p>{{ seat.chart.handoff.destination }} · {{ seat.chart.handoff.priority }} · {{ emsTime(seat.chart.handoff.time) }}</p>
+                  <p ng-if="seat.chart.handoff.routingNote">{{ seat.chart.handoff.routingNote }}</p>
+                  <p ng-if="seat.chart.handoff.internalInjury">Suspected internal injury reported to the receiving team.</p>
+                </section>
+                <section class="injury-history-card" ng-if="seat.coroner.reference"><h4>Coroner case <span>{{ seat.coroner.reference }}</span></h4>
+                  <p>{{ seat.coroner.identification }} · Examination {{ emsTime(seat.coroner.examinedAt) }}</p>
+                  <p ng-if="seat.coroner.receivedAt !== undefined">Custody transfer {{ emsTime(seat.coroner.receivedAt) }}</p>
+                  <p ng-if="seat.coroner.notes">{{ seat.coroner.notes }}</p>
+                </section>
                 <section class="injury-history-card" ng-if="seat.readings.length > 1"><h4>Vitals over time</h4>
                   <div class="injury-history-table"><table>
                     <thead><tr><th>After impact</th><th>Pulse</th><th>Oxygen</th><th>Respiration</th><th>Blood lost</th><th>Condition</th></tr></thead>

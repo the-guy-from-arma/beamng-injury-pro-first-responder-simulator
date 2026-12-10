@@ -70,12 +70,22 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.equal(disk[0].impacts.approach, 67.1);
   assert.equal(disk[0].occupants[0].vitals.pulse, 125);
   assert.equal(disk[0].occupants[0].identity.name, 'Avery Reed');
-  scope.response = { active: true, vehicleId: 10, recordKey: 'dispatch-1', location: 'East Coast' };
+  scope.response = { active: true, vehicleId: 10, recordKey: 'dispatch-1', location: 'East Coast',
+    patients: { driver: {
+      chart: { entries: [{ id: 1, title: 'Breathing support', before: { oxygen: 69 }, after: { oxygen: 84 } }] },
+      coroner: { state: 'received', reference: 'ME-dispatch-1-driver', receivedAt: 95, notes: 'Identity pending.' }
+    } } };
   scope.reportSeats[0].patientElapsedS = 21;
   scope.injuryVitals.bySeat.driver.pulse = 100;
   scope.openCrashHistory();
   assert.equal(disk.length, 2);
   assert.equal(disk[0].location, 'East Coast');
   assert.deepEqual(disk[0].occupants[0].readings.map(sample => sample.pulse), [125, 100]);
+  assert.equal(disk[0].occupants[0].chart.entries[0].after.oxygen, 84);
+  assert.equal(disk[0].occupants[0].coroner.receivedAt, 95);
+  scope.response = { active: false };
+  scope.openCrashHistory();
+  assert.equal(disk[0].occupants[0].chart.entries[0].before.oxygen, 69);
+  assert.equal(disk[0].occupants[0].coroner.reference, 'ME-dispatch-1-driver');
   assert.equal(disk[1].key, 'legacy');
 });

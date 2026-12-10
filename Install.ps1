@@ -22,12 +22,13 @@ $passengerName = 'injuryPassengerModels.lua'
 $passengerAssetsName = 'injurypro-passengers.zip'
 $replayName = 'beamngInjuryReplay.lua'
 $responseName = 'crashEmergencyResponse.lua'
+$patientCareName = 'crashPatientCare.lua'
 $fleetName = 'crashEmergencyFleet.lua'
 $sceneName = 'crashSceneCommand.lua'
 $sceneCameraName = 'injurySceneCamera.lua'
 $captureName = 'crashInjuryProCapture.lua'
 $captureRelative = "lua/vehicle/extensions/auto/$captureName"
-$luaNames = @($repairName, $passengerName, $replayName, $responseName, $fleetName, $sceneName, $sceneCameraName)
+$luaNames = @($repairName, $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = @{
@@ -54,6 +55,7 @@ $destinations = @{
     $passengerAssetsName = Join-Path $userPath "mods/$passengerAssetsName"
     $replayName = Join-Path $userPath "lua/ge/extensions/$replayName"
     $responseName = Join-Path $userPath "lua/ge/extensions/$responseName"
+    $patientCareName = Join-Path $userPath "lua/ge/extensions/$patientCareName"
     $fleetName = Join-Path $userPath "lua/ge/extensions/$fleetName"
     $sceneName = Join-Path $userPath "lua/ge/extensions/$sceneName"
     $sceneCameraName = Join-Path $userPath "lua/ge/extensions/core/cameraModes/$sceneCameraName"
@@ -292,22 +294,24 @@ $vitalsProgress = @'
           if (impactPeakG > 6) impact = { peakG: impactPeakG, atS: totalElapsedS };
         }
         var vitalsModel = injuryModules.BeamNGInjuryVitals;
+        var appliedEmsCare = emsCareFor(seat.key);
         var woundScale = state.dead ? 0 : bleedElapsedScale(all);
         var heart = vitalsModel.circulation({
           condition: conditionView(base.systemicEffects, all, state.dead),
-          bloodLostMl: state.bloodLostM3 * 1000000, impact: impact, dead: state.dead, fieldCare: emsCareFor(seat.key)
+          bloodLostMl: state.bloodLostM3 * 1000000, impact: impact, dead: state.dead, fieldCare: appliedEmsCare
         }, occupant, totalElapsedS - elapsedS / 2);
         var bleedRateScale = woundScale * heart.flowScale;
 '@
 $js = Replace-Once $js $anchor ($vitalsProgress + "`n" + $anchor)
 $js = Replace-Once $js '          elapsedS: elapsedS * bleedElapsedScale(all), massKg: occupant.massKg,' '          elapsedS: elapsedS * bleedRateScale, massKg: occupant.massKg,'
-$js = Replace-Once $js '          externalBleedingControlled: !!clock.externalBleedingControlled,' '          externalBleedingControlled: !!clock.externalBleedingControlled || emsCareFor(seat.key).bleeding === true,'
+$js = Replace-Once $js '          externalBleedingControlled: !!clock.externalBleedingControlled,' '          externalBleedingControlled: !!clock.externalBleedingControlled || appliedEmsCare.bleeding === true,'
 $anchor = '        var progressed = applyProgressiveDeterioration(next.report, all, totalElapsedS,'
 $emsProgress = @'
         next.state.impact = impact;
         next.state.emsNeeds = emsInjuryNeeds(all);
         var respiratoryTime = Number.isFinite(state.respiratoryTime) ? state.respiratoryTime : (clock.totalElapsedS || 0);
-        next.state.respiratoryTime = respiratoryTime + elapsedS * (emsCareFor(seat.key).breathing ? .45 : 1);
+        var respiratoryScale = appliedEmsCare.ventilation ? .29 : appliedEmsCare.breathing ? .45 : appliedEmsCare.oxygen ? .85 : 1;
+        next.state.respiratoryTime = respiratoryTime + elapsedS * respiratoryScale;
 '@
 $js = Replace-Once $js $anchor ($emsProgress + "`n" + $anchor)
 $js = Replace-Once $js '      function deteriorationReserves(injuries, totalElapsedS) {' '      function deteriorationReserves(injuries, totalElapsedS, respiratoryTime) {'

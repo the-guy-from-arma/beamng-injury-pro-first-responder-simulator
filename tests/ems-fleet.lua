@@ -112,8 +112,12 @@ assert(movable.pos.x==25 and damaged.pos.x==31 and subject.pos.x==5)
 module.clearTraffic(fleet, 5)
 module.step(fleet,units,5,true)
 assert(fleet.trafficCleared==1 and movable.pos.x==280 and damaged.pos.x==31 and subject.pos.x==5)
+units.coroner = {status='responding'}
+for time = 6, 12 do module.step(fleet,units,time,true) end
+assert(units.coroner.status=='on_scene' and models[fleet.vehicles.coroner.id]=='van')
+local coronerId = fleet.vehicles.coroner.id
 module.finish(fleet)
-assert(not cars[11] and not cars[12] and not cars[13] and not cars[14] and cars[1] and cars[2] and cars[3])
+assert(not cars[11] and not cars[12] and not cars[13] and not cars[14] and not cars[coronerId] and cars[1] and cars[2] and cars[3])
 
 map.getMap=function() return {nodes={}} end
 map.findClosestRoad=function() return nil end

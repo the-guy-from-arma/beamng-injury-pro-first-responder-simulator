@@ -1,5 +1,5 @@
       var emsApi = window.bngApi;
-      var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {} };
+      var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
       var emsOptionsKey = 'cipResponseSettings';
       var emsConfigured = false;
       var emsSpeed = 0;
@@ -34,7 +34,7 @@
         var state = scope.response;
         if (!state || !state.active || state.vehicleId !== Number(currentVehId)) return {};
         var patient = state.patients && state.patients[key];
-        return patient && patient.completed || {};
+        return patient ? Object.assign({}, patient.completed, patient.fieldCare) : {};
       }
 
       function emsInjuryNeeds(injuries) {
@@ -61,6 +61,7 @@
         return {
           external: external, internal: internal, limb: limb,
           bleedingTarget: bleedingInjury && hudLabel(bleedingInjury),
+          bleedingLimb: !!(bleedingInjury && /^(upperArm|forearm|wrist|hand|thigh|femur|lowerLeg|ankle|foot)$/.test(bleedingInjury.region)),
           limbTarget: limbInjury && hudLabel(limbInjury)
         };
       }
@@ -77,14 +78,21 @@
           var conditions = seat.condition || [];
           var breathing = conditions.find(function (entry) { return entry.key === 'breathing'; }) || {};
           var awareness = conditions.find(function (entry) { return entry.key === 'consciousness'; }) || {};
+          var monitor = scope.injuryVitals && scope.injuryVitals.bySeat[seat.key] || {};
           return {
             key: seat.key, dead: !!seat.dead, deathCause: seat.deathCause,
             injured: findings.length > 0, bleeding: seat.bloodLossMlMin || 0,
             maxSeverity: findings.reduce(function (worst, injury) { return Math.max(worst, injury.aisSeverity || 0); }, 0),
             unconscious: awareness.level === 'unresponsive',
             distress: breathing.level === 'laboured' || /^(struggling|failing)$/.test(breathing.levelText || ''),
+            failingBreathing: breathing.level === 'failing' || breathing.levelText === 'failing',
             internal: !!needs.internal, external: !!needs.external, limb: !!needs.limb,
-            bleedingTarget: needs.bleedingTarget, limbTarget: needs.limbTarget,
+            bleedingTarget: needs.bleedingTarget, limbTarget: needs.limbTarget, bleedingLimb: needs.bleedingLimb === true,
+            vitals: { pulse: monitor.pulse, oxygen: monitor.oxygen, respiration: monitor.respiration, systolic: monitor.systolic,
+              diastolic: monitor.diastolic, bleed: monitor.bleed, lostMl: monitor.lostMl, remainingMl: monitor.remainingMl },
+            findings: findings.slice(0, 16).map(function (finding) {
+              return { title: finding.title, region: finding.region, severity: finding.severityWord };
+            }),
             critical: !!(seat.care && seat.care.key === 'critical'),
             summary: findings.length ? findings.slice(0, 2).map(function (injury) { return injury.title; }).join('. ') + '.'
               : 'No injury findings on this assessment.'
@@ -117,7 +125,8 @@
       scope.emsProgress = function () {
         var task = scope.response.task;
         if (!task || task.endsAt <= task.startedAt) return 0;
-        var progress = (scope.response.clock - task.startedAt) / (task.endsAt - task.startedAt);
+        var elapsed = task.awaitingChoice ? task.steps[task.step - 1].at : scope.response.clock - task.startedAt;
+        var progress = elapsed / (task.endsAt - task.startedAt);
         return Math.round(Math.max(0, Math.min(1, progress)) * 100);
       };
       scope.emsUnitText = function (unit) {
@@ -153,17 +162,62 @@
         injuryEffectsApi.savePreference(injuryEffectsStorage, emsOptionsKey, ems.options);
         emsCommand('setSettings', ems.options);
       };
-      scope.emsAction = function (action, key) {
+      function emsInteraction(command, fields, accepted) {
         if (!scope.response.atScene || scope.injuryReviewPaused || ems.pending) return;
         ems.error = '';
         ems.pending = true;
-        emsCommand('startAction', { action: action, key: key, incidentId: scope.response.incidentId }, function (result) {
+        fields.incidentId = scope.response.incidentId;
+        emsCommand(command, fields, function (result) {
           if (staleInstance()) return;
           scope.$evalAsync(function () {
             ems.pending = false;
-            if (result !== true) ems.error = typeof result === 'string' ? result : 'Treatment could not be started.';
+            if (scope.response.incidentId !== fields.incidentId) return;
+            if (result === true) {
+              if (accepted) accepted();
+            } else ems.error = typeof result === 'string' ? result : 'The action could not be completed.';
           });
         });
+      }
+      scope.emsAction = function (action, key) {
+        emsInteraction('startAction', { action: action, key: key, interactive: true });
+      };
+      scope.emsChooseCare = function (choice) {
+        var task = scope.response.task;
+        if (task && task.awaitingChoice) emsInteraction('chooseCare', { token: task.token, choice: choice });
+      };
+      var careContact = null;
+      function releaseCareContact() {
+        if (!careContact) return;
+        $interval.cancel(careContact.timer);
+        emsCommand('setCareContact', Object.assign({}, careContact.task, { held: false }));
+        careContact = null;
+      }
+      scope.emsBeginContact = function (event) {
+        var task = scope.response.task;
+        if (!task || !task.contact || careContact || (event.type === 'mousedown' && event.button !== 0)) return;
+        if (event.type === 'keydown' && event.key !== ' ' && event.key !== 'Enter') return;
+        if (event.type === 'keydown') event.preventDefault();
+        var request = { incidentId: scope.response.incidentId, token: task.token, held: true };
+        emsCommand('setCareContact', request);
+        careContact = { task: request, timer: $interval(function () {
+          var current = scope.response.task;
+          if (ems.open && !scope.injuryReviewPaused && current && current.contact && current.token === request.token &&
+              scope.response.incidentId === request.incidentId) emsCommand('setCareContact', request);
+          else releaseCareContact();
+        }, 250, 0, false) };
+      };
+      scope.emsCancelCare = function () {
+        var task = scope.response.task;
+        if (task) emsInteraction('cancelCare', { token: task.token });
+      };
+      scope.emsRequestCoroner = function () {
+        emsInteraction('requestCoroner', {}, function () { scope.emsSelectUnit('coroner'); });
+      };
+      scope.emsCoronerCase = function (action, key, identification) {
+        emsInteraction('coronerCase', { action: action, key: key, identification: identification, notes: ems.coronerNotes[key] });
+      };
+      scope.emsWriteCareNote = function (key) {
+        emsInteraction('writeCareNote', { key: key, notes: ems.careNotes[key] }, function () { ems.careNotes[key] = ''; });
       };
 
       function offerEmsArrival() {
@@ -185,11 +239,16 @@
           ems.options = Object.assign({ arrivalPopup: true }, data.settings, saved);
           emsCommand('setSettings', ems.options);
         } else angular.extend(ems.options, data.settings);
+        if (data.incidentId !== scope.response.incidentId) {
+          ems.coronerNotes = {};
+          ems.careNotes = {};
+        }
         scope.response = data;
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });
         ems.roster = Object.keys(data.patients || {}).map(function (key) { return data.patients[key]; });
         var priority = { Immediate: 0, Delayed: 1, Minor: 2, Deceased: 3 };
         ems.roster.sort(function (a, b) { return priority[a.priority] - priority[b.priority]; });
+        ems.coronerRoster = ems.roster.filter(function (patient) { return patient.dead && patient.coroner; });
         if (!data.active || !data.atScene || scope.injuryReplayPlayback) ems.open = false;
         if (!ems.roster.some(function (patient) { return patient.key === ems.seat; })) {
           ems.seat = ems.roster[0] && ems.roster[0].key;
@@ -232,17 +291,27 @@
         (event.shiftKey ? last : first).focus();
       }
       document.addEventListener('keydown', emsKeyboard);
+      function releaseCareKey(event) {
+        if (event.key === ' ' || event.key === 'Enter') releaseCareContact();
+      }
+      document.addEventListener('mouseup', releaseCareContact);
+      document.addEventListener('keyup', releaseCareKey);
+      window.addEventListener('blur', releaseCareContact);
       var emsTimer = $interval(sendEmsSnapshot, 500);
       scope.$on('$destroy', function () {
+        releaseCareContact();
         document.removeEventListener('keydown', emsKeyboard);
+        document.removeEventListener('mouseup', releaseCareContact);
+        document.removeEventListener('keyup', releaseCareKey);
+        window.removeEventListener('blur', releaseCareContact);
         $interval.cancel(emsTimer);
       });
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
-          "local oldFleet = fleet and fleet.version ~= 4",
+          "local oldFleet = fleet and fleet.version ~= 5",
           "local oldScene = scene and scene.version ~= 7",
-          "if response and (response.version ~= 27 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 28 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

@@ -37,7 +37,7 @@
         <div><b>{{ sceneCommand.injuredCount || 0 }} injured</b><span>{{ sceneCommand.patientCount || 0 }} occupants reported</span></div>
       </div>
       <div class="injury-dispatch-units" role="group" aria-label="Units to dispatch">
-        <button type="button" class="injury-ems-button" ng-repeat="key in sceneCommand.unitKeys track by key" ng-if="key !== 'tow'"
+        <button type="button" class="injury-ems-button" ng-repeat="key in sceneCommand.unitKeys track by key" ng-if="key !== 'tow' && (key !== 'coroner' || response.units.coroner)"
                 ng-disabled="response.units[key] && response.units[key].status !== 'available'"
                 ng-attr-aria-pressed="{{ sceneCommand.selectedUnits[key] && (!response.units[key] || response.units[key].status === 'available') }}"
                 ng-click="toggleDispatchUnit(key)"><b>{{ sceneCommand.unitNames[key] }}</b>

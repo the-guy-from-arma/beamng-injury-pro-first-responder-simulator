@@ -72,6 +72,8 @@
           var saved = historyModel.patientSnapshot(seat, profile, vital, enrich);
           var previous = old && (old.occupants || []).find(function (patient) { return patient.key === seat.key; });
           saved.identity = previous && previous.identity || occupantIdentity(seat.key);
+          saved.chart = saved.chart || previous && previous.chart || null;
+          saved.coroner = saved.coroner || previous && previous.coroner || null;
           var readings = previous && previous.readings ? previous.readings.slice() : [];
           var last = readings[readings.length - 1];
           if (!last || (saved.vitals.time > last.time &&
@@ -94,7 +96,7 @@
           })
         };
         var record = {
-          version: 2,
+          version: 3,
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),
@@ -147,8 +149,7 @@
       };
       scope.concludeEmsScene = function () {
         var response = scope.response;
-        if (!response.atScene || response.task || response.scene && response.scene.tool || ems.concluding ||
-            (response.units.tow && response.units.tow.status !== 'on_scene')) return;
+        if (!response.atScene || response.closureBlock || response.scene && response.scene.tool || ems.concluding) return;
         var incident = response.incidentId;
         ems.concluding = true;
         ems.error = '';

@@ -20,14 +20,15 @@
       </header>
       <div class="injury-ems-conclude" ng-if="ems.concludePrompt && response.atScene">
         <div><b>End this response and recover the vehicle?</b><p>The crash is archived and the next drive starts with new occupant identities.</p>
-          <p ng-if="response.units.tow && response.units.tow.status !== 'on_scene'">{{ response.units.tow.message }}. The flatbed must stage first.</p></div>
-        <button type="button" class="injury-ems-button" ng-if="response.units.tow.status === 'unavailable'" ng-click="emsRetryAccess()">Retry staging</button>
+          <p ng-if="response.closureBlock">{{ response.closureBlock }}</p></div>
+        <button type="button" class="injury-ems-button" ng-if="ems.canRetryAccess" ng-click="emsRetryAccess()">Retry staging</button>
         <button type="button" class="injury-ems-button is-primary" ng-click="concludeEmsScene()"
-                ng-disabled="response.task || response.scene.tool || ems.concluding || (response.units.tow && response.units.tow.status !== 'on_scene')">{{ ems.concluding ? 'Saving scene…' : 'Save and recover' }}</button>
+                ng-disabled="response.closureBlock || response.scene.tool || ems.concluding">{{ ems.concluding ? 'Saving scene…' : 'Save and recover' }}</button>
       </div>
 
       <div class="injury-ems-units" aria-label="Responding units">
-        <button type="button" class="injury-ems-unit" ng-repeat="key in ['ems', 'engine', 'police', 'ladder', 'tow'] track by key" ng-if="response.units[key]"
+        <button type="button" class="injury-ems-unit" ng-repeat="key in ['ems', 'engine', 'police', 'ladder', 'tow', 'coroner'] track by key"
+             ng-if="response.units[key] && (key !== 'coroner' || response.units[key].status !== 'locked' || ems.coronerRoster.length)"
              ng-click="emsSelectUnit(key)" ng-attr-aria-pressed="{{ ems.unit === key }}"
              ng-class="{ 'is-medic': key === 'ems', 'is-on-scene': response.units[key].status === 'on_scene' }">
           <i aria-hidden="true"></i>
@@ -45,7 +46,7 @@
             <span class="injury-ems-seat" aria-hidden="true">{{ emsSeatCodes[patient.key] }}</span>
             <span class="injury-ems-roster-name">
               <b>{{ patient.label }}</b>
-              <small>{{ patient.completed.confirm ? 'Documented' : (patient.state === 'handed_off' ? 'Handed off' : patient.priority) }}</small>
+              <small>{{ patient.coroner.state === 'received' ? 'Coroner custody' : (patient.completed.confirm ? 'Death documented' : (patient.state === 'handed_off' ? 'Handed off' : patient.priority)) }}</small>
             </span>
             <span class="injury-ems-chevron" aria-hidden="true"></span>
           </button>
@@ -86,6 +87,19 @@
               <p class="injury-ems-warning" ng-if="patient.internal">Suspected internal bleeding. Needs hospital care.</p>
             </div>
 
+            <section class="injury-ems-assessment injury-ems-monitor" ng-if="patient.assessed && !patient.dead && patient.state !== 'handed_off'" aria-label="Live patient monitor">
+              <h4>Live patient monitor</h4>
+              <dl class="injury-ems-monitor-values">
+                <div><dt>Pulse</dt><dd>{{ historyValue(patient.vitals.pulse, 'bpm') }}</dd></div>
+                <div><dt>SpO₂</dt><dd>{{ historyValue(patient.vitals.oxygen, '%') }}</dd></div>
+                <div><dt>Blood pressure</dt><dd>{{ patient.vitals.systolic ? patient.vitals.systolic + '/' + patient.vitals.diastolic : '—' }}</dd></div>
+                <div><dt>Respiration</dt><dd>{{ historyValue(patient.vitals.respiration, '/min') }}</dd></div>
+                <div><dt>Active blood loss</dt><dd>{{ historyValue(patient.vitals.bleed, 'mL/min') }}</dd></div>
+                <div><dt>Blood remaining</dt><dd>{{ historyValue(patient.vitals.remainingMl, 'mL') }}</dd></div>
+              </dl>
+              <canvas class="injury-ems-waveforms" width="680" height="138" aria-hidden="true"></canvas>
+            </section>
+
             <ul class="injury-ems-completed" ng-if="patient.completed.bleeding || patient.completed.breathing || patient.completed.limb || patient.completed.confirm || patient.state === 'handed_off'">
               <li ng-if="patient.completed.bleeding">External bleeding care complete</li>
               <li ng-if="patient.completed.breathing">Breathing support active</li>
@@ -93,6 +107,17 @@
               <li ng-if="patient.completed.confirm">Death documented</li>
               <li ng-if="patient.state === 'handed_off'">Transferred to hospital care</li>
             </ul>
+            <section class="injury-ems-assessment" ng-if="patient.chart.handoff">
+              <h4>Hospital handoff</h4>
+              <p>{{ patient.chart.handoff.destination }} accepted {{ patient.chart.handoff.priority | lowercase }} care at {{ emsTime(patient.chart.handoff.time) }}.</p>
+              <p ng-if="patient.chart.handoff.routingNote">{{ patient.chart.handoff.routingNote }}</p>
+            </section>
+            <section class="injury-ems-assessment" ng-if="patient.completed.confirm">
+              <h4>Coroner referral</h4>
+              <p ng-if="patient.coroner.reference">{{ patient.coroner.reference }} · {{ patient.coroner.identification }}</p>
+              <button type="button" class="injury-ems-button is-primary" ng-if="response.units.coroner.status === 'available'" ng-disabled="ems.pending" ng-click="emsRequestCoroner()">Request Coroner 1</button>
+              <button type="button" class="injury-ems-button" ng-if="response.units.coroner.status !== 'available'" ng-click="emsSelectUnit('coroner')">Open coroner case</button>
+            </section>
 
             <p ng-if="!response.atScene" class="injury-ems-muted">Patient care opens when Medic 1 arrives.</p>
             <div class="injury-ems-actions" ng-if="response.atScene && patient.state !== 'handed_off' && !patient.completed.confirm">
@@ -107,19 +132,33 @@
                 <button type="button" class="injury-ems-button is-primary" ng-if="patient.assessed && !patient.dead && patient.limb && !patient.completed.limb"
                         ng-disabled="response.task || ems.pending" ng-click="emsAction('limb', patient.key)">Stabilize limb</button>
                 <button type="button" class="injury-ems-button is-handoff" ng-if="patient.assessed && !patient.dead && patient.injured"
-                        ng-disabled="response.task || ems.pending" ng-click="emsAction('transport', patient.key)">Request hospital handoff <span aria-hidden="true">→</span></button>
+                        ng-disabled="response.task || ems.pending" ng-click="emsAction('transport', patient.key)">Prepare hospital handoff <span aria-hidden="true">→</span></button>
                 <button type="button" class="injury-ems-button is-document" ng-if="patient.assessed && patient.dead"
                         ng-disabled="response.task || ems.pending" ng-click="emsAction('confirm', patient.key)">Document death</button>
                 <button type="button" class="injury-ems-button" ng-if="patient.assessed"
                         ng-disabled="response.task || ems.pending" ng-click="emsAction('assess', patient.key)">Reassess</button>
               </div>
             </div>
+            <details class="injury-ems-assessment injury-ems-chart" ng-if="patient.assessed && patient.chart.entries.length">
+              <summary>Patient chart · {{ patient.chart.entries.length }} entries</summary>
+              <label class="injury-ems-form-field">Field observation <textarea ng-model="ems.careNotes[patient.key]" maxlength="600" rows="2"></textarea></label>
+              <button type="button" class="injury-ems-button" ng-disabled="ems.pending || !ems.careNotes[patient.key]" ng-click="emsWriteCareNote(patient.key)">Record observation</button>
+              <ol class="injury-ems-chart-entries">
+                <li ng-repeat="entry in (patient.chart.entries | orderBy:'-id') track by entry.id">
+                  <div><b>{{ entry.title }}</b><time>{{ emsTime(entry.time) }}</time></div>
+                  <p>{{ entry.text }}</p>
+                  <small ng-if="entry.after.pulse !== undefined">Pulse {{ historyValue(entry.before.pulse, '') }} → {{ historyValue(entry.after.pulse, 'bpm') }}
+                    · SpO₂ {{ historyValue(entry.before.oxygen, '%') }} → {{ historyValue(entry.after.oxygen, '%') }}
+                    · Blood loss {{ historyValue(entry.before.bleed, '') }} → {{ historyValue(entry.after.bleed, 'mL/min') }}</small>
+                </li>
+              </ol>
+            </details>
           </article>
 
           <div class="injury-ems-progress" ng-if="response.task">
             <div class="injury-ems-progress-heading">
               <div><span>Medic 1 · In progress</span><b>{{ response.task.label }} · {{ response.patients[response.task.key].label }}</b></div>
-              <time aria-label="Time remaining">{{ emsTime(response.task.endsAt - response.clock) }}</time>
+              <time aria-label="Time remaining">{{ response.task.awaitingChoice ? 'Decision needed' : (response.task.contact ? 'Control in progress' : emsTime(response.task.endsAt - response.clock)) }}</time>
             </div>
             <div class="injury-ems-progress-track" role="progressbar" aria-label="Medic task progress"
                  aria-valuemin="0" aria-valuemax="100" ng-attr-aria-valuenow="{{ emsProgress() }}">
@@ -130,7 +169,22 @@
                 <b>{{ step.label }}</b><p>{{ step.text }}</p>
               </div>
               <p class="injury-ems-target" ng-if="response.task.target"><span>Treatment focus</span> {{ response.task.target }}</p>
+              <p ng-if="response.task.result">{{ response.task.result }}</p>
             </div>
+            <fieldset class="injury-ems-choices injury-ems-care-decision" ng-if="response.task.awaitingChoice">
+              <legend>{{ response.task.prompt.title }}</legend>
+              <p>{{ response.task.prompt.question }}</p>
+              <button type="button" class="injury-ems-button is-primary" ng-repeat="choice in response.task.prompt.choices track by choice.id"
+                ng-disabled="ems.pending" ng-click="emsChooseCare(choice.id)">{{ choice.label }}</button>
+            </fieldset>
+            <fieldset class="injury-ems-choices injury-ems-care-decision" ng-if="response.task.contact">
+              <legend>Maintain bleeding control</legend>
+              <p>Hold until the medic secures the dressing. Releasing early resets this step.</p>
+              <button type="button" class="injury-ems-button is-primary" ng-mousedown="emsBeginContact($event)"
+                ng-keydown="emsBeginContact($event)">Hold to maintain control</button>
+              <progress max="{{ response.task.contact.duration }}" value="{{ response.task.contact.elapsed }}"
+                aria-label="Bleeding control progress"></progress>
+            </fieldset>
             <ol class="injury-ems-step-list" ng-if="response.task.steps" aria-label="Treatment timeline">
               <li ng-repeat="step in response.task.steps track by step.at"
                   ng-class="{ 'is-active': response.task.step === $index + 1, 'is-complete': response.task.step > $index + 1 }"
@@ -138,6 +192,7 @@
                 <span aria-hidden="true">{{ response.task.step > $index + 1 ? '✓' : $index + 1 }}</span><b>{{ step.label }}</b>
               </li>
             </ol>
+            <button type="button" class="injury-ems-button injury-ems-reassign" ng-disabled="ems.pending" ng-click="emsCancelCare()">Reassign medic</button>
           </div>
           <p class="injury-ems-error" ng-if="ems.error" role="alert">{{ ems.error }}</p>
         </div>

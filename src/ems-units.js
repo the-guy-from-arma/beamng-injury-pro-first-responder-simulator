@@ -1,4 +1,5 @@
       var unitQuestions = {
+        coroner: [],
         tow: [
           ['access', 'Is there room to load the damaged vehicle?', ['Loading area clear', 'Traffic control needed', 'Access blocked']],
           ['condition', 'Can the vehicle roll onto the carrier?', ['Can roll', 'Winch required', 'Unknown']],

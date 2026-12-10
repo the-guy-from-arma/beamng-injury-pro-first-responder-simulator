@@ -96,3 +96,18 @@ test('breathing support and limb stabilization change the treated occupant readi
   assert.equal(supported.remainingMl, untreated.remainingMl);
   assert.equal(supported.bleed, untreated.bleed);
 });
+
+test('ventilation improves failing respiration while blood loss still affects pressure', () => {
+  const profile = { age: 35, massKg: 75 };
+  const injured = { bloodLostMl: 1700, condition: [{ key: 'breathing', levelText: 'failing' }] };
+  const initial = vitalSigns(injured, profile, null, 10);
+  const oxygen = vitalSigns({ ...injured, fieldCare: { oxygen: true } }, profile, initial, 20);
+  const ventilation = vitalSigns({ ...injured, fieldCare: { oxygen: true, breathing: true, ventilation: true } },
+    profile, initial, 20);
+  assert.equal(oxygen.respiration, initial.respiration);
+  assert.ok(ventilation.respiration > oxygen.respiration);
+  assert.ok(ventilation.oxygen > oxygen.oxygen && oxygen.oxygen > initial.oxygen);
+  assert.equal(ventilation.systolic, initial.systolic);
+  assert.ok(vitalSigns({ ...injured, bloodLostMl: 2400 }, profile, ventilation, 30).systolic < initial.systolic);
+  assert.equal(vitalSigns({ ...injured, dead: true }, profile, initial, 20).systolic, null);
+});

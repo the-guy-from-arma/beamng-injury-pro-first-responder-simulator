@@ -1,12 +1,13 @@
-local M = {version = 4}
+local M = {version = 5}
 
-local fleetOrder = {'police', 'ems', 'engine', 'ladder', 'tow'}
+local fleetOrder = {'police', 'ems', 'engine', 'ladder', 'tow', 'coroner'}
 local configurations = {
   police = {model = 'bastion', config = 'police_v8_awd_A', length = 3.2, width = 1.3, height = 1.8},
   ems = {model = 'van', config = 'ambulance', length = 3.8, width = 1.5, height = 3.0},
   engine = {model = 'midtruck', config = '6x6_firetruck_diesel', length = 4.5, width = 1.6, height = 3.6},
   ladder = {model = 'midtruck', config = '6x6_firetruck_petrol', length = 4.5, width = 1.6, height = 3.6},
-  tow = {model = 'pickup', config = 'd45_diesel_rollback_M', length = 4.5, width = 1.55, height = 3.25}
+  tow = {model = 'pickup', config = 'd45_diesel_rollback_M', length = 4.5, width = 1.55, height = 3.25},
+  coroner = {model = 'van', config = 'h25_vanster', length = 3.6, width = 1.3, height = 2.65, plate = 'CORONER'}
 }
 local up = vec3(0, 0, 1)
 local minDistance, maxDistance, sceneRadius = 11, 72, 85
@@ -243,7 +244,7 @@ local function spawnUnit(fleet, key, order, now)
       else
         local options = {config = config.config, pos = ground, rot = quatFromDir(spot.direction, map.surfaceNormal(ground, 1)),
           autoEnterVehicle = false, centeredPosition = true, safeSpawn = true, removeWhenNoPositionFound = true,
-          licenseText = 'RESP ' .. order}
+          licenseText = config.plate or ('RESP ' .. order)}
         local ok, vehicle = pcall(core_vehicles.spawnNewVehicle, config.model, options)
         if ok and vehicle then
           vehicle:setDynDataFieldbyName(tagField, 0, fleet.tag)

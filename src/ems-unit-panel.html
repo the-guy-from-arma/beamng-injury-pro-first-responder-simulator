@@ -3,8 +3,35 @@
               <div><span class="injury-ems-triage">{{ emsUnitText(response.units[ems.unit]) }}</span><h3>{{ response.units[ems.unit].label }}</h3></div>
               <button type="button" class="injury-ems-button" ng-click="ems.unit = null">Patient care</button>
             </header>
-            <p ng-if="response.units[ems.unit].status !== 'on_scene'" class="injury-ems-muted">Scene assessment opens when this unit arrives.</p>
-            <div ng-show="response.units[ems.unit].status === 'on_scene'">
+            <section class="injury-ems-assessment" ng-if="ems.unit === 'coroner'">
+              <h4>Death investigation and transfer</h4>
+              <p ng-if="response.units.coroner.status === 'locked'">Medic 1 must assess and document a death before the coroner can be requested.</p>
+              <button type="button" class="injury-ems-button is-primary" ng-if="response.units.coroner.status === 'available'"
+                ng-disabled="ems.pending" ng-click="emsRequestCoroner()">Request Coroner 1</button>
+              <p ng-if="response.units.coroner.status === 'on_scene' && !ems.coronerRoster.length">No deceased patients have been reported.</p>
+              <article class="injury-ems-coroner-case" ng-repeat="patient in ems.coronerRoster track by patient.key">
+                <h5>{{ patient.label }} <span ng-if="patient.coroner.reference">{{ patient.coroner.reference }}</span></h5>
+                <p ng-if="!patient.completed.confirm">Awaiting medic documentation.</p>
+                <p ng-if="patient.completed.confirm">Medic documentation logged at {{ emsTime(patient.coroner.documentedAt) }}.</p>
+                <div ng-if="patient.coroner.state === 'awaiting_coroner' && response.units.coroner.status === 'on_scene'">
+                  <label class="injury-ems-form-field">Scene observations <textarea ng-model="ems.coronerNotes[patient.key]" maxlength="600" rows="2"></textarea></label>
+                  <fieldset class="injury-ems-choices">
+                    <legend>Identification status</legend>
+                    <button type="button" class="injury-ems-button" ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('document', patient.key, 'verified')">Verified in scene records</button>
+                    <button type="button" class="injury-ems-button" ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('document', patient.key, 'pending')">Identification pending</button>
+                  </fieldset>
+                </div>
+                <p ng-if="patient.coroner.reference">{{ patient.coroner.identification }} · Examined at {{ emsTime(patient.coroner.examinedAt) }}.</p>
+                <p ng-if="patient.coroner.notes">{{ patient.coroner.notes }}</p>
+                <button type="button" class="injury-ems-button is-primary" ng-if="patient.coroner.state === 'documented'"
+                  ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('receive', patient.key)">Transfer to coroner custody</button>
+                <p ng-if="patient.coroner.state === 'received'">Custody confirmed at {{ emsTime(patient.coroner.receivedAt) }}.</p>
+              </article>
+              <p role="status" ng-if="response.coronerTask"><b>{{ response.coronerTask.label }}</b> · {{ response.patients[response.coronerTask.key].label }}
+                · {{ emsTime(response.coronerTask.endsAt - response.clock) }} remaining</p>
+            </section>
+            <p ng-if="ems.unit !== 'coroner' && response.units[ems.unit].status !== 'on_scene'" class="injury-ems-muted">Scene assessment opens when this unit arrives.</p>
+            <div ng-if="ems.unit !== 'coroner'" ng-show="response.units[ems.unit].status === 'on_scene'">
               <section class="injury-ems-assessment">
                 <h4>Scene assessment</h4>
                 <fieldset class="injury-ems-choices" ng-repeat="question in ems.unitQuestions[ems.unit] track by question[0]">

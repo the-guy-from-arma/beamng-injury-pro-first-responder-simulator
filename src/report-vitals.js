@@ -42,11 +42,15 @@
     var perfusion = clamp(1 - Math.max(0, loss - .12) * 1.85, .18, 1);
     // Affect open wound flow modestly during compensation, then taper as circulation weakens.
     var flowScale = perfusion * (1 + (stressPulse + painLoad) / basePulse * .35);
-    var respiration = failing ? 7 : clamp(baseResp + (distressed ? 10 : 0) + painLoad / 6 + loss * 16 + stressPulse / 5, 8, 44);
+    var respiration = failing ? (fieldCare.ventilation ? 12 : 7) :
+      clamp(baseResp + (distressed ? 10 : 0) + painLoad / 6 + loss * 16 + stressPulse / 5, 8, 44);
+    var systolic = clamp(116 + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178, 36, 155);
     return {
       pulse: pulse, respiration: respiration, stressPulse: stressPulse, bloodLossPulse: bloodLossPulse, painPulse: painLoad,
       breathingPulse: breathingPulse, perfusion: perfusion, flowScale: flowScale,
-      oxygenTarget: failing ? (fieldCare.breathing ? 76 : 69) : distressed ? (fieldCare.breathing ? 93 : 89) : 98,
+      systolic: Math.round(systolic), diastolic: Math.round(systolic * (.64 + .09 * Math.min(loss / .4, 1))),
+      oxygenTarget: failing ? (fieldCare.ventilation ? 88 : fieldCare.breathing ? 76 : fieldCare.oxygen ? 72 : 69) :
+        distressed ? (fieldCare.breathing ? 94 : 89) : 98,
       baselineMl: baselineMl, lostMl: lostMl, loss: loss, failing: failing, distressed: distressed,
       severeShock: severeShock, earlyShock: earlyShock, unresponsive: unresponsive
     };
@@ -67,6 +71,7 @@
     return {
       time: time, dead: !!seat.dead, status: status,
       pulse: seat.dead ? 0 : Math.round(heart.pulse), respiration: seat.dead ? 0 : Math.round(heart.respiration),
+      systolic: seat.dead ? null : heart.systolic, diastolic: seat.dead ? null : heart.diastolic,
       bloodLossPulse: heart.bloodLossPulse, painPulse: heart.painPulse, breathingPulse: heart.breathingPulse,
       stressPulse: heart.stressPulse, perfusion: heart.perfusion,
       oxygen: seat.dead ? null : oxygen, bleed: bleed, baselineMl: heart.baselineMl, lostMl: lostMl,

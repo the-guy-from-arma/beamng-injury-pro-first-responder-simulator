@@ -8,8 +8,9 @@
         monitorFrame = null;
         if (staleInstance()) return;
         var state = scope.injuryVitals;
-        var model = state.current;
-        var canvas = portalRoot.querySelector('.injury-monitor-waveforms');
+        var sceneMonitor = scope.ems && scope.ems.open && !scope.ems.unit && !scope.fullscreen;
+        var model = sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;
+        var canvas = portalRoot.querySelector(sceneMonitor ? '.injury-ems-waveforms' : '.injury-monitor-waveforms');
         if (!model || !canvas || !canvas.getClientRects().length) {
           monitorTime = null;
           return;
@@ -41,7 +42,8 @@
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
         state.paused = simPaused;
-        if (scope.fullscreen && scope.injuryReport.tab === 'occupants') requestMonitorDraw();
+        if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
+            scope.ems && scope.ems.open && !scope.ems.unit) requestMonitorDraw();
       }
 
       function resetVitalSigns() {
@@ -57,7 +59,7 @@
         scope.selectedReportSeat = key;
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
-      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback',
+      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback', 'ems.open', 'ems.seat', 'ems.unit',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
         if (monitorFrame !== null) window.cancelAnimationFrame(monitorFrame);

@@ -6,8 +6,8 @@
           {key: 'barriers', label: 'Barriers'}, {key: 'signs', label: 'Signs'}],
         doors: [{ key: 'FL', label: 'Front left' }, { key: 'FR', label: 'Front right' },
           { key: 'RL', label: 'Rear left' }, { key: 'RR', label: 'Rear right' }],
-        door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow'],
-        unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1'},
+        door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow', 'coroner'],
+        unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1', coroner: 'Coroner 1'},
         selectedUnits: {police: true, engine: true, ladder: true, ems: true}
       };
       var commandCanvasFrame;
