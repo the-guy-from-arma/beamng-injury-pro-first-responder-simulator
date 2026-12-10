@@ -5,11 +5,20 @@ local models = {frontRight = 'tee', rearLeft = 'cap', rearRight = 'tee'}
 local occupants, vehicleId = {}, nil
 local maskPending = false
 
--- Legacy Civic Sport Touring seat attachment points, in its own JBeam.
-local civicSeats = {
-  frontRight = {nodes = {'sf2r', 'sf2rr'}, blend = .5, forward = .07, height = .105},
-  rearLeft = {nodes = {'sr2', 'sr2ll'}, blend = .69, forward = .085, height = .115},
-  rearRight = {nodes = {'sr2', 'sr2rr'}, blend = .69, forward = .085, height = .115}
+-- Calibrated anchors for Civic mods that predate the native occupant slots.
+local legacySeats = {
+  civic24_spadie = {
+    frontRight = {nodes = {'sf2r', 'sf2rr'}, blend = .5, forward = .07, height = .105},
+    rearLeft = {nodes = {'sr2', 'sr2ll'}, blend = .69, forward = .085, height = .115},
+    rearRight = {nodes = {'sr2', 'sr2rr'}, blend = .69, forward = .085, height = .115}
+  },
+  acmcivic = {
+    frontRight = {nodes = {'sf2r', 'sf2rr'}, blend = .5, forward = .14, height = .14},
+    rearLeft = {nodes = {'sr2', 'sr2ll'}, blend = .59, forward = .125, height = .13,
+      fallback = {nodes = {'sf2l', 'sf2ll'}, blend = .55, forward = -.715, height = .12}},
+    rearRight = {nodes = {'sr2', 'sr2rr'}, blend = .59, forward = .125, height = .13,
+      fallback = {nodes = {'sf2r', 'sf2rr'}, blend = .55, forward = -.715, height = .12}}
+  }
 }
 
 local function getObject(id)
@@ -48,12 +57,18 @@ local function anchorFor(vehicle, vdata, key, seat)
   if seat and seat.partPath then
     local stem = 'ocp' .. seat.seatId
     source = {nodes = {stem .. '2l', stem .. '2r'}, blend = .5, forward = .105, height = .06}
-  elseif vehicle:getJBeamFilename() == 'civic24_spadie' then
-    source = civicSeats[key]
+  else
+    local legacy = legacySeats[vehicle:getJBeamFilename()]
+    source = legacy and legacy[key]
   end
   if not source then return end
   local a = findNode(vdata.nodes, source.nodes[1])
   local b = findNode(vdata.nodes, source.nodes[2])
+  if (a == nil or b == nil) and source.fallback then
+    source = source.fallback
+    a = findNode(vdata.nodes, source.nodes[1])
+    b = findNode(vdata.nodes, source.nodes[2])
+  end
   if a == nil or b == nil then return end
   return {a = a, b = b, blend = source.blend, forward = source.forward, height = source.height,
     part = seat and seat.partPath}
@@ -107,7 +122,7 @@ end
 function M.sync(vehicle, seats, owned, profiles, enabled)
   local id = vehicle:getId()
   if vehicleId ~= id then M.clear() end
-  if not enabled or extensions.hotw or not settings.getValue('enableSeatOccupants', true) or
+  if not enabled or rawget(extensions, 'hotw') or not settings.getValue('enableSeatOccupants', true) or
       (core_replay and core_replay.getState() == 'playback') then
     M.clear()
     return
