@@ -56,6 +56,26 @@ test('changing a replay slider sends a numeric seek and accepts the paused nativ
   assert.ok(Math.abs(slider.valueAsNumber - 0.598) < 1e-9);
 });
 
+test('the fatality screen offers only a recording or a saved replay from the current crash', () => {
+  const { calls, listeners, scope } = createReplayInterface();
+  const notify = listeners.get('BeamNGInjuryReplay');
+  const filename = 'replays/crash.rpl';
+  const baseline = calls.length;
+  assert.equal(scope.fatalReplayAvailable(), false);
+  scope.viewFatalReplay();
+  assert.equal(calls.length, baseline);
+  notify(null, { state: { state: 'recording' } });
+  assert.equal(scope.fatalReplayAvailable(), true);
+  notify(null, { state: { state: 'inactive' }, files: [{ filename }] });
+  assert.equal(scope.fatalReplayAvailable(), false);
+  notify(null, { sceneReplay: filename, files: [{ filename }] });
+  assert.equal(scope.fatalReplayAvailable(), true);
+  scope.viewFatalReplay();
+  assert.match(calls.at(-1), /\.command\("watch","replays\/crash\.rpl"\)/);
+  notify(null, { sceneReplay: filename, files: [] });
+  assert.equal(scope.fatalReplayAvailable(), false);
+});
+
 test('resuming a replay closes the full report so the scene is visible', () => {
   const { calls, listeners, scope } = createReplayInterface();
   const state = { state: 'playback', totalSeconds: 10, positionSeconds: 2 };
@@ -98,21 +118,17 @@ test('repair clears live replay controls and keeps the completed crash recording
   assert.deepEqual(archivedReplays, [filename]);
 });
 
-test('fatality opens the incident replay, with the library as a fallback', () => {
-  const { calls, listeners, scope } = createReplayInterface();
+test('fatality opens the replay report if an active recording fails to save', () => {
+  const { calls, listeners, scope } = createReplayInterface(false);
   let reportTab;
   scope.openDeathReport = () => { scope.fullscreen = true; };
   scope.selectInjuryReportTab = tab => { reportTab = tab; };
   const files = [{ filename: 'replays/old.rpl' }, { filename: 'replays/scene.rpl' }];
   const listener = listeners.get('BeamNGInjuryReplay');
-  listener(null, { lastSaved: files[0].filename, files });
-  const startupCalls = calls.length;
+  listener(null, { state: { state: 'recording' }, lastSaved: files[0].filename, files });
   scope.viewFatalReplay();
   assert.equal(reportTab, 'replay');
-  assert.equal(calls.length, startupCalls);
-  listener(null, { lastSaved: files[0].filename, sceneReplay: files[1].filename, files });
-  scope.viewFatalReplay();
-  assert.match(calls.at(-1), /\.command\("watch","replays\/scene\.rpl"\)$/);
+  assert.match(calls.at(-1), /\.saveForScene\(\)$/);
 });
 
 test('review pauses the patient clock and skips elapsed time before resuming', () => {

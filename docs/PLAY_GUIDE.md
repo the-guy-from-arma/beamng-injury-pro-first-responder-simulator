@@ -20,6 +20,10 @@ A qualifying simulated head or face injury can put small drops of dark blood in 
 
 The driving HUD sits below the minimap and displays MPH, current gear, RPM, coolant, oil, and fuel from BeamNG's vehicle electrics. A dash indicates an unavailable channel. Very short layouts can place it alongside the minimap to preserve legibility.
 
+In Realistic Mode, a cockpit blackout blocks the driver’s steering, pedals, and shift inputs. Controls return as consciousness returns and lock again if the driver blacks out. Orbit allows vehicle control during a nonfatal blackout.
+
+After a fatality, open **Dispatch** from the black screen, send Medic 1, then finish the response and choose **Conclude scene** to recover the vehicle in Freeroam. Closing a report, Dispatch Center, or replay keeps the fatality active until recovery. **View replay** appears during recording or when a replay from that crash is available.
+
 ## Crash report and estimates
 
 Open **Full report** for the occupant dashboard, medical bills, collision assessment, repair estimate and crash reconstruction. The insurer examples use an unused $1,955 health deductible, 20% coinsurance and a $6,500 out-of-pocket cap for each occupant.

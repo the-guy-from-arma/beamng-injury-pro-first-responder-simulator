@@ -134,11 +134,17 @@
       };
 
       scope.pendingDispatchUnits = function () {
-        return scope.dispatchAvailableUnits().filter(function (key) { return command.selectedUnits[key]; });
+        return scope.dispatchAvailableUnits().filter(function (key) {
+          return command.selectedUnits[key] || scope.dispatchUnitRequired(key);
+        });
+      };
+
+      scope.dispatchUnitRequired = function (key) {
+        return key === 'ems' && typeof scope.injuryFatalityLocked === 'function' && scope.injuryFatalityLocked();
       };
 
       scope.toggleDispatchUnit = function (key) {
-        if (!dispatchRequest && scope.dispatchAvailableUnits().indexOf(key) !== -1) {
+        if (!dispatchRequest && !scope.dispatchUnitRequired(key) && scope.dispatchAvailableUnits().indexOf(key) !== -1) {
           command.selectedUnits[key] = !command.selectedUnits[key];
         }
       };
@@ -185,7 +191,9 @@
       };
 
       scope.closeSceneCommand = function () {
-        if (scope.response.scene && scope.response.scene.view !== 'driver') scope.setSceneView('driver');
+        if (command.mode === 'scene' && typeof scope.injuryFatalityLocked === 'function' && scope.injuryFatalityLocked()) {
+          scope.openDispatchDesk();
+        } else if (scope.response.scene && scope.response.scene.view !== 'driver') scope.setSceneView('driver');
         else commandMode('');
       };
 

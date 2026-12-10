@@ -1,5 +1,5 @@
   <button type="button" class="injury-command-launch" ng-show="!sceneCommand.mode && !ems.open && !fullscreen &&
-          !injuryReplayPlayback && !deathFadeActive && !sceneCommand.gameMenu && injuryEffectsInGame !== false && !response.settings.racingMode"
+          !injuryReplayPlayback && !injuryFatalityVisible() && !sceneCommand.gameMenu && injuryEffectsInGame !== false && !response.settings.racingMode"
           ng-click="openDispatchDesk()"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png">Dispatch Center</button>
   <div class="injury-gm-world" ng-show="sceneCommand.mode === 'scene' && !ems.open && !ems.historyOpen && !responseSettingsOpen &&
        !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false" aria-hidden="true">
@@ -17,7 +17,7 @@
       <time ng-if="response.active" aria-label="Incident elapsed time">{{ emsTime(response.elapsed) }}</time>
       <button type="button" class="injury-ems-button"
               ng-click="response.scene && response.scene.view !== 'driver' ? toggleGameMasterView() : closeSceneCommand()"
-              ng-disabled="sceneCommand.pending">Return to driver</button>
+              ng-disabled="sceneCommand.pending">{{ injuryFatalityLocked() ? (sceneCommand.mode === 'scene' ? 'Back to dispatch' : 'Back to fatality') : 'Return to driver' }}</button>
     </header>
     <p class="injury-command-keys injury-command-pad-keys" ng-if="sceneCommand.padActive">
       <b>D-pad</b> Focus · <b>A</b> Select · <b>B</b> Back · <b>Y</b> {{ sceneCommand.mode === 'scene' ? 'Dispatch Center' : 'Game Master' }}
@@ -61,8 +61,8 @@
         <h3 id="injury-dispatch-assignment-title">{{ response.dispatched ? 'Send another unit' : 'Choose units to send' }}</h3>
         <div class="injury-dispatch-units">
           <button type="button" class="injury-ems-button injury-dispatch-unit"
-                  ng-repeat="key in dispatchAvailableUnits() track by key" ng-attr-aria-pressed="{{ !!sceneCommand.selectedUnits[key] }}"
-                  ng-disabled="sceneCommand.dispatching" ng-click="toggleDispatchUnit(key)">
+                  ng-repeat="key in dispatchAvailableUnits() track by key" ng-attr-aria-pressed="{{ !!sceneCommand.selectedUnits[key] || dispatchUnitRequired(key) }}"
+                  ng-disabled="sceneCommand.dispatching || dispatchUnitRequired(key)" ng-click="toggleDispatchUnit(key)">
             <span class="injury-dispatch-check" aria-hidden="true"></span>
             <span><b>{{ sceneCommand.unitNames[key] }}</b><small>{{ sceneCommand.unitDuties[key] }}</small></span>
           </button>

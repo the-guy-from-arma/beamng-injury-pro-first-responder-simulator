@@ -120,6 +120,25 @@ test('Dispatch Center sends selected units and Game Master sends placement and g
   assert.equal(scope.sceneCommand.mode, '', 'Returning to the driver dismisses this incident’s dispatch popup');
 });
 
+test('a fatal response keeps Medic 1 assigned and routes Game Master back to dispatch', () => {
+  const { scope, pulse, calls } = mount();
+  scope.injuryFatalityLocked = () => true;
+  scope.injuryFatalityVisible = () => !scope.sceneCommand.mode;
+  pulse('btn_y', 1);
+  assert.equal(scope.sceneCommand.mode, 'dispatch');
+  for (const unit of ['police', 'engine', 'ladder', 'ems']) scope.toggleDispatchUnit(unit);
+  assert.deepEqual(Array.from(scope.pendingDispatchUnits()), ['ems']);
+  scope.closeSceneCommand();
+  assert.equal(scope.injuryFatalityVisible(), true);
+  scope.sceneCommand.mode = 'scene';
+  scope.response.scene.view = 'overhead';
+  scope.closeSceneCommand();
+  assert.equal(scope.sceneCommand.mode, 'dispatch');
+  assert.equal(scope.response.scene.view, 'overhead');
+  scope.dispatchSceneUnits();
+  assert.deepEqual(Array.from(calls.at(-1).units), ['ems']);
+});
+
 test('the dispatch desk separates available and assigned units and locks an in-flight request', () => {
   const { scope, calls, publish, completeDispatch } = mount();
   scope.response.units = {

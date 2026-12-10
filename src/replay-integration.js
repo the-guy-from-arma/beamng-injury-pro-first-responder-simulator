@@ -19,7 +19,13 @@
           if (!staleInstance()) scope.$evalAsync(function () { callback(typeof file === 'string' ? file : null); });
         });
       }
+      scope.fatalReplayAvailable = function () {
+        var r = scope.injuryReplay;
+        return r.state === 'recording' ||
+          !!(r.sceneReplay && r.files.some(function (file) { return file.filename === r.sceneReplay; }));
+      };
       scope.viewFatalReplay = function () {
+        if (!scope.fatalReplayAvailable()) return;
         saveSceneReplay(function (file) {
           if (file) scope.runInjuryReplay('watch', file);
           else {

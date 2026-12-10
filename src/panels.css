@@ -131,13 +131,13 @@
   transition: none;
 }
 
-.cip-portal-root.injury-effects-driver-view .cip-death-overlay.cip-active:not(.ng-hide) {
+.cip-portal-root .cip-death-overlay.cip-active:not(.ng-hide) {
   display: flex !important;
   z-index: 2147483647;
   background: #000;
 }
 
-.cip-portal-root:not(.injury-effects-driver-view) .cip-realistic-overlay,
+.cip-portal-root:not(.injury-effects-driver-view) .cip-realistic-overlay:not(.cip-death-overlay),
 .cip-portal-root:not(.injury-effects-driver-view) .injury-effects-blackout,
 .cip-portal-root:not(.injury-effects-driver-view) .injury-effects-splatter,
 .cip-portal-root.injury-replay-playing .cip-realistic-overlay,

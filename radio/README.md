@@ -1,6 +1,6 @@
 # Thunder Buddies Radio Comms
 
-Injury Pro’s scanner plays dispatch, medical requests, unit turnout, arrival, and fatality calls from a local **BlueLine 2.5 callout audio** installation. The [clip manifest](blueline-2.5.json) lists the ten WAV files used by the game and their source paths.
+Injury Pro’s scanner plays one dispatch, one en-route call, and one arrival call for each group of assigned units. Individual unit statuses still update in Dispatch Center. The [clip manifest](blueline-2.5.json) lists the ten required WAVs from a local **BlueLine 2.5 callout audio** installation. Two [optional EMS clips](blueline-ems.json) add recorded injured-civilian and medical-emergency calls when Medic 1 is sent alone.
 
 ## Use your BlueLine folder
 
@@ -14,7 +14,7 @@ Restart BeamNG. Open **Audio settings** in the EMS mini menu to access **Thunder
 
 ## Make a local ZIP
 
-Run this from the extracted release to keep just the required clips in one local archive. The exporter preserves the source paths. Extract the ZIP and pass that folder to `-BlueLineAudioFolder` when reinstalling.
+Run this from the extracted release to keep the required clips and any available optional EMS clips in one local archive. The exporter preserves the source paths. Extract the ZIP and pass that folder to `-BlueLineAudioFolder` when reinstalling.
 
 ```powershell
 .\radio\Export-LocalBundle.ps1 -BlueLineAudioFolder 'D:\path\to\BlueLine - 2.5 CALLOUT AUDIO' -OutputZip '.\Thunder-Buddies-Radio-Comms-Local.zip'

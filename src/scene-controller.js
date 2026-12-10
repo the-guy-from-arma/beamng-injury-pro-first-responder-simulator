@@ -83,7 +83,7 @@
       }
 
       function padPanel() {
-        var selector = scope.responseSettingsOpen ? '.injury-audio-dialog' :
+        var selector = fatalityControlsActive() ? '.cip-death-overlay' : scope.responseSettingsOpen ? '.injury-audio-dialog' :
           ems.historyOpen ? '.injury-history-dialog' : ems.open ? '.injury-ems-dialog' :
           command.catalogOpen ? '.injury-entity-browser' : '.injury-command';
         return portalRoot.querySelector(selector);
@@ -102,7 +102,7 @@
           else {
             var target = padFocus;
             window.requestAnimationFrame(function () {
-              if (command.mode && !command.gameMenu && !target.disabled && target.getClientRects().length) target.click();
+              if ((command.mode || fatalityControlsActive()) && !command.gameMenu && !target.disabled && target.getClientRects().length) target.click();
             });
           }
           return;
@@ -147,6 +147,9 @@
         if (action === 'previous') navigatePad(-1);
         else if (action === 'next') navigatePad(1);
         else if (action === 'activate') navigatePad(0);
+        else if (fatalityControlsActive()) {
+          if (action === 'dispatch') scope.openDispatchDesk();
+        }
         else if (action === 'back') padBack();
         else if (action === 'dispatch' && !ems.open && !ems.historyOpen && !scope.responseSettingsOpen && !scope.fullscreen) {
           if (command.mode === 'scene') scope.openDispatchDesk();
@@ -159,8 +162,12 @@
         }
       }
 
+      function fatalityControlsActive() {
+        return !scope.response.settings.racingMode && typeof scope.injuryFatalityVisible === 'function' && scope.injuryFatalityVisible();
+      }
+
       scope.$on('RawInputChanged', function (event, data) {
-        if (staleInstance() || !command.mode || command.gameMenu || !data ||
+        if (staleInstance() || (!command.mode && !fatalityControlsActive()) || command.gameMenu || !data ||
             !/^xinput\d*$/i.test(data.devName) || typeof data.value !== 'number') return;
         var action = padControlMap[data.control];
         if (!action) return;
@@ -179,7 +186,7 @@
         if (padButtons[action]) return;
         padButtons[action] = true;
         scope.$applyAsync(function () {
-          if (!command.mode || command.gameMenu) return;
+          if ((!command.mode && !fatalityControlsActive()) || command.gameMenu) return;
           command.padActive = true;
           padPoint();
           padButton(action);
@@ -196,12 +203,17 @@
         scope.openDispatchDesk();
       });
       scope.$on('ControllersChanged', clearPadInput);
-      scope.$watch(function () { return command.mode; }, function (mode, oldMode) {
+      scope.$watch(function () { return command.mode; }, function (mode) {
         clearPadInput();
         padFocus = null;
         command.padCarrying = false;
-        if (!staleInstance() && !!mode !== !!oldMode) emsCommand('setGameMasterControls', !!mode);
         if (mode && command.padActive) window.requestAnimationFrame(padPoint);
+      });
+      var controllerCapture = false;
+      scope.$watch(function () { return !!command.mode || fatalityControlsActive(); }, function (active) {
+        if (staleInstance() || active === controllerCapture) return;
+        controllerCapture = active;
+        emsCommand('setGameMasterControls', active);
       });
       scope.$watch(padInWorld, function (active) {
         clearPadInput();
@@ -213,5 +225,5 @@
         clearPadInput();
         window.removeEventListener('blur', clearPadInput);
         window.removeEventListener('resize', padPoint);
-        if (!staleInstance() && command.mode) emsCommand('setGameMasterControls', false);
+        if (!staleInstance() && controllerCapture) emsCommand('setGameMasterControls', false);
       });

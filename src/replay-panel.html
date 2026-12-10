@@ -45,7 +45,7 @@
           <button type="button" ng-click="runInjuryReplay('jump', 5)">+5 s</button>
           <button type="button" ng-click="runInjuryReplay('frame', -1)" title="Previous frame">Prev frame</button>
           <button type="button" ng-click="runInjuryReplay('frame', 1)" title="Next frame">Next frame</button>
-          <button type="button" ng-click="runInjuryReplay('returnToGame')">Return to game</button>
+          <button type="button" ng-click="runInjuryReplay('returnToGame')">{{ injuryFatalityLocked() ? 'Return to fatality' : 'Return to game' }}</button>
         </div>
         <div class="injury-native-replay-angles">
           <label>Speed

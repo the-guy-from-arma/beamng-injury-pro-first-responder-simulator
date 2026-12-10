@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 
-function audioInterface(blueLine = true, requireGesture = false) {
+function audioInterface(blueLine = true, requireGesture = false, emsClips = []) {
   const listeners = new Map();
   const sounds = [];
   const nativeCalls = [];
@@ -16,7 +16,8 @@ function audioInterface(blueLine = true, requireGesture = false) {
     $watchGroup: (_, fn) => { updateFatality = fn; }
   };
   const code = readFileSync(require.resolve('../src/ems-audio.js'), 'utf8')
-    .replace('__HAS_BLUELINE__', String(blueLine)).replace('__HAS_SCENE_VOICE__', 'true');
+    .replace('__HAS_BLUELINE__', String(blueLine)).replace('__HAS_SCENE_VOICE__', 'true')
+    .replace('__BLUELINE_EMS_CLIPS__', JSON.stringify(emsClips));
   runInNewContext(code, {
     scope,
     injuryEffectsStorage: {},
@@ -54,7 +55,7 @@ function audioInterface(blueLine = true, requireGesture = false) {
   return { scope, sounds, send, fatality, updateFatality, nativeCalls };
 }
 
-test('all four en route calls play one original BlueLine file per unit', () => {
+test('independent turnout calls use the corresponding original BlueLine recording', () => {
   const { scope, sounds, send } = audioInterface();
   const units = ['engine', 'police', 'ladder', 'ems'];
   for (const unit of units) send(unit, 'responding', 'scene_' + unit + '_responding');
@@ -68,6 +69,24 @@ test('all four en route calls play one original BlueLine file per unit', () => {
     sounds[index].onended();
   });
   assert.equal(sounds.length, 4);
+});
+
+test('EMS-only dispatch uses local BlueLine callouts when available', () => {
+  const calls = [
+    ['dispatch_ems_collision', 'blueline_ems_injured_civilian', 'blueline_crash_one'],
+    ['dispatch_ems_assistance', 'blueline_ems_medical_emergency', 'blueline_medical_request']
+  ];
+  for (const [event, recording, fallback] of calls) {
+    for (const clips of [[recording], []]) {
+      const { sounds, fatality: play } = audioInterface(true, false, clips);
+      play(event);
+      assert.equal(sounds[0].filename, 'ems_dispatch_tones.wav');
+      sounds[0].onended();
+      assert.equal(sounds[1].filename, (clips[0] || fallback) + '.wav');
+      sounds[1].onended();
+      assert.equal(sounds.length, 2);
+    }
+  }
 });
 
 test('the en route preview uses the same BlueLine clip as Medic 1 turnout', () => {
@@ -126,6 +145,19 @@ test('the fatality display and death tone follow the same cockpit and review sta
   updateFatality();
   assert.equal(scope.injuryFatalityVisible(), true);
   assert.equal(sounds.length, 1);
+  scope.deathScreenDismissed = true;
+  scope.injuryDriverView = false;
+  assert.equal(scope.injuryFatalityVisible(), true);
+  scope.ems = { open: true };
+  assert.equal(scope.injuryFatalityVisible(), false);
+  scope.ems.open = false;
+  scope.fullscreen = true;
+  assert.equal(scope.injuryFatalityVisible(), false);
+  scope.fullscreen = false;
+  assert.equal(scope.injuryFatalityVisible(), true);
+  scope.deathFadeActive = false;
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), false);
 });
 
 test('a cockpit fatality plays a native tone when the HUD lacks a browser gesture', async () => {

@@ -14,9 +14,12 @@
       var emsAudioCurrent = null;
       var deathAudio = null;
       var deathMonitorPlayed = false;
+      var optionalEmsClips = __BLUELINE_EMS_CLIPS__;
       var blueLineCalls = {
         dispatch: 'blueline_crash_one',
         dispatch_assistance: 'blueline_medical_request',
+        dispatch_ems_collision: optionalEmsClips.includes('blueline_ems_injured_civilian') ? 'blueline_ems_injured_civilian' : 'blueline_crash_one',
+        dispatch_ems_assistance: optionalEmsClips.includes('blueline_ems_medical_emergency') ? 'blueline_ems_medical_emergency' : 'blueline_medical_request',
         engine_responding: 'blueline_engine_turnout',
         ladder_responding: 'blueline_ladder_turnout',
         police_responding: 'blueline_police_turnout',
@@ -73,7 +76,7 @@
       }
 
       function queueEmsVoice(message) {
-        var alert = message.clip === 'dispatch' || message.clip === 'dispatch_assistance';
+        var alert = /^(dispatch|dispatch_assistance|dispatch_ems_collision|dispatch_ems_assistance)$/.test(message.clip);
         var unit = /^(engine|ladder|police|ems)_(responding|scene)$/.exec(message.clip);
         var useBlueLine = emsAudio.hasBlueLine && emsAudio.blueLine;
         var main = useBlueLine && blueLineCalls[message.clip];
@@ -83,7 +86,7 @@
         if (emsAudio.voice && main && emsAudioQueue.length < 18) {
           emsAudioQueue.push({
             clip: main, caption: caption, incidentId: message.incidentId, voice: true,
-            unit: unit && unit[1], status: unit && (unit[2] === 'scene' ? 'on_scene' : 'responding'), task: message.task
+            unit: !message.wave && unit && unit[1], status: unit && (unit[2] === 'scene' ? 'on_scene' : 'responding'), task: message.task
           });
         }
         nextEmsAudio();
@@ -198,11 +201,16 @@
         });
       }
 
+      var fatalityScreenLatched = false;
+      scope.injuryFatalityLocked = function () {
+        return !!(scope.deathFadeActive && scope.realisticMode);
+      };
       scope.injuryFatalityVisible = function () {
-        return !!(scope.deathFadeActive && scope.injuryDriverView && scope.realisticMode &&
-          !scope.deathScreenDismissed && !scope.fullscreen && !scope.injuryReviewPaused &&
+        if (!scope.injuryFatalityLocked()) fatalityScreenLatched = false;
+        else if (scope.injuryDriverView) fatalityScreenLatched = true;
+        return !!(fatalityScreenLatched && !scope.fullscreen && !scope.injuryReviewPaused &&
           !scope.injuryReplayPlayback && !(scope.sceneCommand && scope.sceneCommand.mode) &&
-          scope.injuryEffectsInGame !== false);
+          !(scope.ems && scope.ems.open) && scope.injuryEffectsInGame !== false);
       };
 
       function updateDeathMonitor() {

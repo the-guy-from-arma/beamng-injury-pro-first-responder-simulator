@@ -1,4 +1,4 @@
-local M = {version = 12, dependencies = {'injuryPassengerModels'}}
+local M = {version = 14, dependencies = {'injuryPassengerModels'}}
 local safeTeleport, wrappedTeleport
 local captureExtension, captureOriginal, captureWrapped
 local captureHistory
@@ -6,10 +6,60 @@ local serial = 0
 local lastReset
 local visiblePassengers = {}
 local fatalityToneSource
+local driverControl, lastDriverControl
+local drivingBlocked, recoveryBlocked = false, false
+local drivingFilterId, drivingFilterGroup = 28, 'injuryProDriverBlackout'
+local recoveryFilterGroup = 'injuryProFatalRecovery'
+local recoveryActions = {'reset_physics', 'reset_all_physics', 'recover_vehicle', 'recover_vehicle_alt', 'recover_to_last_road'}
+local drivingActions = {'steering', 'steer_left', 'steer_right', 'accelerate', 'brake', 'accelerate_brake', 'clutch', 'parkingbrake',
+  'parkingbrake_temporary', 'parkingbrake_toggle',
+  'shiftUp', 'shiftDown', 'gearR', 'gearN', 'gear1', 'gear2', 'gear3', 'gear4', 'gear5', 'gear6', 'gear7', 'gear8'}
+local neutralDriverControl = {unconscious = false, armsBrokenSides = 0, legDegraded = false,
+  shockSluggish = false, medKitBusy = false}
 
 local function playerId()
   local vehicle = getPlayerVehicle(0)
   return vehicle and vehicle:getId()
+end
+
+local function setDrivingBlocked(blocked)
+  if blocked == drivingBlocked then return end
+  drivingBlocked = blocked
+  local filter = core_input_actionFilter
+  if not filter then return end
+  if blocked then
+    filter.setGroup(drivingFilterGroup, drivingActions)
+    filter.addAction(drivingFilterId, drivingFilterGroup, true)
+  else
+    filter.addAction(drivingFilterId, drivingFilterGroup, false)
+  end
+end
+
+local function sendVehicleControl(vehicle, payload, releaseHeldInput)
+  local command = 'local c = controller.getController("crashInjuryProRealisticControl") if c then c.setRealisticControlState('
+    .. serialize(payload) .. ') end'
+  if releaseHeldInput then
+    -- Clear input held when the lock engaged, even before the vehicle controller next runs.
+    command = command .. '; if input.neutralizeControls then input.neutralizeControls() end'
+  end
+  vehicle:queueLuaCommand(command)
+end
+
+local function setRecoveryBlocked(blocked)
+  if recoveryBlocked == blocked then return end
+  recoveryBlocked = blocked
+  local filter = core_input_actionFilter
+  if not filter then return end
+  if blocked then filter.setGroup(recoveryFilterGroup, recoveryActions) end
+  filter.addAction(drivingFilterId, recoveryFilterGroup, blocked)
+end
+
+local function clearDriverControl()
+  local vehicle = driverControl and scenetree.findObjectById(driverControl.vehicleId)
+  if vehicle then sendVehicleControl(vehicle, jsonEncode(neutralDriverControl), false) end
+  driverControl, lastDriverControl = nil, nil
+  setDrivingBlocked(false)
+  setRecoveryBlocked(false)
 end
 
 function M.stopFatalityTone()
@@ -78,6 +128,7 @@ end
 
 local function resetVehicle(id, reason)
   if not id or id ~= playerId() then return end
+  if driverControl then clearDriverControl() end
   M.stopFatalityTone()
   local replay = extensions.beamngInjuryReplay
   if replay and replay.stopForVehicleReset then replay.stopForVehicleReset() end
@@ -150,6 +201,7 @@ function M.onExtensionUnloaded()
   local models = extensions.injuryPassengerModels
   if models then models.clear() end
   M.stopFatalityTone()
+  if driverControl then clearDriverControl() end
   if gameplay_seatOccupants then
     for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
   end
@@ -177,8 +229,13 @@ function M.requestCaptureHistory()
 end
 
 function M.onVehicleDestroyed(id)
+  if driverControl and driverControl.vehicleId == id then clearDriverControl() end
   visiblePassengers[id] = nil
   if captureHistory and captureHistory.id == id then captureHistory = nil end
+end
+
+function M.onVehicleSwitched(oldId, newId, player)
+  if player == 0 and driverControl and driverControl.vehicleId ~= newId then clearDriverControl() end
 end
 
 function M.onVehicleResetted(id)
@@ -196,11 +253,40 @@ function M.requestState()
 end
 
 local function isCockpit(name)
-  return name == 'driver' or (type(name) == 'string' and name:sub(1, 9) == 'occupant.')
+  return name == 'driver' or name == 'onboard.driver' or (type(name) == 'string' and name:sub(1, 9) == 'occupant.')
 end
 
 local function activeCameraName()
   return core_camera and core_camera.getActiveCamName and core_camera.getActiveCamName(0)
+end
+
+local function applyDriverControl(vehicle, cockpit)
+  local payload = (cockpit or driverControl.fatal) and driverControl or neutralDriverControl
+  local blocked = payload.unconscious
+  local releaseHeldInput = blocked and not drivingBlocked
+  setDrivingBlocked(blocked)
+  local encoded = jsonEncode(payload)
+  if encoded ~= lastDriverControl then
+    lastDriverControl = encoded
+    sendVehicleControl(vehicle, encoded, releaseHeldInput)
+  end
+end
+
+function M.setDriverControlState(value)
+  local ok, data = pcall(jsonDecode, value)
+  local vehicle = getPlayerVehicle(0)
+  if not ok or type(data) ~= 'table' or not vehicle or data.vehicleId ~= vehicle:getId() then return end
+  if not data.active or (core_replay and core_replay.getState() == 'playback') then
+    if driverControl then clearDriverControl() end
+    return
+  end
+  if driverControl and driverControl.vehicleId ~= data.vehicleId then clearDriverControl() end
+  driverControl = {vehicleId = data.vehicleId, unconscious = data.unconscious == true or data.fatal == true, fatal = data.fatal == true,
+    armsBrokenSides = math.min(2, math.max(0, tonumber(data.armsBrokenSides) or 0)),
+    legDegraded = data.legDegraded == true, shockSluggish = data.shockSluggish == true, medKitBusy = data.medKitBusy == true}
+  applyDriverControl(vehicle, isCockpit(activeCameraName()))
+  setRecoveryBlocked(data.fatal == true and data.sceneRecovery == true and spawn and spawn.safeTeleport ~= nil and
+    not (career_career and career_career.isActive()) or false)
 end
 
 function M.isThirdPersonView()
@@ -227,7 +313,10 @@ end
 
 function M.onCameraChanged(player, name, vehicleId)
   if player ~= 0 then return end
-  guihooks.trigger('BeamNGInjuryDriverView', isCockpit(name) and vehicleId ~= nil and vehicleId == playerId())
+  local vehicle = getPlayerVehicle(0)
+  local cockpit = isCockpit(name) and vehicle and vehicleId == vehicle:getId() or false
+  if vehicle and driverControl and driverControl.vehicleId == vehicle:getId() then applyDriverControl(vehicle, cockpit) end
+  guihooks.trigger('BeamNGInjuryDriverView', cockpit)
 end
 
 function M.requestReportVehicle(id)
@@ -292,6 +381,7 @@ end
 
 function M.onClientEndMission()
   M.stopFatalityTone()
+  if driverControl then clearDriverControl() end
   if gameplay_seatOccupants then
     for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
   end

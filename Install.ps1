@@ -32,7 +32,8 @@ $luaNames = @($repairName, $passengerName, $replayName, $responseName, $patientC
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/blueline-2.5.json') | ConvertFrom-Json -AsHashtable
-$knownVoiceFiles = @($voiceFiles.Keys) + @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
+$extraVoiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/blueline-ems.json') | ConvertFrom-Json -AsHashtable
+$knownVoiceFiles = @($voiceFiles.Keys) + @($extraVoiceFiles.Keys) + @('blueline_crash_two.wav', 'blueline_ambulance.wav', 'blueline_fire.wav',
     'blueline_on_scene.wav', 'blueline_police.wav', 'blueline_responding.wav', 'blueline_arrival_confirmed.wav')
 $sceneVoiceLines = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'src/scene-voice.json') | ConvertFrom-Json -AsHashtable
 $generatedAudioNames = @($sceneVoiceLines.Keys | ForEach-Object { "$_.wav" }) + @('ems_death_tone.wav', 'ems_dispatch_tones.wav')
@@ -217,6 +218,11 @@ $js = $source['app.js']
 $audio = @{}
 if ($BlueLineAudioFolder) {
     $voiceRoot = (Resolve-Path -LiteralPath $BlueLineAudioFolder).Path
+    foreach ($name in $extraVoiceFiles.Keys) {
+        if (Test-Path -LiteralPath (Join-Path $voiceRoot $extraVoiceFiles[$name]) -PathType Leaf) {
+            $voiceFiles[$name] = $extraVoiceFiles[$name]
+        }
+    }
     foreach ($name in $voiceFiles.Keys) {
         if (Test-Path -LiteralPath $destinations[$name]) { throw "A local scanner file already exists at $($destinations[$name])." }
         $file = Get-Item -LiteralPath (Join-Path $voiceRoot $voiceFiles[$name])
@@ -408,7 +414,10 @@ $js = [regex]::Replace($js, '(?m)^      scope\.setRacingMode=function[^\r\n]*', 
 '@)
 $js = $js.Replace('          var vol = Number(ret);', "          if (ret == null || ret === '') return;`n          var vol = Number(ret);")
 $hasBlueLine = ([bool]$BlueLineAudioFolder).ToString().ToLowerInvariant()
-$audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_BLUELINE__', $hasBlueLine).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant())
+$installedEmsClips = @($extraVoiceFiles.Keys | Where-Object { $audio.ContainsKey($_) } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+$audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_BLUELINE__', $hasBlueLine).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant()).Replace('__BLUELINE_EMS_CLIPS__', (ConvertTo-Json -InputObject $installedEmsClips -Compress))
+$js = Replace-Once $js "        window.bngApi.engineLua('extensions.crashInjuryPro.setRealisticControlState(' + JSON.stringify(jsonStr) + ')');" '        updateDriverInjuryControl(payload);'
+$js = Replace-Once $js "        var jsonStr = JSON.stringify(payload);`n        updateDriverInjuryControl(payload);" '        updateDriverInjuryControl(payload);'
 $audioAnchor = '      function currentOccupant() {'
 $js = Replace-Once $js $audioAnchor ($audioIntegration + $audioAnchor)
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashEmergencyTreatmentComplete'',function\(event,state\)\{.*?^      scope\.\$on\(''\$destroy'',function\(\)\{\$interval\.cancel\(responseInterval\);\}\);\r?\n', '')
@@ -465,9 +474,11 @@ $html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpres
 $html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'
     <div class="cip-death-text" role="alert"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><strong>Fatality</strong><span>{{ fatalInjuryText }}</span></div>
 '@
-$replayFatalButton = '      <button type="button" class="cip-death-report-btn" ng-click="viewFatalReplay()">View replay</button>' + "`n" +
-    '      <button type="button" class="cip-death-report-btn" ng-if="!response.settings.racingMode" ng-click="openDispatchDesk()">Dispatch</button>'
+$replayFatalButton = '      <button type="button" class="cip-death-report-btn" ng-if="fatalReplayAvailable()" ng-click="viewFatalReplay()">View replay</button>' + "`n" +
+    '      <button type="button" class="cip-death-report-btn" ng-if="!response.settings.racingMode" ng-click="openDispatchDesk()">{{ response.dispatched ? "Open Dispatch Center" : "Dispatch" }}</button>'
 $html = Replace-Once $html 'ng-click="openDeathReport()">View full report</button>' ("ng-click=`"openDeathReport()`">View full report</button>`n" + $replayFatalButton)
+$html = [regex]::Replace($html, '(?m)^ +<button [^\r\n]*ng-click="dismissDeathScreen\(\)"[^\r\n]*</button>\r?\n', '')
+$html = $html.Replace('ng-if="!viewingReportPostMortem && !deathScreenDismissed" ng-click="openDeathReport()"', 'ng-click="openDeathReport()"')
 $html = [regex]::Replace($html, '(?m)^  <div ng-if="fullscreen" class="response-report-toolbar">.*</div>\r?\n', '')
 $html = [regex]::Replace($html, '(?m)^ +<div ng-if="seat\.bleedMlMin>0 \|\| seat\.bloodLostMl>0">[^\r\n]*\r?\n', '')
 $html = [regex]::Replace($html, '(?m)^ +<div class="cip-occupant-report-sub cip-report-vitals" ng-show="!rs\.dead && \(rs\.bleedMlMin >= 1 \|\| rs\.bloodLostMl >= 1\)">\r?\n[^\r\n]*\r?\n +</div>\r?\n', '')

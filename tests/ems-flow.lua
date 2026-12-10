@@ -27,7 +27,9 @@ guihooks = {trigger = function(event, data)
     assert(state.active and state.incidentId == data.incidentId)
     local unit, status = (data.clip or ''):match('^(%a+)_(%a+)$')
     if status == 'responding' or status == 'scene' then
-      assert(state.units[unit].status == (status == 'scene' and 'on_scene' or 'responding'))
+      local currentStatus = state.units[unit].status
+      assert(currentStatus == (status == 'scene' and 'on_scene' or 'responding') or
+        data.wave and status == 'responding' and currentStatus == 'on_scene')
     end
     radios[#radios + 1] = data
   end
@@ -87,6 +89,14 @@ assert(current().clearingTraffic)
 arrive = true
 ems.onUpdate(1, 1)
 assert(current().atScene and current().patients.driver.priority == 'Immediate')
+local phaseCalls = {}
+for _, radio in ipairs(radios) do
+  if radio.clip:match('_responding$') or radio.clip:match('_scene$') then phaseCalls[#phaseCalls + 1] = radio.clip end
+end
+assert(table.concat(phaseCalls, ',') == 'ems_responding,ems_scene')
+for _, key in ipairs({'ems', 'police', 'engine', 'ladder'}) do
+  assert(current().units[key].status == 'on_scene')
+end
 assert(not current().task and action('bleeding') ~= true)
 assert(action('assess') == true)
 assert(current().task.step == 1 and current().task.steps[1].label == 'Responsiveness')
@@ -286,3 +296,43 @@ ems.openGameMaster()
 assert(overhead == 2, 'Manual Game Master remains available from the cockpit')
 ems.resetForVehicle(vehicleId)
 print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, reset, and controller ownership passed.')
+
+local filterGroups, filters, vehicleCommands = {}, {}, {}
+core_input_actionFilter = {
+  setGroup = function(name, list) filterGroups[name] = list end,
+  addAction = function(_, name, enabled)
+    for _, key in ipairs(filterGroups[name]) do filters[key] = enabled end
+  end
+}
+local vehicle = {
+  getId = function() return vehicleId end,
+  queueLuaCommand = function(_, command) vehicleCommands[#vehicleCommands + 1] = command end
+}
+getPlayerVehicle = function() return vehicle end
+scenetree = {findObjectById = function(id) return id == vehicleId and vehicle end}
+log = function() end
+jsonEncode = function(data) return data.unconscious and 'locked' or 'free' end
+jsonDecode = function(data) return data end
+serialize = tostring
+local repair = extensions.beamngInjuryRepair
+local function setDriverState(unconscious, fatal)
+  repair.setDriverControlState({vehicleId = vehicleId, active = true, unconscious = unconscious, fatal = fatal, sceneRecovery = true})
+end
+camera = 'occupant.driver'
+setDriverState(true)
+assert(filters.accelerate and filters.steer_left and not filters.reset_physics)
+assert(vehicleCommands[#vehicleCommands]:find('input.neutralizeControls', 1, true))
+setDriverState(false)
+assert(not filters.accelerate)
+setDriverState(true)
+assert(filters.accelerate)
+repair.onCameraChanged(0, 'orbit', vehicleId)
+assert(not filters.accelerate)
+repair.onCameraChanged(0, 'occupant.driver', vehicleId)
+assert(filters.accelerate)
+setDriverState(true, true)
+repair.onCameraChanged(0, 'orbit', vehicleId)
+assert(filters.accelerate and filters.reset_physics and filters.recover_vehicle)
+repair.onVehicleResetted(vehicleId)
+assert(not filters.accelerate and not filters.reset_physics and not filters.recover_vehicle)
+print('Driver control follows recurring cockpit blackouts, releases in Orbit for living drivers, and stays locked after a fatality until recovery.')

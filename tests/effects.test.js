@@ -230,7 +230,7 @@ test('a repair received on HUD remount invalidates the matching report once', ()
   const stash = { 42: { items: ['other car'] }, 97: { items: ['old impact'] } };
   const context = vm.createContext({
     window: { bngApi: { engineLua: (command) => commands.push(command) } },
-    scope: { $on: (name, listener) => { listeners[name] = listener; } },
+    scope: { $on: (name, listener) => { listeners[name] = listener; }, $watchGroup() {} },
     staleInstance: () => false,
     resetIdOf: (data) => Number(data.objID),
     vehStash: () => stash,
@@ -249,4 +249,37 @@ test('a repair received on HUD remount invalidates the matching report once', ()
   repair(null, { objID: 42, serial: 2 });
   assert.equal(stash[42], undefined);
   assert.deepEqual(resets, [97]);
+});
+
+test('driver control follows blackout relapses and releases during replay or HUD teardown', () => {
+  const readings = [];
+  const listeners = {};
+  let sync;
+  const scope = { realisticMode: true, $on: (event, listener) => { listeners[event] = listener; },
+    $watchGroup: (_, listener) => { sync = listener; } };
+  const context = vm.createContext({
+    scope, currentVehId: 97, staleInstance: () => false,
+    window: { bngApi: { serializeToLua(value) { readings.push(JSON.parse(value)); return JSON.stringify(value); }, engineLua() {} } }
+  });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/repair-integration.js'), 'utf8'), context);
+  sync();
+  scope.unconsciousFadeVisible = true;
+  sync();
+  assert.equal(readings.length, 1);
+  for (const phase of [true, false, true, false]) {
+    scope.unconsciousFadeActive = phase;
+    sync();
+    assert.equal(readings.at(-1).unconscious, phase);
+  }
+  scope.shockBlackoutVisible = true;
+  sync();
+  assert.equal(readings.at(-1).unconscious, true);
+  scope.injuryReplayPlayback = true;
+  sync();
+  assert.equal(readings.at(-1).active, false);
+  scope.injuryReplayPlayback = false;
+  sync();
+  assert.equal(readings.at(-1).active, true);
+  listeners.$destroy();
+  assert.equal(readings.at(-1).active, false);
 });

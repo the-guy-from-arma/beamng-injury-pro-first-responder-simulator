@@ -1,4 +1,4 @@
-local M = {version = 29, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 30, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
@@ -142,14 +142,14 @@ local function emit()
   publishAfter = clock + .25
 end
 
-local function say(speaker, message, clip, voice, task)
+local function say(speaker, message, clip, voice, task, wave)
   local log = incident.log
   incident.eventId = incident.eventId + 1
   log[#log + 1] = {id = incident.eventId, time = clock - incident.startedAt, speaker = speaker, text = message}
   if #log > 48 then table.remove(log, 1) end
   if clip or voice then
     incident.radio[#incident.radio + 1] = {incidentId = incident.id, clip = clip, speaker = speaker, text = message,
-      voice = voice or ('scene_' .. clip), task = task and {token = task.token, step = task.step}}
+      voice = voice or ('scene_' .. clip), task = task and {token = task.token, step = task.step}, wave = wave}
   end
 end
 
@@ -277,7 +277,8 @@ local function beginIncident(vehicle, crash)
   captureKey = captureKey and captureKey(id)
   incident = {id = serial, recordKey = captureKey or ('%d-%d-%d'):format(os.time(), id, serial), vehicleId = id,
     location = locationOf(vehicle), startedAt = clock, crash = crash == true,
-    units = {}, patients = {}, log = {}, radio = {}, eventId = 0, fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
+    units = {}, patients = {}, log = {}, radio = {}, eventId = 0, dispatchWave = 0, radioArrivals = {},
+    fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
   if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
     incident.units[unit.key] = {label = unit.label, status = unit.afterDeath and 'locked' or 'available',
@@ -318,11 +319,18 @@ function M.dispatch(value)
   end
   if not incident then beginIncident(vehicle, false) end
   local sent, coronerSent = {}, false
+  local wave, lead = incident.dispatchWave + 1
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]
     if selected[spec.key] and unit.status == 'available' then
       unit.status, unit.message, unit.dispatchAt = 'dispatching', 'Alerted', clock + settings.delay
-      if spec.afterDeath then coronerSent = true else sent[#sent + 1] = spec.label end
+      if spec.afterDeath then
+        coronerSent = true
+      else
+        sent[#sent + 1] = spec.label
+        unit.wave = wave
+        if not lead or spec.key == 'ems' then lead = unit end
+      end
     end
   end
   if #sent == 0 and not coronerSent then emit(); return end
@@ -334,8 +342,15 @@ function M.dispatch(value)
   local location = incident.location ~= 'Crash scene' and (' near ' .. incident.location) or ''
   local call = hasInjury and 'respond to a vehicle collision' or 'respond to a request for medical assistance'
   if #sent > 0 then
+    incident.dispatchWave = wave
+    lead.radioTurnout = true
+    local voice = hasInjury and 'dispatch' or 'dispatch_assistance'
+    local clip = voice
+    if #sent == 1 and incident.units.ems.wave == wave then
+      clip = hasInjury and 'dispatch_ems_collision' or 'dispatch_ems_assistance'
+    end
     say('Dispatch', table.concat(sent, ', ') .. ', ' .. call .. location .. '.',
-      hasInjury and 'dispatch' or 'dispatch_assistance')
+      clip, 'scene_' .. voice)
   end
   if coronerSent then say('Dispatch', 'Coroner 1 assigned. Coordinate the case transfer with Medic 1.') end
   if latest and latest.vehicleId == incident.vehicleId then updateRecords(latest.patients) end
@@ -603,14 +618,22 @@ function M.onUpdate(_, dtSim)
     local unit = incident.units[spec.key]
     if unit.status == 'dispatching' and clock >= unit.dispatchAt then
       unit.status, unit.message = 'responding', 'Finding staging space'
-      say('Dispatch', spec.label .. ' responding.', not spec.afterDeath and spec.key .. '_responding' or nil,
-        spec.key == 'ems' and 'scene_medic_responding' or nil)
+      local clip = unit.radioTurnout and spec.key .. '_responding' or nil
+      say('Dispatch', spec.label .. ' responding.', clip,
+        clip and spec.key == 'ems' and 'scene_medic_responding' or nil, nil, unit.wave)
     end
   end
   local sweep = (incident.fleet.sweepUntil or 0) > clock
   local arrivals
   if incident.dispatched or sweep then
     arrivals = extensions.crashEmergencyFleet.step(incident.fleet, incident.units, clock, incident.dispatched and settings.autoClearTraffic)
+  end
+  local radioArrivalByWave = {}
+  for _, key in ipairs(arrivals or {}) do
+    local wave = incident.units[key].wave
+    if wave and not incident.radioArrivals[wave] and (not radioArrivalByWave[wave] or key == 'ems') then
+      radioArrivalByWave[wave] = key
+    end
   end
   for _, key in ipairs(arrivals or {}) do
     incident.units[key].arrivedAt = clock - incident.startedAt
@@ -619,8 +642,11 @@ function M.onUpdate(_, dtSim)
     elseif key == 'tow' then
       say(incident.units.tow.label, 'Flatbed staged for the totaled vehicle.')
     else
+      local wave = incident.units[key].wave
+      local clip = wave and radioArrivalByWave[wave] == key and key .. '_scene' or nil
+      if clip then incident.radioArrivals[wave] = true end
       say(unitLabels[key], key == 'ems' and 'On scene. Check the occupants and choose who to assess first.' or
-        'On scene. Securing the collision site.', key .. '_scene', key == 'ems' and 'scene_medic_scene' or nil)
+        'On scene. Securing the collision site.', clip, clip and key == 'ems' and 'scene_medic_scene' or nil, nil, wave)
     end
   end
   if incident.task then advanceTask(dtSim) end

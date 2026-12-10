@@ -15,12 +15,14 @@ if (Test-Path -LiteralPath $destination) {
 }
 
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'blueline-2.5.json') | ConvertFrom-Json -AsHashtable
-$paths = $manifest.Values
+$optional = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'blueline-ems.json') | ConvertFrom-Json -AsHashtable
+$paths = @($manifest.Values)
 foreach ($relative in $paths) {
     if (!(Test-Path -LiteralPath (Join-Path $source $relative) -PathType Leaf)) {
         throw "Missing BlueLine 2.5 recording $relative."
     }
 }
+$paths += @($optional.Values | Where-Object { Test-Path -LiteralPath (Join-Path $source $_) -PathType Leaf })
 
 $temporary = Join-Path ([IO.Path]::GetDirectoryName($destination)) ([IO.Path]::GetRandomFileName())
 try {
@@ -34,6 +36,8 @@ try {
             $archive, (Join-Path $PSScriptRoot 'README.md'), 'README.md')
         [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $archive, (Join-Path $PSScriptRoot 'blueline-2.5.json'), 'blueline-2.5.json')
+        [void] [IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $archive, (Join-Path $PSScriptRoot 'blueline-ems.json'), 'blueline-ems.json')
     } finally {
         $archive.Dispose()
     }
