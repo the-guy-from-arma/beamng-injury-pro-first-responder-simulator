@@ -149,13 +149,13 @@ test('age and weight can be edited independently and queue during an incident', 
   assert.equal(context.activeOccupants.driver.massKg, 75);
   assert.equal(scope.injuryEffectsQueuedOccupants, false);
 
-  scope.injuryEffectsOccupants.frontRight.massKg = 29.3;
+  scope.injuryEffectsOccupants.frontRight.massKg = '29.3';
   scope.injuryEffectsSaveOccupant('frontRight', 'massKg');
   assert.equal(context.activeOccupants.frontRight.age, 12);
   assert.equal(context.activeOccupants.frontRight.massKg, 29.3);
 
   context.sessionEvents.push(headImpact);
-  scope.injuryEffectsOccupants.driver.age = 49;
+  scope.injuryEffectsOccupants.driver.age = '49';
   scope.injuryEffectsSaveOccupant('driver', 'age');
   scope.injuryEffectsOccupants.driver.massKg = 103.5;
   scope.injuryEffectsSaveOccupant('driver', 'massKg');
@@ -169,7 +169,6 @@ test('age and weight can be edited independently and queue during an incident', 
 
   scope.injuryEffectsOccupants.driver.age = 101;
   scope.injuryEffectsSaveOccupant('driver', 'age');
-  scope.injuryEffectsRestoreOccupantInput('driver', 'age');
   assert.equal(scope.injuryEffectsOccupants.driver.age, 49);
   assert.equal(JSON.parse(saved.get('beamngInjuryEffects.occupants.v1')).driver.massKg, 103.5);
   assert.equal(effects.readWeight(301, 103.5), 103.5);

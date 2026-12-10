@@ -24,6 +24,14 @@ In Realistic Mode, a cockpit blackout blocks the driver’s steering, pedals, an
 
 After a fatality, open **Dispatch** from the black screen, send Medic 1, then finish the response and choose **Conclude scene** to recover the vehicle in Freeroam. Closing a report, Dispatch Center, or replay keeps the fatality active until recovery. **View replay** appears during recording or when a replay from that crash is available.
 
+## Occupants and patient care
+
+Choose a seat in **Occupants**. Drag its age and weight sliders, then set its restraint and airbag where available. Passenger seats have an add or remove button. Profile changes made during an incident take effect after vehicle reset.
+
+Once Medic 1 is on scene, assess a patient and connect the monitor. Pulse, respiration, and oxygen update live. **Cycle cuff** measures blood pressure and compares it with the previous reading. **Record vitals** saves a timestamped reading in the patient chart.
+
+In a simulated cardiac arrest, use **Start CPR**, assign ventilation, and tap **Compress** to the visual rhythm. The game evaluates the rhythm, ventilation, and remaining blood volume during the pulse recheck. A returning pulse can deteriorate again if the underlying injuries persist. The in-game workflow is modeled for gameplay. [American Heart Association adult basic life support](https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/adult-basic-life-support)
+
 ## Crash report and estimates
 
 Open **Full report** for the occupant dashboard, medical bills, collision assessment, repair estimate and crash reconstruction. The insurer examples use an unused $1,955 health deductible, 20% coinsurance and a $6,500 out-of-pocket cap for each occupant.

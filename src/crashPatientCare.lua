@@ -22,6 +22,49 @@ function M.append(patient, clock, title, text, before, after)
   if #entries > 32 then table.remove(entries, 2) end
 end
 
+function M.samplePressure(patient, elapsed)
+  local monitor = patient.monitor
+  if not monitor or not monitor.cuffAt or elapsed < monitor.cuffAt then return end
+  monitor.cuffAt = nil
+  local vitals = patient.vitals
+  local reading = not patient.arrest and not patient.dead and vitals.systolic and vitals.diastolic
+  local previous = monitor.pressure
+  monitor.pressure = {time = elapsed, systolic = reading and vitals.systolic or nil,
+    diastolic = reading and vitals.diastolic or nil, unreadable = not reading,
+    change = reading and previous and previous.systolic and vitals.systolic - previous.systolic or nil}
+  local text = reading and ('Cuff pressure %d/%d mmHg.'):format(vitals.systolic, vitals.diastolic) or
+    'Cuff completed without a measurable pressure.'
+  M.append(patient, elapsed, 'Cuff reading', text, previous,
+    reading and {systolic = vitals.systolic, diastolic = vitals.diastolic} or nil)
+end
+
+function M.compression(cpr, clock)
+  local interval = cpr.lastAt and clock - cpr.lastAt
+  if interval and interval < .19 then return false end
+  cpr.lastAt = clock
+  cpr.count = cpr.count + 1
+  if not interval then cpr.feedback = 'First compression'; return true end
+  cpr.rate = math.floor(60 / interval + .5)
+  local timely = interval >= .48 and interval <= .69
+  if timely then cpr.onBeat = cpr.onBeat + 1 end
+  cpr.feedback = timely and 'In rhythm' or interval < .48 and 'Too fast' or 'Too slow'
+  return true
+end
+
+function M.resuscitationResult(patient, cpr)
+  if cpr.count < 11 or cpr.onBeat < .7 * (cpr.count - 1) then
+    return false, 'Pulse remains absent. The compression rhythm was inconsistent.'
+  end
+  if not patient.fieldCare.ventilation then
+    return false, 'Pulse remains absent. Assisted ventilation is still needed.'
+  end
+  if not patient.bloodShare or patient.bloodShare < .57 then
+    return false, 'Pulse remains absent. Circulating blood volume is too low for sustained recovery.'
+  end
+  patient.fieldCare.resuscitations = (patient.fieldCare.resuscitations or 0) + 1
+  return true, 'Pulse returned. Recheck blood pressure and breathing. Arrest can recur if the underlying injuries deteriorate.'
+end
+
 function M.prompt(action, patient)
   if action == 'assess' then
     if patient.dead or patient.unconscious then
@@ -57,7 +100,8 @@ function M.assessmentReply(patient, id)
     return patient.label, 'I remember the hit. I am not sure what happened after that.'
   end
   if id == 'monitor' then
-    return 'Medic 1', patient.dead and 'No signs of life recorded.' or 'No response to voice. Recording breathing and circulation.'
+    return 'Medic 1', patient.dead and 'No signs of life recorded.' or
+      patient.arrest and 'No pulse detected. Begin resuscitation.' or 'No response to voice. Recording breathing and circulation.'
   end
   if patient.distress then return patient.label, 'I am having trouble catching my breath.' end
   if patient.injured then return patient.label, 'I am hurting. It gets worse when I move.' end
@@ -74,7 +118,7 @@ function M.apply(action, choice, patient)
     return true, 'External bleeding control applied. Internal injury remains active in the simulation.'
   elseif action == 'breathing' then
     care.oxygen = true
-    if choice == 'oxygen' and patient.failingBreathing then
+    if choice == 'oxygen' and (patient.failingBreathing or patient.arrest) then
       return false, 'Oxygen is active but breathing support is still inadequate. Reassess and consider assisted ventilation.'
     end
     care.breathing = true

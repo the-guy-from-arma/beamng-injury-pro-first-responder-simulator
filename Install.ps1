@@ -444,7 +444,6 @@ countdownDismissed=null;dispatchNotified=false;}
 '@)
 $js = $js.Replace("if(unit.status==='responding')return 'Responding · '+scope.responseTime(unit.eta)+' · simulated';",
     "if(unit.status==='responding')return scope.emsUnitText(unit);")
-$occupants = Get-Asset 'occupant-fields.html'
 if ($html.Contains('<div class="cip-test-profiles">')) {
     $oldProfiles = '(?s)      <div class="cip-test-profiles">.*?(        <details><summary>Injury evidence and limits</summary>)'
     if ([regex]::Matches($html, $oldProfiles).Count -ne 1) {
@@ -453,12 +452,14 @@ if ($html.Contains('<div class="cip-test-profiles">')) {
     $html = [regex]::Replace($html, $oldProfiles,
         [System.Text.RegularExpressions.MatchEvaluator]{
             param($match)
-            $occupants + '      <div class="cip-occupant-evidence">' + "`n" + $match.Groups[1].Value
+            '      <div class="cip-occupant-evidence">' + "`n" + $match.Groups[1].Value
         })
-} else {
-    $anchor = '      <div class="cip-seat-car">'
-    $html = Replace-Once $html $anchor ($occupants + $anchor)
 }
+$oldSeatGrid = '(?ms)^      <div class="cip-seat-car">.*?(?=^      <div class="cip-(?:occupant-evidence|seat-panel-note)")'
+if ([regex]::Matches($html, $oldSeatGrid).Count -ne 1) { throw 'Unsupported Injury Mod seat layout.' }
+$occupants = Get-Asset 'occupant-fields.html'
+$html = [regex]::Replace($html, $oldSeatGrid, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $occupants })
+$html = $html.Replace('Who is in the car<span class="cip-vehicle-summary"', 'Occupants<span class="cip-vehicle-summary"')
 $settingsHeaderPattern = '(?ms)^      <div class="cip-settings-header">.*?^      </div>'
 if ([regex]::Matches($html, $settingsHeaderPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod settings header.'

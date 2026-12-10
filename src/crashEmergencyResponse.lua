@@ -1,4 +1,4 @@
-local M = {version = 31, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 32, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
@@ -49,8 +49,7 @@ local function syncMenuCursor(dtReal)
   end
   if not cursorDirty and visible ~= false then return end
   cursorDirty = false
-  if canvas.showAndUnlockCursor then canvas:showAndUnlockCursor()
-  else require('client/canvas').showCursor() end
+  require('client/canvas').showCursor()
 end
 
 local function syncGameMasterControls()
@@ -101,8 +100,13 @@ for _, unit in ipairs(units) do unitLabels[unit.key] = unit.label end
 local actions = {
   assess = {time = 5, label = 'Assessment', steps = {
     {at = 0, label = 'Responsiveness', text = 'Checking whether the occupant responds to voice.'},
-    {at = 2, label = 'Breathing', text = 'Checking breathing and looking for signs of distress.'},
+    {at = 2, label = 'Breathing and pulse', text = 'Checking breathing effort and whether a pulse is present.'},
     {at = 4, label = 'Findings', text = 'Recording the immediate findings and updating the triage status.'}
+  }},
+  cpr = {time = 18, label = 'CPR', steps = {
+    {at = 0, label = 'Confirm arrest', text = 'Confirming the absence of a pulse.'},
+    {at = 1, label = 'Compressions', text = 'Maintain a steady rhythm while the medic monitors circulation.'},
+    {at = 15, label = 'Pulse recheck', text = 'Checking for a return of spontaneous circulation.'}
   }},
   bleeding = {time = 20, label = 'External bleeding control', clip = 'treated', steps = {
     {at = 0, label = 'Locate wound', text = 'Locating the injury responsible for external blood loss.'},
@@ -274,6 +278,13 @@ local function updateRecords(seats)
       if record.state ~= 'handed_off' then
         record.vitals = extensions.crashPatientCare.readings(data.vitals)
         record.findings = type(data.findings) == 'table' and data.findings or {}
+        record.bloodShare = tonumber(data.bloodShare)
+        local arrest = data.arrest == true and not data.dead and clock >= (record.resumeGraceUntil or 0)
+        if arrest and not record.arrest then
+          record.arrestAt = clock - incident.startedAt
+          say('Medic 1', label .. ' is in cardiac arrest. No pulse detected.')
+        end
+        record.arrest = arrest
       end
       record.cause = data.deathCause
       if data.dead and not record.deadAt and record.state ~= 'handed_off' then
@@ -294,7 +305,7 @@ local function updateRecords(seats)
           record.doa and 'doa' or 'deceased')
       end
       record.dead = record.deadAt ~= nil
-      record.priority = record.dead and 'Deceased' or (record.critical or record.unconscious or record.distress) and 'Immediate'
+      record.priority = record.dead and 'Deceased' or (record.arrest or record.critical or record.unconscious or record.distress) and 'Immediate'
         or (record.injured or record.bleeding > 0) and 'Delayed' or 'Minor'
     end
   end
@@ -436,16 +447,20 @@ function M.startAction(value)
   local id = data.action
   if id ~= 'assess' and not patient.assessed then return 'Complete the patient assessment first.' end
   if patient.dead and id ~= 'assess' and id ~= 'confirm' then return 'This patient has no signs of life.' end
+  if id == 'cpr' and not patient.arrest then return 'CPR requires a patient in cardiac arrest.' end
   if id == 'confirm' and not patient.dead then return 'The patient still has signs of life.' end
   if id == 'bleeding' and not patient.external then return 'There is no controllable external bleeding.' end
-  if id == 'breathing' and not patient.distress then return 'The assessment shows no breathing distress.' end
+  if id == 'breathing' and not patient.distress and not patient.arrest then return 'The assessment shows no breathing distress.' end
   if id == 'limb' and not patient.limb then return 'The assessment shows no qualifying limb injury.' end
   if id == 'transport' and not patient.injured then return 'No hospital handoff is indicated by this assessment.' end
-  if patient.completed[id] then return 'This action is already complete.' end
+  if id == 'transport' and patient.arrest and not patient.lastResuscitation then return 'Attempt resuscitation before the handoff.' end
+  local breathingUpgrade = id == 'breathing' and not patient.fieldCare.ventilation and (patient.failingBreathing or patient.arrest)
+  if patient.completed[id] and not breathingUpgrade then return 'This action is already complete.' end
   local target = id == 'limb' and patient.limbTarget or id == 'bleeding' and patient.bleedingTarget or nil
   incident.task = {id = id, key = patient.key, token = incident.eventId + 1, label = action.label, startedAt = clock, endsAt = clock + action.time,
     steps = action.steps, step = 1, target = target, before = patient.vitals,
     prompt = data.interactive == true and extensions.crashPatientCare.prompt(id, patient) or nil}
+  if id == 'cpr' then incident.task.cpr = {count = 0, onBeat = 0, feedback = 'Waiting for compressions'} end
   if id == 'assess' then
     say('Medic 1', patient.label .. ', can you hear me? Checking responsiveness and breathing.', nil, 'scene_assess_started', incident.task)
     if not patient.dead and not incident.task.prompt then
@@ -499,6 +514,58 @@ function M.setCareContact(value)
   task.contact.heldUntil = data.held == true and clock + .9 or nil
 end
 
+function M.performCompression(value)
+  local data = object(value)
+  local task = incident and incident.task
+  if inReplay() or not task or not task.cpr or task.step ~= 2 or data.token ~= task.token or
+      data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then return end
+  if extensions.crashPatientCare.compression(task.cpr, clock) then emit() end
+end
+
+function M.patientMonitor(value)
+  local data = object(value)
+  if inReplay() or not onScene() or data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then
+    return 'Wait for Medic 1 to arrive.'
+  end
+  local patient = incident.patients[data.key]
+  if not patient or not patient.assessed or patient.dead or patient.state == 'handed_off' then
+    return 'The patient must be available and assessed.'
+  end
+  local elapsed = clock - incident.startedAt
+  local care = extensions.crashPatientCare
+  if data.action == 'attach' and not patient.monitor then
+    patient.monitor = {attachedAt = elapsed, cuffAt = elapsed + 4}
+    care.append(patient, elapsed, 'Monitor connected', 'Pulse and breathing channels active. Cuff measurement started.')
+  elseif data.action == 'pressure' and patient.monitor and not patient.monitor.cuffAt then
+    patient.monitor.cuffAt = elapsed + 4
+  elseif data.action == 'record' and patient.monitor then
+    local sample = care.readings(patient.vitals)
+    local pressure = patient.monitor.pressure
+    sample.systolic, sample.diastolic = pressure and pressure.systolic, pressure and pressure.diastolic
+    care.append(patient, elapsed, 'Monitor snapshot', 'Live readings saved to the patient chart.', patient.monitor.lastSnapshot, sample)
+    patient.monitor.lastSnapshot = sample
+  else
+    return 'This monitor action is unavailable.'
+  end
+  emit()
+  return true
+end
+
+function M.resuscitationSupport(value)
+  local data = object(value)
+  local task = incident and incident.task
+  if inReplay() or not task or not task.cpr or data.token ~= task.token or
+      data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then
+    return 'This resuscitation is no longer active.'
+  end
+  local patient = incident.patients[task.key]
+  if patient.fieldCare.ventilation or task.cpr.ventilationAt then return 'Ventilation is already assigned.' end
+  task.cpr.ventilationAt = clock + 3
+  say('Medic 1', 'A second responder is preparing assisted ventilation.')
+  emit()
+  return true
+end
+
 function M.cancelCare(value)
   local data = object(value)
   local task = incident and incident.task
@@ -536,10 +603,19 @@ local function finishTask()
   if task.id == 'assess' then
     patient.assessed = true
     if not patient.chart.initial then patient.chart.initial = patient.vitals end
-    say('Medic 1', patient.label .. ': ' .. (patient.dead and 'No signs of life.' or
+    say('Medic 1', patient.label .. ': ' .. (patient.dead and 'No signs of life.' or patient.arrest and 'No pulse. Cardiac arrest.' or
       (patient.summary or 'Assessment complete.') .. (patient.internal and ' Suspected internal bleeding. Request trauma transport.' or '')),
       patient.dead and 'assessed_fatality' or nil,
       patient.dead and 'scene_assess_deceased' or 'scene_assess_complete')
+  elseif task.id == 'cpr' then
+    local restored, description = care.resuscitationResult(patient, task.cpr)
+    task.result = description
+    patient.lastResuscitation = {time = elapsed, restored = restored, attempts = task.cpr.count, onBeat = task.cpr.onBeat}
+    if restored then
+      patient.arrest = false
+      patient.resumeGraceUntil = clock + 2
+    end
+    say('Medic 1', description .. ' · ' .. patient.label)
   else
     if task.effective ~= false then patient.completed[task.id] = true end
     if task.id == 'transport' then
@@ -576,6 +652,22 @@ local function advanceTask(dtSim)
     applyChoice(task, incident.patients[task.key])
   end
   local elapsed = clock - task.startedAt
+  if task.cpr and task.cpr.ventilationAt and clock >= task.cpr.ventilationAt then
+    task.cpr.ventilationAt = nil
+    local patient = incident.patients[task.key]
+    local _, description = extensions.crashPatientCare.apply('breathing', 'ventilation', patient)
+    patient.completed.breathing = true
+    say('Medic 1', description .. ' · ' .. patient.label)
+  end
+  if task.cpr and task.cpr.onBeat >= 12 then
+    if task.step == 2 then
+      task.step, task.endsAt = 3, clock + 2
+      say('Medic 1', 'Pause compressions for the simulated pulse recheck.')
+    elseif clock >= task.endsAt then
+      finishTask()
+    end
+    return
+  end
   local nextStep = task.steps[task.step + 1]
   local before = task.step
   while nextStep and elapsed >= nextStep.at do
@@ -665,6 +757,10 @@ function M.onUpdate(dtReal, dtSim)
   local vehicle = getPlayerVehicle(0)
   if not vehicle or vehicle:getId() ~= incident.vehicleId then
     clear(); emit(); return
+  end
+  local elapsed = clock - incident.startedAt
+  for _, patient in pairs(incident.patients) do
+    if patient.state ~= 'handed_off' then extensions.crashPatientCare.samplePressure(patient, elapsed) end
   end
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]

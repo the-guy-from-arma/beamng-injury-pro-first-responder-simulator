@@ -20,6 +20,7 @@
       };
       scope.injuryEffectsSeats = occupantSeats;
       scope.injuryEffectsOccupants = {};
+      scope.injuryOccupantEditor = { key: 'driver', restraint: {} };
       scope.injuryEffectsQueuedOccupants = false;
 
       occupantSeats.forEach(function (seat) {
@@ -48,14 +49,15 @@
       }
       activateSavedOccupants();
 
-      function validateOccupantInput(key, field, fallback) {
-        var raw = scope.injuryEffectsOccupants[key][field];
-        return field === 'age' ? injuryEffectsApi.readAge(raw, fallback) : injuryEffectsApi.readWeight(raw, fallback);
-      }
-
       scope.injuryEffectsSaveOccupant = function (key, field) {
-        var value = validateOccupantInput(key, field, null);
-        if (value === null) return;
+        var profile = scope.injuryEffectsOccupants[key];
+        var previous = savedOccupants[key][field];
+        var read = field === 'age' ? injuryEffectsApi.readAge : injuryEffectsApi.readWeight;
+        var raw = profile[field];
+        // The range control can report its value as a string in BeamNG's Angular UI.
+        var value = read(typeof raw === 'string' && raw.trim() ? Number(raw) : raw, previous);
+        profile[field] = value;
+        if (value === previous) return;
         savedOccupants[key][field] = value;
         injuryEffectsApi.savePreference(injuryEffectsStorage, occupantStorageKey, savedOccupants);
         if (occupantsCanApplyNow()) activeOccupants[key][field] = value;
@@ -64,10 +66,6 @@
           var active = activeOccupants[seat.key];
           return saved.age !== active.age || saved.massKg !== active.massKg;
         });
-      };
-
-      scope.injuryEffectsRestoreOccupantInput = function (key, field) {
-        scope.injuryEffectsOccupants[key][field] = validateOccupantInput(key, field, savedOccupants[key][field]);
       };
 
       var tinnitusKey = 'beamngInjuryEffects.tinnitus.v1';

@@ -44,7 +44,8 @@
     var flowScale = perfusion * (1 + (stressPulse + painLoad) / basePulse * .35);
     var respiration = failing ? (fieldCare.ventilation ? 12 : 7) :
       clamp(baseResp + (distressed ? 10 : 0) + painLoad / 6 + loss * 16 + stressPulse / 5, 8, 44);
-    var systolic = clamp(116 + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178, 36, 155);
+    var baselinePressure = age < 3 ? 90 : age < 6 ? 97 : age < 12 ? 104 : age < 17 ? 110 : 116;
+    var systolic = clamp(baselinePressure + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178, 36, 155);
     return {
       pulse: pulse, respiration: respiration, stressPulse: stressPulse, bloodLossPulse: bloodLossPulse, painPulse: painLoad,
       breathingPulse: breathingPulse, perfusion: perfusion, flowScale: flowScale,
@@ -66,15 +67,29 @@
     var oxygen = continuing
       ? previous.oxygen + (heart.oxygenTarget - previous.oxygen) * (1 - Math.exp(-elapsed / (heart.distressed ? 8 : 16)))
       : heart.oxygenTarget;
-    var status = seat.dead ? 'dead' : heart.failing || heart.severeShock || heart.unresponsive || oxygen < 88 || loss >= .3 ? 'critical' :
+    if (continuing && previous.oxygen === null) oxygen = heart.oxygenTarget;
+    var resuscitations = nonnegative(seat.fieldCare && seat.fieldCare.resuscitations);
+    var recoveryUntil = continuing && previous.recoveryUntil || 0;
+    if (resuscitations > (continuing && previous.resuscitations || 0)) recoveryUntil = time + 25;
+    var criticalCirculation = heart.unresponsive && (loss >= .54 ||
+      heart.failing && (oxygen <= 75 || loss >= .32));
+    var collapseSince = criticalCirculation && time >= recoveryUntil
+      ? (continuing && previous.collapseSince != null ? previous.collapseSince : time) : null;
+    var arrest = !seat.dead && time >= recoveryUntil &&
+      (continuing && previous.arrest || collapseSince !== null && time - collapseSince >= 4);
+    var recovering = clamp((recoveryUntil - time) / 25, 0, 1);
+    var status = seat.dead ? 'dead' : arrest ? 'arrest' : heart.failing || heart.severeShock || heart.unresponsive || oxygen < 88 || loss >= .3 ? 'critical' :
       heart.distressed || heart.earlyShock || oxygen < 94 || bleed > 0 || loss >= .12 ? 'watch' : 'stable';
     return {
-      time: time, dead: !!seat.dead, status: status,
-      pulse: seat.dead ? 0 : Math.round(heart.pulse), respiration: seat.dead ? 0 : Math.round(heart.respiration),
-      systolic: seat.dead ? null : heart.systolic, diastolic: seat.dead ? null : heart.diastolic,
+      time: time, dead: !!seat.dead, status: status, arrest: arrest, collapseSince: collapseSince,
+      resuscitations: resuscitations, recoveryUntil: recoveryUntil,
+      pulse: seat.dead || arrest ? 0 : Math.round(heart.pulse + 12 * recovering),
+      respiration: seat.dead || arrest ? 0 : Math.round(heart.respiration),
+      systolic: seat.dead || arrest ? null : Math.round(heart.systolic * (1 - .18 * recovering)),
+      diastolic: seat.dead || arrest ? null : Math.round(heart.diastolic * (1 - .15 * recovering)),
       bloodLossPulse: heart.bloodLossPulse, painPulse: heart.painPulse, breathingPulse: heart.breathingPulse,
       stressPulse: heart.stressPulse, perfusion: heart.perfusion,
-      oxygen: seat.dead ? null : oxygen, bleed: bleed, baselineMl: heart.baselineMl, lostMl: lostMl,
+      oxygen: seat.dead || arrest ? null : oxygen, bleed: bleed, baselineMl: heart.baselineMl, lostMl: lostMl,
       remainingMl: heart.baselineMl === null ? null : heart.baselineMl - lostMl,
       bloodShare: heart.baselineMl === null ? null : 1 - loss,
       conditions: (seat.condition || []).map(function (condition) {
@@ -99,6 +114,7 @@
     var phase = ((position % 1) + 1) % 1;
     if (kind === 'breath') return .65 * Math.sin(phase * 2 * Math.PI);
     if (kind === 'oxygen') return 1.2 * gaussian(phase, .25, .12) + .22 * gaussian(phase, .57, .15) - .30;
+    if (kind === 'compression') return .75 * Math.sin(phase * 2 * Math.PI);
     return .18 * gaussian(phase, .18, .045) - .16 * gaussian(phase, .33, .021) +
       1.05 * gaussian(phase, .37, .018) - .31 * gaussian(phase, .42, .027) + .24 * gaussian(phase, .64, .075);
   }
@@ -107,7 +123,10 @@
     var ctx = canvas.getContext('2d');
     if (!ctx || !model) return;
     var width = canvas.width;
-    var channels = [['pulse', '#71e8af', model.pulse, phase.pulse, 'Pulse'],
+    var pulseChannel = model.compressions
+      ? ['compression', '#f4c475', model.compressions, phase.pulse, 'Compression artifact']
+      : ['pulse', model.arrest ? '#f17872' : '#71e8af', model.pulse, phase.pulse, model.arrest ? 'No pulse' : 'Pulse'];
+    var channels = [pulseChannel,
         ['oxygen', '#65dcf6', model.oxygen === null ? 0 : model.pulse, phase.pulse, 'SpO₂'],
         ['breath', '#f4c475', model.respiration, phase.breath, 'Respiration']];
     var rowH = canvas.height / channels.length;

@@ -18,7 +18,8 @@
         if (!window.bngApi || !window.bngApi.engineLua || staleInstance() || currentVehId == null) return;
         var payload = JSON.stringify({
           vehicleId: Number(currentVehId), active: active,
-          unconscious: !!(scope.unconsciousFadeActive || scope.shockBlackoutVisible || scope.deathFadeActive),
+          unconscious: !!(scope.unconsciousFadeActive || scope.shockBlackoutVisible || scope.deathFadeActive ||
+            scope.injuryVitals && scope.injuryVitals.bySeat.driver && scope.injuryVitals.bySeat.driver.arrest),
           fatal: !!scope.deathFadeActive,
           sceneRecovery: !(scope.response && scope.response.settings.racingMode),
           armsBrokenSides: driverInjuryControl.armsBrokenSides,
@@ -39,7 +40,8 @@
         syncDriverInjuryControl();
       }
       scope.$watchGroup(['realisticMode', 'unconsciousFadeActive', 'shockBlackoutVisible', 'deathFadeActive', 'medKitBusy',
-        'injuryReplayPlayback', 'response.settings.racingMode', function () { return currentVehId; }], syncDriverInjuryControl);
+        'injuryReplayPlayback', 'response.settings.racingMode', 'injuryVitals.bySeat.driver.arrest',
+        function () { return currentVehId; }], syncDriverInjuryControl);
       scope.$on('$destroy', function () { sendDriverInjuryControl(false); });
 
       // Request the last repair when the app mounts so a repair made while a

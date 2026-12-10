@@ -111,3 +111,28 @@ test('ventilation improves failing respiration while blood loss still affects pr
   assert.ok(vitalSigns({ ...injured, bloodLostMl: 2400 }, profile, ventilation, 30).systolic < initial.systolic);
   assert.equal(vitalSigns({ ...injured, dead: true }, profile, initial, 20).systolic, null);
 });
+
+test('sustained collapse produces arrest and a successful resuscitation can be followed by relapse', () => {
+  const profile = { age: 35, massKg: 75 };
+  const seat = {
+    bloodLostMl: 1975, bloodLossMlMin: 160,
+    condition: [{ key: 'consciousness', level: 'unresponsive' }, { key: 'breathing', level: 'failing' }]
+  };
+  const early = vitalSigns(seat, profile, null, 2);
+  assert.equal(early.arrest, false);
+  const arrest = vitalSigns(seat, profile, early, 7);
+  assert.equal(arrest.status, 'arrest');
+  assert.equal(arrest.pulse, 0);
+  assert.equal(arrest.oxygen, null);
+  assert.equal(arrest.systolic, null);
+  assert.equal(arrest.bleed, 160);
+  const treated = { ...seat, fieldCare: { resuscitations: 1, ventilation: true } };
+  const restored = vitalSigns(treated, profile, arrest, 8);
+  assert.ok(restored.pulse > 0 && restored.systolic > 0);
+  assert.ok(restored.systolic < early.systolic);
+  assert.equal(restored.remainingMl, arrest.remainingMl);
+  const waiting = vitalSigns(treated, profile, restored, 35);
+  const relapse = vitalSigns(treated, profile, waiting, 40);
+  assert.equal(relapse.arrest, true);
+  assert.equal(vitalSigns({ ...treated, dead: true }, profile, relapse, 41).status, 'dead');
+});

@@ -122,6 +122,8 @@
                       <div><dt>Hospital / recovery</dt><dd>{{ historyValue(seat.hospitalDays, 'days') }} / {{ historyValue(seat.recoveryHours, 'hours') }}</dd></div>
                       <div ng-if="seat.cause"><dt>Cause of death</dt><dd>{{ seat.cause }}</dd></div>
                       <div ng-if="seat.outcome"><dt>EMS disposition</dt><dd class="injury-history-state">{{ seat.outcome }}</dd></div>
+                      <div ng-if="seat.resuscitation"><dt>CPR outcome</dt><dd>{{ seat.resuscitation.restored ? 'Pulse returned' : 'Pulse remained absent' }}
+                        · {{ seat.resuscitation.onBeat }} in rhythm / {{ seat.resuscitation.attempts }}</dd></div>
                       <div ng-if="seat.permanent"><dt>Recovery outcome</dt><dd>Permanent injury modeled</dd></div>
                     </dl>
                   </section>
@@ -156,10 +158,11 @@
                 </section>
                 <section class="injury-history-card" ng-if="seat.readings.length > 1"><h4>Vitals over time</h4>
                   <div class="injury-history-table"><table>
-                    <thead><tr><th>After impact</th><th>Pulse</th><th>Oxygen</th><th>Respiration</th><th>Blood lost</th><th>Condition</th></tr></thead>
+                    <thead><tr><th>After impact</th><th>Pulse</th><th>Oxygen</th><th>Respiration</th><th>Pressure</th><th>Blood lost</th><th>Condition</th></tr></thead>
                     <tbody><tr ng-repeat="reading in seat.readings track by $index">
                       <th scope="row">{{ emsTime(reading.time) }}</th><td>{{ historyValue(reading.pulse, 'bpm') }}</td>
                       <td>{{ historyValue(reading.oxygen, '%') }}</td><td>{{ historyValue(reading.respiratory, '/min') }}</td>
+                      <td>{{ reading.systolic ? reading.systolic + '/' + reading.diastolic + ' mmHg' : '—' }}</td>
                       <td>{{ historyValue(reading.lost, 'mL') }}</td><td class="injury-history-state">{{ reading.status }}</td>
                     </tr></tbody>
                   </table></div>

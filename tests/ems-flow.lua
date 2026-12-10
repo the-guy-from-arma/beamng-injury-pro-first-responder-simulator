@@ -371,3 +371,64 @@ assert(filters.accelerate and filters.reset_physics and filters.recover_vehicle)
 repair.onVehicleResetted(vehicleId)
 assert(not filters.accelerate and not filters.reset_physics and not filters.recover_vehicle)
 print('Driver control follows recurring cockpit blackouts, releases in Orbit for living drivers, and stays locked after a fatality until recovery.')
+
+local critical = {key = 'driver', injured = true, unconscious = true, arrest = false, distress = true,
+  failingBreathing = true, maxSeverity = 4, bloodShare = .7, vitals = {pulse = 113, systolic = 91, diastolic = 62}}
+extensions.crashSceneCommand.step = function() end
+ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
+ems.dispatch()
+ems.onUpdate(1, 1)
+incident = current().incidentId
+assert(current().atScene and action('assess') == true)
+ems.onUpdate(5, 5)
+assert(action('cpr') ~= true, 'A pulse must rule out CPR')
+local function monitor(operation)
+  return ems.patientMonitor({incidentId = incident, key = 'driver', action = operation})
+end
+assert(monitor('attach') == true and current().patients.driver.monitor.cuffAt)
+ems.onUpdate(3, 3)
+assert(not current().patients.driver.monitor.pressure)
+critical.vitals.systolic = 85
+ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
+ems.onUpdate(1, 1)
+assert(current().patients.driver.monitor.pressure.systolic == 85)
+assert(monitor('record') and current().patients.driver.monitor.lastSnapshot.systolic == 85)
+critical.arrest = true
+critical.vitals = {pulse = 0, respiration = 0}
+ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
+ems.onUpdate(.5, .5)
+assert(current().patients.driver.arrest and current().patients.driver.priority == 'Immediate')
+assert(monitor('pressure') and action('transport') ~= true)
+assert(action('cpr'))
+local request = {incidentId = incident, token = current().task.token}
+ems.onUpdate(1.1, 1.1)
+for _ = 1, 7 do
+  ems.performCompression(request)
+  ems.onUpdate(.22, .22)
+end
+assert(current().task.cpr.feedback == 'Too fast')
+ems.onUpdate(20, 20)
+assert(not current().patients.driver.lastResuscitation.restored)
+assert(current().patients.driver.monitor.pressure.unreadable and not current().patients.driver.monitor.pressure.systolic)
+assert(action('cpr'))
+request.token = current().task.token
+assert(ems.resuscitationSupport(request) == true)
+ems.onUpdate(1.1, 1.1)
+for _ = 1, 13 do
+  ems.performCompression(request)
+  ems.onUpdate(.56, .56)
+end
+ems.onUpdate(2, 2)
+assert(current().patients.driver.lastResuscitation.restored)
+assert(current().patients.driver.fieldCare.ventilation and current().patients.driver.fieldCare.resuscitations == 1)
+assert(not current().patients.driver.arrest)
+assert(monitor('pressure') == true)
+critical.arrest = false
+critical.vitals = {pulse = 126, systolic = 77, diastolic = 50}
+ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
+ems.onUpdate(4, 4)
+assert(current().patients.driver.monitor.pressure.systolic == 77)
+assert(current().patients.driver.chart.entries[#current().patients.driver.chart.entries].title == 'Cuff reading')
+assert(extensions.crashPatientCare.resuscitationResult({bloodShare = .43, fieldCare = {ventilation = true}},
+  {count = 13, onBeat = 12}) == false)
+print('The EMS monitor measures and logs changing pressure. CPR rejects patients with pulses, tracks rhythm, and distinguishes unsuccessful and assisted recovery.')

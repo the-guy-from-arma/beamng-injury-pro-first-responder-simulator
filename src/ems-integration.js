@@ -110,7 +110,9 @@
             key: seat.key, dead: !!seat.dead, deathCause: seat.deathCause,
             injured: findings.length > 0, bleeding: seat.bloodLossMlMin || 0,
             maxSeverity: findings.reduce(function (worst, injury) { return Math.max(worst, injury.aisSeverity || 0); }, 0),
-            unconscious: awareness.level === 'unresponsive',
+            unconscious: awareness.level === 'unresponsive' || monitor.arrest === true,
+            arrest: monitor.arrest === true,
+            bloodShare: monitor.bloodShare,
             distress: breathing.level === 'laboured' || /^(struggling|failing)$/.test(breathing.levelText || ''),
             failingBreathing: breathing.level === 'failing' || breathing.levelText === 'failing',
             internal: !!needs.internal, external: !!needs.external, limb: !!needs.limb,
@@ -163,6 +165,18 @@
       };
 
       scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; };
+      scope.emsPatientMonitor = function (action, key) {
+        emsInteraction('patientMonitor', { action: action, key: key });
+      };
+      scope.emsCompress = function () {
+        var task = scope.response.task;
+        if (!task || !task.cpr || task.step !== 2 || scope.injuryReviewPaused) return;
+        emsCommand('performCompression', { incidentId: scope.response.incidentId, token: task.token });
+      };
+      scope.emsResuscitationSupport = function () {
+        var task = scope.response.task;
+        if (task && task.cpr) emsInteraction('resuscitationSupport', { token: task.token });
+      };
       scope.emsTreatmentVisible = function () {
         return !!(ems.open && scope.response.active && scope.response.atScene && !scope.fullscreen &&
           !scope.injuryReplayPlayback && scope.injuryEffectsInGame !== false);
@@ -182,7 +196,7 @@
         emsCommand('setMenuCursor', active);
       }
       scope.$watch(function () {
-        if (staleInstance() || scope.injuryEffectsInGame === false) return false;
+        if (staleInstance()) return false;
         return !!(scope.fullscreen || scope.settingsOpen || scope.seatPanelOpen || scope.responseSettingsOpen ||
           ems.historyOpen || scope.emsTreatmentVisible() || (scope.sceneCommand && scope.sceneCommand.mode) ||
           (scope.injuryReplay && scope.injuryReplay.mini) ||
@@ -365,7 +379,7 @@
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
           "local oldFleet = fleet and fleet.version ~= 5",
           "local oldScene = scene and scene.version ~= 7",
-          "if response and (response.version ~= 31 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 32 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

@@ -10,6 +10,11 @@
         var state = scope.injuryVitals;
         var sceneMonitor = scope.ems && scope.ems.open && !scope.ems.unit && !scope.fullscreen;
         var model = sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;
+        var task = sceneMonitor && scope.response.task;
+        var cpr = task && task.key === scope.ems.seat && task.step === 2 && task.cpr;
+        if (model && model.arrest && cpr && cpr.rate && scope.response.clock - cpr.lastAt <= 1) {
+          model = Object.assign({}, model, { compressions: cpr.rate });
+        }
         var canvas = portalRoot.querySelector(sceneMonitor ? '.injury-ems-waveforms' : '.injury-monitor-waveforms');
         if (!model || !canvas || !canvas.getClientRects().length) {
           monitorTime = null;
@@ -18,7 +23,7 @@
         var deltaMs = monitorTime === null ? 0 : now - monitorTime;
         if (deltaMs >= 32 || state.paused || monitorTime === null) {
           var dt = state.paused ? 0 : Math.min(deltaMs / 1000, .12);
-          pulsePhase.pulse = (pulsePhase.pulse + dt * model.pulse / 60) % 1;
+          pulsePhase.pulse = (pulsePhase.pulse + dt * (model.compressions || model.pulse) / 60) % 1;
           pulsePhase.breath = (pulsePhase.breath + dt * model.respiration / 60) % 1;
           monitorTime = now;
           monitorModel.drawMonitor(canvas, model, pulsePhase);

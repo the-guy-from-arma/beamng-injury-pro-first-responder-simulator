@@ -7,16 +7,16 @@
         <button type="button" ng-repeat="seat in reportSeats track by seat.key" ng-click="selectInjuryMonitorSeat(seat.key)"
                 ng-attr-aria-pressed="{{ injuryVitals.seat.key === seat.key }}"
                 ng-class="['monitor-' + injuryVitals.bySeat[seat.key].status, {'is-selected': injuryVitals.seat.key === seat.key}]">
-          <span>{{ seat.label }}</span><b>{{ seat.dead ? 'Deceased' : (seat.stateText || 'Monitoring') }}</b>
-          <small ng-if="!seat.dead">{{ injuryVitals.bySeat[seat.key].pulse }} bpm <span aria-hidden="true">·</span> {{ injuryVitals.bySeat[seat.key].oxygen | number:0 }}% SpO₂</small>
-          <small ng-if="seat.dead">No pulse</small>
+          <span>{{ seat.label }}</span><b>{{ seat.dead ? 'Deceased' : (injuryVitals.bySeat[seat.key].arrest ? 'Cardiac arrest' : (seat.stateText || 'Monitoring')) }}</b>
+          <small ng-if="!seat.dead && !injuryVitals.bySeat[seat.key].arrest">{{ injuryVitals.bySeat[seat.key].pulse }} bpm <span aria-hidden="true">·</span> {{ injuryVitals.bySeat[seat.key].oxygen | number:0 }}% SpO₂</small>
+          <small ng-if="seat.dead || injuryVitals.bySeat[seat.key].arrest">No pulse</small>
         </button>
       </nav>
       <div class="injury-monitor-layout" ng-if="injuryVitals.current" ng-init="vitals = injuryVitals">
         <article class="injury-monitor-panel" ng-class="'monitor-' + vitals.current.status" aria-label="Vital signs">
           <div class="injury-monitor-patient">
             <div><h3>{{ vitals.seat.label }}</h3><p>{{ vitals.seat.restraintLabel }} · {{ injuryReportProfile(vitals.seat.key).age }} yr · {{ injuryReportProfile(vitals.seat.key).massKg | number:1 }} kg</p></div>
-            <strong>{{ vitals.seat.dead ? 'Deceased' : (vitals.current.status === 'critical' ? 'Critical' : (vitals.current.status === 'watch' ? 'Needs monitoring' : 'Vitals stable')) }}</strong>
+            <strong>{{ vitals.seat.dead ? 'Deceased' : (vitals.current.arrest ? 'Cardiac arrest' : (vitals.current.status === 'critical' ? 'Critical' : (vitals.current.status === 'watch' ? 'Needs monitoring' : 'Vitals stable'))) }}</strong>
           </div>
           <div class="injury-monitor-screen">
             <canvas class="injury-monitor-waveforms" width="720" height="246" aria-label="Simulated pulse, oxygen plethysmography and respiratory waveforms" role="img"></canvas>
@@ -24,6 +24,7 @@
               <div><span>Pulse</span><b>{{ vitals.current.pulse }}</b><small>bpm</small></div>
               <div><span>SpO₂</span><b>{{ vitals.current.oxygen === null ? '—' : (vitals.current.oxygen | number:0) }}</b><small>%</small></div>
               <div><span>Breathing</span><b>{{ vitals.current.respiration }}</b><small>breaths/min</small></div>
+              <div><span>Estimated blood pressure</span><b>{{ vitals.current.systolic === null ? '—' : vitals.current.systolic + '/' + vitals.current.diastolic }}</b><small>mmHg</small></div>
             </div>
           </div>
           <div class="injury-monitor-circulation">
@@ -38,7 +39,7 @@
             <div><span>Blood lost</span><b>{{ vitals.current.lostMl | number:0 }} mL</b></div>
             <div><span>Ongoing blood loss</span><b>{{ vitals.current.bleed | number:0 }} mL/min</b></div>
           </div>
-          <p class="injury-monitor-caption" ng-if="!vitals.current.dead">
+          <p class="injury-monitor-caption" ng-if="!vitals.current.dead && !vitals.current.arrest">
             <strong>Pulse changes</strong> · Blood loss {{ vitals.current.bloodLossPulse > 0 ? '+' : '' }}{{ vitals.current.bloodLossPulse }}
             · Stress +{{ vitals.current.stressPulse }} · Pain +{{ vitals.current.painPulse }} · Breathing distress +{{ vitals.current.breathingPulse }} bpm
           </p>
