@@ -19,7 +19,7 @@
       }
 
       function padInWorld() {
-        return command.mode === 'scene' && !command.gameMenu && !ems.open && !ems.historyOpen &&
+        return command.mode === 'scene' && !command.catalogOpen && !command.gameMenu && !ems.open && !ems.historyOpen &&
           !scope.responseSettingsOpen && !scope.fullscreen && scope.response.scene && scope.response.scene.view !== 'driver';
       }
 
@@ -84,7 +84,8 @@
 
       function padPanel() {
         var selector = scope.responseSettingsOpen ? '.injury-audio-dialog' :
-          ems.historyOpen ? '.injury-history-dialog' : ems.open ? '.injury-ems-dialog' : '.injury-command';
+          ems.historyOpen ? '.injury-history-dialog' : ems.open ? '.injury-ems-dialog' :
+          command.catalogOpen ? '.injury-entity-browser' : '.injury-command';
         return portalRoot.querySelector(selector);
       }
 
@@ -136,10 +137,8 @@
         if (scope.responseSettingsOpen) scope.toggleResponseSettings();
         else if (ems.historyOpen) scope.closeCrashHistory();
         else if (ems.open) scope.emsClose();
-        else if (command.padCarrying) {
-          command.padCarrying = false;
-          worldPreview(null);
-        } else if (command.mode === 'dispatch' && scope.response.scene && scope.response.scene.view !== 'driver') {
+        else if (command.mode === 'scene' && scope.cancelScenePlacement()) return;
+        else if (command.mode === 'dispatch' && scope.response.scene && scope.response.scene.view !== 'driver') {
           scope.openGameMaster();
         } else scope.closeSceneCommand();
       }

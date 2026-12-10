@@ -1647,6 +1647,76 @@
 .injury-command-pad-keys { padding: 0 13px; }
 .injury-command :is(button, input):focus,
 .injury-ems-dialog :is(button, input):focus-visible { outline: 2px solid #a8f5e5; outline-offset: -2px; }
+.injury-entity-browser {
+  margin-top: 11px;
+  border-top: 1px solid var(--ems-line);
+  padding-top: 12px;
+}
+.injury-entity-browser-header, .injury-entity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.injury-entity-browser-header h3 { margin: 0; font-size: 16px; }
+.injury-entity-browser-header span { color: var(--ems-muted); font-size: 11px; }
+.injury-entity-filters input {
+  flex: 1 1 125px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--ems-line);
+  border-radius: 5px;
+  background: #101a22;
+  color: var(--ems-text);
+  font: inherit;
+}
+.injury-entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+  gap: 7px;
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+  padding: 2px 5px 5px 2px;
+  overscroll-behavior: contain;
+}
+.injury-entity-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  text-align: left;
+  border: 1px solid var(--ems-line);
+  border-radius: 7px;
+  color: var(--ems-text);
+  background: #192630;
+  cursor: pointer;
+  font: inherit;
+}
+.injury-entity-card:hover, .injury-entity-card:focus { background: #243840; border-color: var(--ems-accent); }
+.injury-entity-card b, .injury-entity-card small { padding: 0 3px; }
+.injury-entity-card small { color: var(--ems-muted); font-size: 11px; }
+.injury-entity-thumbnail {
+  aspect-ratio: 2.2;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #111b24;
+}
+.injury-entity-thumbnail img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.injury-entity-flare::after {
+  content: '';
+  width: 52%;
+  height: 7px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #8b251d 64%, #ff9b78 92%, #fff1ce);
+  box-shadow: 13px 0 15px #fa673b;
+  transform: rotate(-18deg);
+}
 .injury-command-keys { color: var(--ems-muted); margin: 4px 0 7px; font-size: 11px; }
 .injury-dispatch-summary {
   display: grid;

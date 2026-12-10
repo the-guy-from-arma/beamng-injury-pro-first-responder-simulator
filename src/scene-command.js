@@ -1,6 +1,9 @@
       var command = scope.sceneCommand = {
         mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, angle: 0, kind: 'cone', tool: 'grab',
         kinds: [{ key: 'cone', label: 'Cone' }, { key: 'barrier', label: 'Roadblock' }, { key: 'flare', label: 'Flare' }],
+        catalog: [], catalogGroup: 'all', catalogQuery: '',
+        catalogGroups: [{key: 'all', label: 'All'}, {key: 'markers', label: 'Markers'},
+          {key: 'barriers', label: 'Barriers'}, {key: 'signs', label: 'Signs'}],
         doors: [{ key: 'FL', label: 'Front left' }, { key: 'FR', label: 'Front right' },
           { key: 'RL', label: 'Rear left' }, { key: 'RR', label: 'Rear right' }],
         door: 'FL', unitKeys: ['police', 'engine', 'ladder', 'ems', 'tow'],
@@ -55,6 +58,7 @@
       function commandMode(mode) {
         if (command.mode === 'scene' && mode !== 'scene') {
           sceneGesture = null;
+          command.catalogOpen = false;
           worldPreview(null);
         }
         command.mode = mode;
@@ -73,6 +77,8 @@
         if (commandMap) return;
         commandEngine('map', {}, function (data) {
           commandMap = data;
+          command.catalog = data.catalog || [];
+          command.capacity = data.capacity;
           refreshCommandMap();
         });
       }
@@ -160,12 +166,30 @@
       };
 
       scope.selectSceneEquipment = function (kind) {
+        command.catalogOpen = false;
         command.padCarrying = false;
         command.tool = 'place';
         command.kind = kind;
         command.item = null;
         command.angle = 0;
         refreshCommandMap();
+      };
+
+      scope.toggleSceneCatalog = function () {
+        command.catalogOpen = !command.catalogOpen;
+        worldPreview(null);
+        refreshCommandMap();
+      };
+
+      scope.sceneCatalogMatches = function (entry) {
+        var query = (command.catalogQuery || '').trim().toLowerCase();
+        return (command.catalogGroup === 'all' || entry.group === command.catalogGroup) &&
+          (!query || entry.label.toLowerCase().indexOf(query) >= 0);
+      };
+
+      scope.scenePlacementName = function () {
+        var entry = command.catalog.find(function (item) { return item.key === command.kind; });
+        return entry && entry.label || '';
       };
 
       scope.selectSceneItem = function (item) {
@@ -185,6 +209,23 @@
         command.item = null;
         worldPreview(null);
         refreshCommandMap();
+      };
+
+      scope.cancelScenePlacement = function () {
+        if (command.catalogOpen) scope.toggleSceneCatalog();
+        else if (command.padCarrying) {
+          command.padCarrying = false;
+          worldPreview(null);
+        } else if (command.tool === 'place') scope.selectSceneGrab();
+        else return false;
+        return true;
+      };
+
+      scope.duplicateSceneEquipment = function () {
+        if (!command.item || command.pending) return;
+        var angle = command.angle;
+        scope.selectSceneEquipment(command.kind);
+        command.angle = angle;
       };
 
       function worldCoordinates(event, target) {
@@ -210,7 +251,7 @@
         if (event.type === 'contextmenu') { event.preventDefault(); return; }
         var point = worldCoordinates(event, target);
         if (event.type === 'pointerdown') {
-          if (command.pending || sceneGesture || event.button > 2) return;
+          if (command.pending || command.catalogOpen || sceneGesture || event.button > 2) return;
           if (command.padActive) scope.$applyAsync(function () {
             command.padActive = false;
             command.padCarrying = false;
@@ -255,7 +296,7 @@
           if (now - lastWorldUpdate < 48) return;
           lastWorldUpdate = now;
           if (active && active.button !== 0) sceneCameraMove();
-          else if (command.tool === 'place' || active && active.item) worldPreview(point);
+          else if (!command.catalogOpen && (command.tool === 'place' || active && active.item)) worldPreview(point);
           scope.$applyAsync(refreshCommandMap);
         } else if (event.type === 'pointerup' || event.type === 'pointercancel') {
           var finished = sceneGesture;
@@ -311,6 +352,13 @@
       scope.rotateSceneEquipment = function (amount) {
         command.angle = (command.angle + amount + 360) % 360;
         refreshCommandMap();
+      };
+
+      scope.rotateSceneSelection = function (amount) {
+        scope.rotateSceneEquipment(amount);
+        if (command.item && !command.padCarrying && !sceneGesture) {
+          commandEngine('rotate', {item: command.item, angle: command.angle});
+        }
       };
 
       scope.placeSceneEquipment = function () {
@@ -416,6 +464,8 @@
           commandIncident = data.incidentId;
           commandMap = null;
           command.item = null;
+          command.catalog = [];
+          command.catalogOpen = false;
           releaseCommandRequest();
           command.panX = command.panY = 0;
           command.heading = command.tilt = 0;
@@ -443,19 +493,25 @@
         if (active && command.mode) commandMode('');
       });
       function commandEscape(event) {
-        if (command.mode === 'scene' && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen &&
-            scope.injuryEffectsInGame !== false && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) &&
-            (event.key === 'q' || event.key === 'e')) {
+        var canEdit = command.mode === 'scene' && !command.gameMenu && !command.catalogOpen && !ems.open &&
+          !scope.fullscreen && !ems.historyOpen && !scope.responseSettingsOpen &&
+          scope.injuryEffectsInGame !== false && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+        if (canEdit && event.key === 'Delete' && command.item) {
+          event.preventDefault();
+          scope.$evalAsync(scope.removeSceneEquipment);
+        }
+        if (canEdit && (event.key === 'q' || event.key === 'e')) {
           event.preventDefault();
           scope.$applyAsync(function () {
-            scope.rotateSceneEquipment(event.key === 'q' ? -15 : 15);
-            if (command.item && !sceneGesture) commandEngine('rotate', {item: command.item, angle: command.angle});
+            scope.rotateSceneSelection(event.key === 'q' ? -15 : 15);
           });
         }
         if (event.key === 'Escape' && command.mode && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen &&
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
-          scope.$evalAsync(scope.closeSceneCommand);
+          scope.$evalAsync(function () {
+            if (command.mode !== 'scene' || !scope.cancelScenePlacement()) scope.closeSceneCommand();
+          });
         }
       }
       var worldEvents = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerout', 'wheel', 'contextmenu'];

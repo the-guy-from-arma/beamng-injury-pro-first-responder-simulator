@@ -64,6 +64,8 @@ In Freeroam, a qualifying impact opens **Game Master** at a fixed, north-up over
 
 Right-drag to turn and tilt the camera, middle-drag or Shift-right-drag to pan, and scroll to zoom. Select a cone, roadblock, or flare and click the ground to place it. Choose **Grab** and drag existing scene equipment to move it. Use **Q/E** or **Shift + scroll** to rotate an item. The scene map also supports click placement and arrow-key navigation. Cones and flares slow approaching ambient traffic on mapped roads. Roadblocks hold approaching traffic until the way is clear. **Clear nearby traffic** is available during setup.
 
+Open **Entities** to browse and search the available BeamNG cones, drums, barriers, and road signs. Each card shows whether the item holds or slows approaching traffic or serves as a visual marker. Select a placed item and choose **Duplicate** to place another copy at the same rotation. **Escape** or controller **B** cancels placement.
+
 On an Xbox controller, use the left stick to pan, right stick to turn and tilt, and LT/RT to zoom. The D-pad moves button focus, A selects, B goes back, and Y switches between Game Master and Dispatch Center. Select an equipment tool and press X to place, grab, or drop it at the reticle. LB/RB rotate equipment. To open Dispatch Center from the driver's view, use **Dispatch Center** in BeamNG's Quick Actions radial menu.
 
 **On scene** unlocks when the first responder parks and the crashed car has stopped. **Return to driver** restores the previous camera and vehicle controls while the incident stays open.

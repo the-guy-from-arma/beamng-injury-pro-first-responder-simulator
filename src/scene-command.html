@@ -3,7 +3,7 @@
           ng-click="openDispatchDesk()"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png">Dispatch Center</button>
   <div class="injury-gm-world" ng-show="sceneCommand.mode === 'scene' && !ems.open && !ems.historyOpen && !responseSettingsOpen &&
        !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false" aria-hidden="true">
-    <span class="injury-gm-reticle" ng-show="sceneCommand.padActive"></span>
+    <span class="injury-gm-reticle" ng-show="sceneCommand.padActive && !sceneCommand.catalogOpen"></span>
   </div>
   <section class="injury-command" ng-class="{'injury-command-desk': sceneCommand.mode === 'dispatch'}"
            ng-show="sceneCommand.mode && !ems.open && !ems.historyOpen && !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false"
@@ -63,10 +63,40 @@
         <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ response.scene.view === 'ground' }}"
                 ng-click="setSceneView('ground')" ng-disabled="sceneCommand.pending || !response.scene.groundReady">On scene</button>
         <button type="button" class="injury-ems-button is-primary" ng-click="openDispatchDesk()">Dispatch Center</button>
+        <button type="button" class="injury-ems-button" ng-attr-aria-expanded="{{ sceneCommand.catalogOpen }}"
+                ng-click="toggleSceneCatalog()" ng-disabled="!sceneCommand.catalog.length">Entities</button>
       </div>
-      <p class="injury-command-keys" ng-if="!sceneCommand.padActive">Right drag to turn and tilt · Middle drag to pan · Scroll to zoom · Q/E to rotate equipment</p>
-      <p class="injury-command-keys" ng-if="sceneCommand.padActive"><b>Left stick</b> Pan · <b>Right stick</b> Turn and tilt · <b>LT / RT</b> Zoom · <b>LB / RB</b> Rotate equipment</p>
-      <div class="injury-command-columns">
+      <section class="injury-entity-browser" ng-if="sceneCommand.catalogOpen" aria-label="Traffic control entities">
+        <header class="injury-entity-browser-header">
+          <div>
+            <h3>Traffic control entities</h3>
+            <span ng-if="sceneCommand.capacity">{{ response.scene.props.length }} / {{ sceneCommand.capacity }} placed</span>
+          </div>
+          <button type="button" class="injury-ems-button" ng-click="toggleSceneCatalog()">Close browser</button>
+        </header>
+        <div class="injury-entity-filters">
+          <div class="injury-command-actions" role="group" aria-label="Entity category">
+            <button type="button" class="injury-ems-button" ng-repeat="group in sceneCommand.catalogGroups track by group.key"
+                    ng-attr-aria-pressed="{{ sceneCommand.catalogGroup === group.key }}"
+                    ng-click="sceneCommand.catalogGroup = group.key">{{ group.label }}</button>
+          </div>
+          <input type="search" ng-model="sceneCommand.catalogQuery" aria-label="Search traffic control entities" placeholder="Search props">
+        </div>
+        <div class="injury-entity-grid" aria-label="Available props">
+          <button type="button" class="injury-entity-card" ng-repeat="entry in sceneCommand.catalog | filter:sceneCatalogMatches track by entry.key"
+                  ng-click="selectSceneEquipment(entry.key)">
+            <span class="injury-entity-thumbnail" ng-class="{'injury-entity-flare': !entry.thumbnail}">
+              <img ng-if="entry.thumbnail" ng-src="{{ entry.thumbnail }}" alt="" loading="lazy">
+            </span>
+            <b>{{ entry.label }}</b>
+            <small>{{ entry.effect }}</small>
+          </button>
+          <p class="injury-command-keys" ng-if="!(sceneCommand.catalog | filter:sceneCatalogMatches).length">No matching props.</p>
+        </div>
+      </section>
+      <p class="injury-command-keys" ng-if="!sceneCommand.catalogOpen && !sceneCommand.padActive">Right drag to turn and tilt · Middle drag to pan · Scroll to zoom · Q/E to rotate equipment</p>
+      <p class="injury-command-keys" ng-if="!sceneCommand.catalogOpen && sceneCommand.padActive"><b>Left stick</b> Pan · <b>Right stick</b> Turn and tilt · <b>LT / RT</b> Zoom · <b>LB / RB</b> Rotate equipment</p>
+      <div class="injury-command-columns" ng-if="!sceneCommand.catalogOpen">
         <div class="injury-command-placement">
           <canvas class="injury-command-map" width="416" height="416" tabindex="0" aria-label="Scene map. Click a placement point or use arrow keys and Enter."
                   ng-click="sceneMapClick($event)" ng-keydown="sceneMapKey($event)"></canvas>
@@ -93,11 +123,13 @@
                     ng-attr-aria-pressed="{{ sceneCommand.tool === 'place' && sceneCommand.kind === kind.key }}"
                     ng-click="selectSceneEquipment(kind.key)">{{ kind.label }}</button>
           </div>
-          <p class="injury-command-keys" ng-if="!sceneCommand.padActive">{{ sceneCommand.tool === 'grab' ? 'Drag placed equipment in the world to move it.' : 'Click the ground in the world to place equipment.' }}</p>
-          <p class="injury-command-keys" ng-if="sceneCommand.padActive"><b>X</b> {{ sceneCommand.padCarrying ? 'Drop equipment here' : (sceneCommand.tool === 'grab' ? 'Grab equipment at the reticle' : 'Place equipment at the reticle') }}</p>
+          <p class="injury-command-keys" ng-if="!sceneCommand.padActive">{{ sceneCommand.tool === 'grab' ? 'Drag placed equipment in the world to move it.' : 'Click to place' }} <b ng-if="sceneCommand.tool === 'place'">{{ scenePlacementName() }}</b></p>
+          <p class="injury-command-keys" ng-if="sceneCommand.padActive"><b>X</b> {{ sceneCommand.padCarrying ? 'Drop equipment here' : (sceneCommand.tool === 'grab' ? 'Grab equipment at the reticle' : 'Place at the reticle') }} <b ng-if="sceneCommand.tool === 'place'">{{ scenePlacementName() }}</b></p>
           <div class="injury-command-actions">
-            <button type="button" class="injury-ems-button" ng-click="rotateSceneEquipment(15)" aria-label="Rotate equipment 15 degrees">Turn {{ sceneCommand.angle }}°</button>
+            <button type="button" class="injury-ems-button" ng-click="rotateSceneSelection(15)" ng-disabled="sceneCommand.pending"
+                    aria-label="Rotate equipment 15 degrees">Turn {{ sceneCommand.angle }}°</button>
             <button type="button" class="injury-ems-button is-primary" ng-click="placeSceneEquipment()" ng-disabled="sceneCommand.pending">{{ sceneCommand.item ? 'Move or rotate' : 'Place equipment' }}</button>
+            <button type="button" class="injury-ems-button" ng-if="sceneCommand.item" ng-click="duplicateSceneEquipment()" ng-disabled="sceneCommand.pending">Duplicate</button>
             <button type="button" class="injury-ems-button" ng-if="sceneCommand.item" ng-click="removeSceneEquipment()" ng-disabled="sceneCommand.pending">Remove</button>
           </div>
           <div class="injury-command-items" ng-if="response.scene.props.length" aria-label="Equipment on scene">

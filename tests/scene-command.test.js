@@ -273,3 +273,38 @@ test('wheel, trigger, and buttons reach the same close-up zoom limit', () => {
   assert.equal(calls.findLast(call => call.action === 'view').zoom, 2);
   pulse('triggerr', 0);
 });
+
+test('the entity browser filters the native catalog and can duplicate a selected sign at its rotation', () => {
+  const { scope, calls, publish, result, pulse } = mount();
+  const stop = {key: 'stop_sign', label: 'Temporary stop sign', group: 'signs'};
+  const cone = {key: 'cone', label: 'Traffic cone', group: 'markers'};
+  scope.response.crash = true;
+  scope.response.scene.view = 'overhead';
+  publish();
+  result({roads: [], range: 84, catalog: [stop, cone], capacity: 24});
+  scope.toggleSceneCatalog();
+  scope.sceneCommand.catalogGroup = 'signs';
+  scope.sceneCommand.catalogQuery = '  STOP ';
+  assert.deepEqual(scope.sceneCommand.catalog.filter(scope.sceneCatalogMatches), [stop]);
+  assert.equal(scope.sceneCommand.capacity, 24);
+
+  scope.selectSceneEquipment(stop.key);
+  assert.equal(scope.sceneCommand.catalogOpen, false);
+  assert.equal(scope.scenePlacementName(), stop.label);
+  pulse('btn_x', 1);
+  assert.equal(calls.at(-1).kind, stop.key);
+  result(true);
+
+  scope.selectSceneItem({id: 12, kind: stop.key, x: 7, y: 4, angle: 45});
+  scope.duplicateSceneEquipment();
+  pulse('btn_x', 0);
+  pulse('btn_x', 1);
+  assert.equal(calls.at(-1).action, 'drop');
+  assert.equal(calls.at(-1).kind, stop.key);
+  assert.equal(calls.at(-1).angle, 45);
+  assert.equal(calls.at(-1).item, undefined);
+  result(true);
+  pulse('btn_b', 1);
+  assert.equal(scope.sceneCommand.tool, 'grab');
+  assert.equal(scope.sceneCommand.mode, 'scene');
+});

@@ -1,17 +1,32 @@
-local M = {version = 6}
+local M = {version = 7}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local minZoom, maxZoom, closeZoom = 2, 145, 26
-local equipment = {
-  cone = {label = 'Traffic cone', model = 'cones', config = 'small_orange_white_single', radius = .45},
-  barrier = {label = 'Roadblock', model = 'barrier', config = 'stripes_anchor', radius = 1.9},
-  flare = {label = 'Road flare', radius = .35}
+local equipmentLimit = 24
+local catalog = {
+  {key = 'cone', label = 'Traffic cone', group = 'markers', model = 'cones', config = 'small_orange_white_single', radius = .45, speed = 8},
+  {key = 'tall_cone', label = 'Tall cone', group = 'markers', model = 'cones', config = 'large_orange_double', radius = .65, speed = 8},
+  {key = 'drum', label = 'Traffic drum', group = 'markers', model = 'trafficbarrel', config = 'standard', radius = .65, speed = 8},
+  {key = 'flare', label = 'Road flare', group = 'markers', radius = .35, speed = 8},
+  {key = 'barrier', label = 'Striped roadblock', group = 'barriers', model = 'barrier', config = 'stripes_anchor', radius = 1.9, blocking = true},
+  {key = 'arrow_barrier', label = 'Arrow barricade', group = 'barriers', model = 'barrier', config = 'arrow_anchor', radius = 1.9, blocking = true},
+  {key = 'plastic', label = 'Plastic barrier', group = 'barriers', model = 'barrier_plastic', config = 'red', radius = 1.5, blocking = true},
+  {key = 'fence', label = 'Pedestrian barrier', group = 'barriers', model = 'crowdbarrier', config = 'x1', radius = 1.5, blocking = true},
+  {key = 'stop_sign', label = 'Temporary stop sign', group = 'signs', model = 'roadsigns', config = 'stop', radius = .6, blocking = true},
+  {key = 'slow_sign', label = 'Slow warning sign', group = 'signs', model = 'roadsigns', config = 'slow', radius = .6, speed = 8},
+  {key = 'yield_sign', label = 'Yield sign', group = 'signs', model = 'roadsigns', config = 'yield', radius = .6, speed = 5},
+  {key = 'speed_25', label = '25 MPH sign', group = 'signs', model = 'roadsigns', config = '25mph', radius = .6, speed = 25 * .44704},
+  {key = 'speed_35', label = '35 MPH sign', group = 'signs', model = 'roadsigns', config = '35mph', radius = .6, speed = 35 * .44704},
+  {key = 'turn_left', label = 'Left turn sign', group = 'signs', model = 'roadsigns', config = 'turn_L', radius = .6},
+  {key = 'turn_right', label = 'Right turn sign', group = 'signs', model = 'roadsigns', config = 'turn_R', radius = .6},
+  {key = 'medical', label = 'Medical point sign', group = 'signs', model = 'rallysigns', config = 'medical_point', radius = .65}
 }
+local equipment = {}
+for _, spec in ipairs(catalog) do equipment[spec.key] = spec end
 local doors = {FL = 'Front left door', FR = 'Front right door', RL = 'Rear left door', RR = 'Rear right door'}
 local field = 'injurySceneEquipment'
 local trafficField = 'injurySceneTraffic'
 local cameraMode = 'injurySceneCamera'
-local speedLimit = 'ai.setSpeed(8); ai.setSpeedMode("limit")'
 local resumeTraffic = 'ai.setMode("traffic"); ai.setSpeed(nil); ai.setSpeedMode("legal")'
 local colorFlare = ColorF(1, .045, .018, 1)
 local colorTool = ColorF(1, .62, .15, 1)
@@ -162,7 +177,7 @@ end
 local function placementHeading(kind, pos, angle)
   local along = roadAt(pos)
   local base = along or vec3(0, 1, 0)
-  if kind == 'barrier' then base = vec3(-base.y, base.x, 0) end
+  if equipment[kind].blocking and equipment[kind].group == 'barriers' then base = vec3(-base.y, base.x, 0) end
   return vec3(base.x * math.cos(angle) - base.y * math.sin(angle),
     base.y * math.cos(angle) + base.x * math.sin(angle), 0), along
 end
@@ -172,15 +187,15 @@ local function place(scene, data, pos)
   if data.item and not old then return 'That item is no longer on scene.' end
   local kind = old and old.kind or data.kind
   local spec = equipment[kind]
-  if not spec then return 'Choose cone, roadblock, or flare.' end
-  if not old and tableSize(scene.props) >= 24 then return 'This scene already has 24 equipment items.' end
+  if not spec then return 'Choose an item from the equipment catalog.' end
+  if not old and tableSize(scene.props) >= equipmentLimit then return 'The scene equipment limit has been reached.' end
   pos = pos or groundOffset(scene, data.x, data.y)
   if not pos then return 'Choose nearby ground inside the command map.' end
   local surface = map.surfaceNormal(pos, 1)
   if surface.z < .7 then return 'Choose a flatter spot for scene equipment.' end
   if not hasClearance(scene, pos, spec.radius, old and old.objectId) then return 'That spot is occupied. Pick another position.' end
-  local angle = math.rad((tonumber(data.angle) or 0) % 360)
-  local heading, along = placementHeading(kind, pos, angle)
+  local angle = (tonumber(data.angle) or 0) % 360
+  local heading, along = placementHeading(kind, pos, math.rad(angle))
   local object = old and propObject(scene, old)
   if object and kind == 'flare' then
     object:setPosition(pos + up * .18)
@@ -216,7 +231,7 @@ local function pick(scene, data)
       closest, distance = prop, gap
     end
   end
-  if not closest then return 'Point at a cone, roadblock, or flare to grab it.' end
+  if not closest then return 'Point at placed equipment to grab it.' end
   return {id = closest.id, kind = closest.kind, angle = closest.angle}
 end
 
@@ -234,8 +249,16 @@ local function preview(scene, data)
 end
 
 local function cameraMap(scene, vehicle)
-  local data = {roads = {}, range = mapRange, x = vehicle:getPosition().x - scene.origin.x,
+  local data = {roads = {}, catalog = {}, capacity = equipmentLimit, range = mapRange, x = vehicle:getPosition().x - scene.origin.x,
     y = vehicle:getPosition().y - scene.origin.y}
+  for _, spec in ipairs(catalog) do
+    local path = spec.model and ('/vehicles/%s/%s'):format(spec.model, spec.config)
+    if not path or FS:fileExists(path .. '.pc') then
+      data.catalog[#data.catalog + 1] = {key = spec.key, label = spec.label, group = spec.group,
+        thumbnail = path and (path .. '.jpg'), effect = spec.blocking and 'Hold traffic' or
+          spec.speed and ('Slow to %d mph'):format(math.floor(spec.speed / .44704 + .5)) or 'Visual marker'}
+    end
+  end
   local network = map.getMap()
   local nodes = network and network.nodes or {}
   local seen = {}
@@ -270,21 +293,22 @@ local function desiredTrafficMode(scene, vehicle)
       return 'hold', barrier
     end
   end
-  local warning
+  local limit
   local speed = vehicle:getVelocity():length()
   for _, prop in pairs(scene.props) do
-    if prop.road then
+    local spec = equipment[prop.kind]
+    if prop.road and (spec.blocking or spec.speed) then
       local offset = prop.pos - pos
       local forward = facing:dot(offset)
       local side = math.abs(facing.x * offset.y - facing.y * offset.x)
       if math.abs(offset.z) < 2.8 and forward > -3 and forward < math.max(28, speed * 2.5) and
           math.abs(prop.road:dot(facing)) > .72 and side < 5.5 then
-        if prop.kind == 'barrier' then return 'hold', prop end
-        warning = 'limit'
+        if spec.blocking then return 'hold', prop end
+        limit = math.min(limit or math.huge, spec.speed)
       end
     end
   end
-  return warning
+  return limit and 'limit', nil, limit
 end
 
 local function releaseTraffic(scene, id)
@@ -302,15 +326,16 @@ local function updateTraffic(scene, subject)
   for id, data in pairs(gameplay_traffic.getTrafficData()) do
     local vehicle = getObjectByID(id)
     if eligibleTraffic(vehicle, data, subject) and vehicle:getPosition():squaredDistance(scene.origin) < 155 ^ 2 then
-      local desired, barrier = desiredTrafficMode(scene, vehicle)
+      local desired, barrier, limit = desiredTrafficMode(scene, vehicle)
       if desired then
         seen[id] = true
         local previous = scene.traffic[id]
-        if not previous or previous.mode ~= desired then
+        if not previous or previous.mode ~= desired or previous.limit ~= limit then
           vehicle:setDynDataFieldbyName(trafficField, 0, scene.tag)
-          vehicle:queueLuaCommand(desired == 'hold' and 'ai.setMode("stop")' or resumeTraffic .. '; ' .. speedLimit)
+          vehicle:queueLuaCommand(desired == 'hold' and 'ai.setMode("stop")' or
+            (resumeTraffic .. '; ai.setSpeed(%.3f); ai.setSpeedMode("limit")'):format(limit))
         end
-        scene.traffic[id] = {mode = desired, barrier = barrier and barrier.id, position = barrier and barrier.pos}
+        scene.traffic[id] = {mode = desired, limit = limit, barrier = barrier and barrier.id, position = barrier and barrier.pos}
       end
     end
   end
