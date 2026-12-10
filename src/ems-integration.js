@@ -11,6 +11,30 @@
         injuryEffectsApi.savePreference(injuryEffectsStorage, passengerVisualsKey, scope.injuryPassengerVisuals === true);
       };
       scope.response = { active: false, settings: { racingMode: false, autoGameMaster: true, delay: 0 } };
+      scope.responseCountdownUnits = function () {
+        var units = scope.response.units || {};
+        return Object.keys(units).filter(function (key) {
+          return /^(dispatching|responding|unavailable)$/.test(units[key].status);
+        });
+      };
+
+      var noticeStack = portalRoot.querySelector('.cip-notification-stack');
+      var noticeMenu = portalRoot.querySelector('.cip-app');
+      if (noticeStack && noticeMenu) {
+        var positionNotices = function () {
+          var rect = noticeMenu.getBoundingClientRect();
+          var bottom = rect.height ? Math.max(16, Math.ceil(window.innerHeight - rect.top) + 8) : 16;
+          noticeStack.style.setProperty('--injury-notice-bottom', bottom + 'px');
+        };
+        positionNotices();
+        var noticeObserver = new window.ResizeObserver(positionNotices);
+        noticeObserver.observe(noticeMenu);
+        window.addEventListener('resize', positionNotices);
+        scope.$on('$destroy', function () {
+          noticeObserver.disconnect();
+          window.removeEventListener('resize', positionNotices);
+        });
+      }
 
       function emsCommand(command, value, callback) {
         if (!emsApi || !emsApi.engineLua) return;

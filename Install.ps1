@@ -433,6 +433,15 @@ $html = $html.Replace('.cip-app:not(.cip-fullscreen) > :not(.cip-response) {',
 $legacyAudioPanel = '(?m)^  <div class="cip-response-settings-overlay"[^\r\n]*\r?\n'
 $html = [regex]::Replace($html, $legacyAudioPanel, '')
 $html = $html.Replace('Emergency response · simulated', 'Emergency response')
+$html = $html.Replace('ng-repeat="key in [''engine'',''ladder'',''police'',''ems'']" ng-if="response.units[key].status !== ''on_scene''"', 'ng-repeat="key in responseCountdownUnits() track by key"')
+$js = $js.Replace("Object.keys(scope.response.units||{}).some(function(key){return scope.response.units[key].status!=='on_scene';})",
+    'scope.responseCountdownUnits().length > 0')
+$js = $js.Replace('var noticeSerial=0,lastNoticeIncident=null,noticeStatuses={},countdownDismissed=null;',
+    'var noticeSerial=0,lastNoticeIncident=null,noticeStatuses={},countdownDismissed=null,dispatchNotified=false;')
+$js = $js.Replace("countdownDismissed=null;responseNotice('Emergency crews dispatched'+(state.location?' · '+state.location:''));}", @'
+countdownDismissed=null;dispatchNotified=false;}
+        if(state.dispatched && !dispatchNotified){dispatchNotified=true;responseNotice('Emergency crews dispatched'+(state.location?' · '+state.location:''));}
+'@)
 $js = $js.Replace("if(unit.status==='responding')return 'Responding · '+scope.responseTime(unit.eta)+' · simulated';",
     "if(unit.status==='responding')return scope.emsUnitText(unit);")
 $occupants = Get-Asset 'occupant-fields.html'

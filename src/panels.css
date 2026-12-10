@@ -708,6 +708,12 @@
   cursor: pointer;
 }
 .cip-app > .injury-replay-toggle:hover { background: #2c3b4c; }
+.cip-portal-root > .cip-notification-stack {
+  bottom: var(--injury-notice-bottom, 16px);
+  max-height: max(0px, calc(100vh - var(--injury-notice-bottom, 16px) - 12px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
 .injury-ems-mini,
 .injury-ems-dialog {
   --ems-bg: #10151c;

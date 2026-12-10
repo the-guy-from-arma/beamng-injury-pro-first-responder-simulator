@@ -1,0 +1,79 @@
+# Injury Pro play guide
+
+[Project page](../README.md) · [Install and update](../README.md#install-on-windows)
+
+## Occupant profiles
+
+Each seat accepts an age of 1 to 100 years and a weight of 2 to 300 kg, including tenths of a kilogram. The values are independent. When the vehicle has no active incident, the next crash uses the new values. Edits during an incident take effect after a vehicle reset. Age and weight are game inputs. Child-seat geometry and age-specific injury calibration depend on the upstream simulator.
+
+Repair and vehicle reset clear the active injury simulation, cached occupant report, injury effects, and emergency response where installed. The repair listener runs on the game side, including while a native menu is open. Saved settings and lifetime crash statistics are retained.
+
+Enable passenger seats in **Occupants** to show the bundled seated adults in the front passenger and rear positions. Use **Show realistic adult passengers** in the same panel to switch between the bundled graphics and BeamNG's standard appearance. The models are fitted to native occupant seats, the Spadie Civic Sport Touring, and the ACM Civic sedan. If the ACM Civic reports only two seats, select the rear positions in **Occupants** to add the visual passengers. Native occupants carry the configured passenger weight where BeamNG provides native seats. Younger profiles use the standard occupant appearance where available.
+
+The installer includes two clothed passenger models and their textures. The models follow the seat as the vehicle moves. Native replay playback and unsupported vehicle seats use BeamNG's standard presentation. [Passenger model credits and license](../tools/passenger-assets-LICENSES.txt)
+
+## Injury effects and telemetry
+
+A qualifying simulated head or face injury can put small drops of dark blood in an upper corner. The spray can pulse with pain and blood loss, and it clears on repair or vehicle change. In the driver camera, Realistic Mode shows blackouts and a Fatality screen. A confirmed serious head injury or a moderate head injury with hearing loss can trigger a 4 kHz tone and temporary muffling. Injury Settings includes a preview, toggle, and volume control. Switching to an external camera clears the view effects and restores normal game audio while the injury simulation continues.
+
+The driving HUD sits below the minimap and displays MPH, current gear, RPM, coolant, oil, and fuel from BeamNG's vehicle electrics. A dash indicates an unavailable channel. Very short layouts can place it alongside the minimap to preserve legibility.
+
+## Crash report and estimates
+
+Open **Full report** for the occupant dashboard, medical bills, collision assessment, repair estimate and crash reconstruction. The insurer examples use an unused $1,955 health deductible, 20% coinsurance and a $6,500 out-of-pocket cap for each occupant.
+
+The dashboard displays **Total loss**, **Repairable under this policy**, or a status explaining which data is missing. In **Insurance**, the default example compares estimated insurance-market repairs with 75% of pre-loss value. **Repair + salvage** instead compares repairs plus an entered salvage value with 100% of pre-loss value. Enter a different pre-loss value under **Vehicle repair** when needed. Collision settlements use a $500 deductible and assume the insurer takes the salvage. All figures and policy decisions are game estimates in USD.
+
+**Full report → Occupants** displays live monitoring for each occupied seat. Blood remaining uses the mass and accumulated blood loss for that seat. The pulse readout shows the effects of recent impact stress, pain, blood loss, and breathing distress. Stress subsides on the simulation clock and affects the rate of existing bleeding while circulation is strong. Weak circulation can slow blood loss even while the heart is beating quickly. The oxygen readout follows breathing impairment. The waveforms pause with the simulation.
+
+## EMS response
+
+### Dispatch and scene command
+
+In Freeroam, a qualifying impact in a third-person vehicle camera opens **Game Master** at a fixed, north-up overhead view. First-person crashes stay in the cockpit. A fatal crash there shows the **Fatality** screen and plays the death tone when enabled. Open **Dispatch Center**, select the units you want, and choose **Send selected units** to page them. The dispatch log tracks their response. You can return to **Game Master** and send more units later.
+
+Right-drag to turn and tilt the camera, middle-drag or Shift-right-drag to pan, and scroll to zoom. Select a cone, roadblock, or flare and click the ground to place it. Choose **Grab** and drag existing scene equipment to move it. Use **Q/E** or **Shift + scroll** to rotate an item. The scene map also supports click placement and arrow-key navigation. Cones and flares slow approaching ambient traffic on mapped roads. Roadblocks hold approaching traffic until the way is clear. **Clear nearby traffic** is available during setup.
+
+Open **Entities** to browse and search the available BeamNG cones, drums, barriers, and road signs. Each card shows whether the item holds or slows approaching traffic or serves as a visual marker. Select a placed item and choose **Duplicate** to place another copy at the same rotation. **Escape** or controller **B** cancels placement.
+
+On an Xbox controller, use the left stick to pan, right stick to turn and tilt, and LT/RT to zoom. The D-pad moves button focus, A selects, B goes back, and Y switches between Game Master and Dispatch Center. Select an equipment tool and press X to place, grab, or drop it at the reticle. LB/RB rotate equipment. To open Dispatch Center from the driver's view, use **Dispatch Center** in BeamNG's Quick Actions radial menu.
+
+Use **Game Master view** in the EMS mini menu to enter the overhead view and **Return to driver** to leave it. The incident and placed equipment stay active. Reopening Game Master in the same incident restores the overhead framing.
+
+**On scene** unlocks when the first responder parks and the crashed car has stopped. **Return to driver** restores the previous camera and vehicle controls while the incident stays open.
+
+After Engine 1 parks, enter **On scene**, select **Stabilize vehicle**, then choose an access door and **Use Jaws of Life**. Compatible vehicles such as the stock Vivace use native JBeam hinges and beams for physical door separation. Vehicles without compatible groups record simulated access. The panel shows the tool stage and time remaining. Use **Patient care & recovery** for treatment and scene conclusion, or **Reconstruction** to review vehicle damage and impact data. Closing the incident clears its equipment and restores traffic. In customized HUD layouts, response notifications stay above the mini menu as its height changes. Crash History retains the recorded scene layout and access results.
+
+After Medic 1 arrives, select an occupant and begin an assessment. During the primary survey, choose what to ask the patient, what to record from the monitor, or whether to ask a witness. Medic 1 handles one task at a time. All occupants continue to progress while you read findings or choose care. Follow the current task step and watch pulse, oxygen saturation, blood pressure, breathing, and blood loss on the patient monitor. Toggle **Open Game Master on third-person impact** in **Response settings** to control the automatic camera transition.
+
+Choose care using the findings and recheck the response. For external bleeding, hold the on-screen control or focus it and hold Space until the medic secures the dressing. The intervention changes the simulated loss rate. Respiratory support choices affect oxygen and breathing. A measure can provide partial support and leave a patient needing further care. Limb stabilization can reduce pain. Suspected internal bleeding remains a hospital problem. Add field observations to the patient chart and choose a receiving facility during handoff. The chart records timed decisions, vital readings before and after treatment, and the handoff summary. These workflows are modeled for gameplay. [WHO–ICRC Basic Emergency Care](https://www.who.int/publications/i/item/9789241513081)
+
+For a deceased occupant, complete the assessment and **Document death** with Medic 1. Request **Coroner 1** from the patient panel or Dispatch Center. After the coroner van stages, open its unit panel to review the medic's findings, record identity status and scene observations, and transfer the case into custody. The scene can close once documented deaths have been transferred and any other outstanding scene requirements are resolved. The case reference, timestamps, and observations stay in Crash History alongside the patient chart. [NIJ death investigation guide](https://www.ojp.gov/pdffiles1/nij/308955.pdf#page=15), [LA County Medical Examiner investigations](https://me.lacounty.gov/investigations/)
+
+**Reconstruction** steps through qualifying impact pulses in capture order. Top and side views show the inferred force direction, while the top view plots the crash’s peak measured deformation by zone. Select **BeamNG structure** to inspect deformed and broken beams from the same native data used by Detailed Vehicle Damage. The wireframe draws beams in their original JBeam locations. The pulse readout shows estimated speed change, acceleration and duration. Capture offsets are relative to their own capture.
+
+Use **Replay** in the mini menu or **Full report** to start a native recording before driving. **Record next crash** stops and saves the recording after the selected post-impact duration. **Watch in BeamNG** opens the saved recording in the native renderer. Play, pause, seek, change speed, step through frames, and switch between Orbit, Cockpit, and Free camera. **Open native menu** opens BeamNG’s replay library. [BeamNG replay guide](https://documentation.beamng.com/getting_started/replay/)
+
+**Return to game** ends playback. Repairing or restarting the vehicle ends replay playback or saves an active recording and closes the replay controls. Replays are kept by default. **Delete a viewed replay when I return to the game** removes the selected file only after playback advances and you use **Return to game**. The fatality screen offers **View replay**. It opens the saved crash recording if available or the replay library in the report.
+
+Select a responding unit to open its scene assessment. Pick observations and select **Log assessment**. In **Police 1**, select a scene occupant, choose a violation category, and add one or more items with their evidence. The catalog uses road and vehicle entries from the supplied citation and charge lists, including DUI/DWI, with game-credit fines and written warnings. Each occupied seat has a fictional name, birth date, and subject ID. Citations and archived crash records keep those identities.
+
+In Freeroam, a police cruiser, ambulance, and two fire trucks stage directly around the scene after the dispatch delay. The mod checks nearby road and open-ground spots for clearance. Treatment unlocks when the ambulance is parked. **Clear nearby traffic** moves ordinary AI traffic to suitable roads outside the scene. **Clear traffic blocking staging spots** handles slow AI traffic occupying potential spots. For a total loss, **Tow 1** stages a flatbed. If the area is too tight, **Retry staging** searches again. **Conclude scene** saves the incident and active recording, recovers the player vehicle, and generates a new set of identities for the next drive.
+
+**Crash history** saves crash captures locally, including the vehicle and gauge snapshot, impact pulses, measured deformation, modeled occupant vitals and injuries, response timeline, insurance and repair estimates, and available replay links. Older records open with their original data. Restart BeamNG after installing so that the vehicle recorder can capture approach and end speeds in new crashes.
+
+The Civic 24 Spadie Street Patch can use the optional gauge page. Package the page at `vehicles/civic24_spadie/gauges_screen/gauges_screen.html` inside its own ZIP in the BeamNG mods folder when the Civic archive is missing that asset. [Compatible gauge page](../compat/civic24/gauges_screen.html)
+
+- Hospital ward estimates use 2024 adjusted inpatient expenses of $3,297.26 nationally and $4,744.25 in California. Intensive care, imaging, procedure quantities, and rehabilitation use simulation assumptions. The bill uses a modeled 72% allowed share of gross charges. [KFF hospital expenses](https://www.kff.org/health-costs/state-indicator/expenses-per-inpatient-day/)
+- California ambulance uses the published $1,461 allowed amount for 2022 emergency advanced life support ground transport. The U.S. ambulance figure is a rounded simulation allowance. The national emergency department spending analysis informs the combined emergency facility, clinician, and diagnostic estimates. [FAIR Health ambulance study](https://www.fairhealth.org/article/fair-health-presents-to-federal-advisory-committee-on-ground-ambulance-and-patient-billing), [Peterson-KFF emergency department costs](https://www.healthsystemtracker.org/access-affordability/how-do-facility-fees-contribute-to-rising-emergency-department-costs/)
+- Health cost sharing uses KFF’s 2026 deductible benchmark and the 20% coinsurance example observed in 2025 employer coverage. The cap and collision policy are scenario settings built into the estimate. [2026 KFF employer survey](https://www.kff.org/private-insurance/workers-now-pay-7471-on-average-annually-for-family-health-coverage-up-9-or-621-from-2025-benchmark-employer-health-benefits-survey-finds/), [Peterson-KFF employer coinsurance](https://www.healthsystemtracker.org/access-affordability/how-employers-support-lower-waged-workers-access-to-health-insurance-options/)
+- Insurance-market labor uses the 2026 survey rates of $68/hr body, $93/hr frame, and $127/hr mechanical. Its refinish rate follows the body rate and its paint materials allowance is $45/hr. The Bay Area option uses Chilton’s posted Industrial Street rates. [2026 collision labor survey](https://www.autobodynews.com/news/who-pays-for-what-survey-average-median-non-drp-labor-rates-reach-68-body-93-frame-and-127-mechanical), [Chilton Industrial Street rate card](https://chiltonautobody.com/locations/chilton-auto-body-industrial/)
+- The installed Civic Type R model uses a $25,400 resale comparable from a 2018 Type R snapshot and published comparable bumper and hood prices. Other parts use allowances. Vehicles without a catalog match use the BeamNG configuration value if available. [Civic Type R resale](https://www.kbb.com/honda/civic-type-r/2018/), [bumper](https://www.hondapartsnow.com/genuine/honda~face~fr~bumper~04711-tgh-a01zz.html), [hood](https://www.hondapartsnow.com/genuine/honda~hood~comp~60100-tgh-a00zz.html)
+
+## Development
+
+Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, estimates, impact reconstruction, vitals, and replay controls. The Windows installer has also been exercised against stock 1.05 and a customized installation.
+
+Run `luajit tests/ems-flow.lua` from the checkout to exercise the timed EMS workflow with simulated BeamNG events.
+
+See [credits and references](../CREDITS.md) for the upstream dependency and the procedural rendering references.
