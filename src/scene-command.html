@@ -75,9 +75,9 @@
             <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('center')" ng-disabled="sceneCommand.pending">Center on cursor</button>
             <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('recenter')" ng-disabled="sceneCommand.pending">Center on wreck</button>
           </div>
-          <div class="injury-command-actions" ng-if="response.scene.view !== 'ground'">
-            <button type="button" class="injury-ems-button" aria-label="Zoom in" ng-click="adjustSceneCamera('zoom', -15)" ng-disabled="sceneCommand.pending">Zoom +</button>
-            <button type="button" class="injury-ems-button" aria-label="Zoom out" ng-click="adjustSceneCamera('zoom', 15)" ng-disabled="sceneCommand.pending">Zoom −</button>
+          <div class="injury-command-actions">
+            <button type="button" class="injury-ems-button" aria-label="Zoom in" ng-click="adjustSceneCamera('zoom', .8)" ng-disabled="sceneCommand.pending">Zoom +</button>
+            <button type="button" class="injury-ems-button" aria-label="Zoom out" ng-click="adjustSceneCamera('zoom', 1.25)" ng-disabled="sceneCommand.pending">Zoom −</button>
           </div>
           <div class="injury-command-actions" ng-if="response.scene.view !== 'overhead'">
             <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('heading', -45)" ng-disabled="sceneCommand.pending">Rotate left</button>

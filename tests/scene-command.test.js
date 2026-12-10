@@ -5,6 +5,7 @@ const { runInNewContext } = require('node:vm');
 
 function mount() {
   const events = new Map();
+  const listeners = new Map();
   const calls = [];
   const frames = new Map();
   let nextFrame = 0;
@@ -17,6 +18,7 @@ function mount() {
   const panel = { querySelectorAll: () => buttons, getBoundingClientRect: () => ({ left: 780 }) };
   const world = {
     clientWidth: 1280, clientHeight: 720, style: { setProperty() {} },
+    closest: name => name === '.injury-gm-world' ? world : null,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 })
   };
   const scope = {
@@ -45,7 +47,7 @@ function mount() {
       cancelAnimationFrame(id) { frames.delete(id); },
       addEventListener() {}, removeEventListener() {}
     },
-    document: { addEventListener() {}, removeEventListener() {} },
+    document: { addEventListener(name, listener) { listeners.set(name, listener); }, removeEventListener() {} },
     $timeout: timeout
   });
   return {
@@ -53,6 +55,9 @@ function mount() {
     publish() { events.get('CrashEmergencyResponse')(null, scope.response); },
     get focus() { return focused; },
     pulse(control, value, devName = 'xinput0') { events.get('RawInputChanged')(null, {devName, control, value}); },
+    wheel(deltaY) {
+      listeners.get('wheel')({type: 'wheel', deltaY, target: world, clientX: 640, clientY: 360, preventDefault() {}});
+    },
     menu(open) { events.get('CrashSceneGameMenu')(null, open); },
     frame(timestamp) {
       const active = [...frames.values()];
@@ -241,4 +246,30 @@ test('Game Master preserves right-stick rotation and trigger zoom directions', (
   assert.equal(view.y, 0);
   assert.ok(view.heading > 180 && view.tilt < 24);
   assert.ok(view.zoom < 72);
+});
+
+test('wheel, trigger, and buttons reach the same close-up zoom limit', () => {
+  const { scope, calls, publish, result, pulse, wheel, frame } = mount();
+  scope.response.crash = true;
+  scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading: 0, tilt: 0, zoom: 28}};
+  publish();
+  result({roads: [], range: 84});
+
+  for (let i = 0; i < 35; i++) wheel(-120);
+  assert.equal(calls.at(-1).zoom, 2);
+  wheel(120);
+  assert.equal(calls.at(-1).zoom, 2.2);
+
+  scope.adjustSceneCamera('zoom', .8);
+  assert.equal(calls.at(-1).zoom, 2);
+  result(true);
+  scope.adjustSceneCamera('zoom', 1.25);
+  assert.equal(calls.at(-1).zoom, 2.5);
+  result(true);
+
+  pulse('triggerr', 1);
+  for (let i = 0; i < 20; i++) frame(100 + i * 32);
+  assert.equal(scope.sceneCommand.zoom, 2);
+  assert.equal(calls.findLast(call => call.action === 'view').zoom, 2);
+  pulse('triggerr', 0);
 });

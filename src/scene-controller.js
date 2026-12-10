@@ -62,11 +62,13 @@
           command.heading = (command.heading + (padAxes.yaw || 0) * 95 * dt + 360) % 360;
           command.tilt = Math.max(0, Math.min(60, command.tilt + (padAxes.tilt || 0) * 64 * dt));
           var zoom = (padAxes.zoomOut || 0) - (padAxes.zoomIn || 0);
-          command.zoom = Math.max(26, Math.min(145, command.zoom * Math.exp(zoom * 1.25 * dt)));
-          sceneCameraMove();
-          if (timestamp >= padPreviewAt) {
-            padPreviewAt = timestamp + 65;
-            padPreview();
+          var zoomChanged = scaleSceneZoom(Math.exp(zoom * 1.25 * dt));
+          if (x || y || padAxes.yaw || padAxes.tilt || zoomChanged) {
+            sceneCameraMove();
+            if (timestamp >= padPreviewAt) {
+              padPreviewAt = timestamp + 65;
+              padPreview();
+            }
           }
         }
         padFrame = window.requestAnimationFrame(padCameraFrame);

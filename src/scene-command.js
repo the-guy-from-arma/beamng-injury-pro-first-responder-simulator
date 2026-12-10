@@ -15,6 +15,8 @@
       var commandSequence = 0;
       var sceneGesture;
       var lastWorldUpdate = 0;
+      var sceneZoomMin = 2;
+      var sceneZoomMax = 145;
 
       function commandEngine(action, data, done) {
         if (!scope.response.active || command.pending) return;
@@ -102,6 +104,12 @@
           zoom: command.zoom, heading: command.heading, tilt: command.tilt};
       }
 
+      function scaleSceneZoom(factor) {
+        var previous = command.zoom;
+        command.zoom = Math.max(sceneZoomMin, Math.min(sceneZoomMax, previous * factor));
+        return command.zoom !== previous;
+      }
+
       scope.openGameMaster = function () {
         if (scope.injuryReplayPlayback || scope.fullscreen || scope.response.settings.racingMode) return;
         scope.emsClose();
@@ -146,7 +154,7 @@
         } else if (control === 'center') {
           command.panX = Math.max(-55, Math.min(55, command.x));
           command.panY = Math.max(-55, Math.min(55, command.y));
-        } else if (control === 'zoom') command.zoom = Math.max(26, Math.min(145, command.zoom + amount));
+        } else if (control === 'zoom') scaleSceneZoom(amount);
         else command.heading = (command.heading + amount) % 360;
         scope.setSceneView(scope.response.scene.view);
       };
@@ -270,10 +278,7 @@
             if (command.item && !sceneGesture) {
               scope.$applyAsync(function () { commandEngine('rotate', {item: command.item, angle: command.angle}); });
             } else worldPreview(point);
-          } else {
-            command.zoom = Math.max(26, Math.min(145, command.zoom * (event.deltaY > 0 ? 1.1 : .91)));
-            sceneCameraMove();
-          }
+          } else if (scaleSceneZoom(event.deltaY > 0 ? 1.1 : 1 / 1.1)) sceneCameraMove();
           scope.$applyAsync();
         } else if (event.type === 'pointerout' && !sceneGesture) worldPreview(null);
       }

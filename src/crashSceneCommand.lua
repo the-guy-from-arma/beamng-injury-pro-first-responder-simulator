@@ -1,6 +1,7 @@
-local M = {version = 5}
+local M = {version = 6}
 local up = vec3(0, 0, 1)
 local mapRange = 84
+local minZoom, maxZoom, closeZoom = 2, 145, 26
 local equipment = {
   cone = {label = 'Traffic cone', model = 'cones', config = 'small_orange_white_single', radius = .45},
   barrier = {label = 'Roadblock', model = 'barrier', config = 'stripes_anchor', radius = 1.9},
@@ -46,7 +47,7 @@ local function setCamera(scene, vehicle, data)
   end
   if not scene.camera then scene.camera = core_camera.getContextCameraState() end
   if not scene.camera then return 'The scene camera is unavailable.' end
-  local distance = math.max(26, math.min(145, tonumber(data.zoom) or 72))
+  local distance = math.max(minZoom, math.min(maxZoom, tonumber(data.zoom) or 72))
   local centerX = math.max(-55, math.min(55, tonumber(data.x) or 0))
   local centerY = math.max(-55, math.min(55, tonumber(data.y) or 0))
   local target = scene.origin + vec3(centerX, centerY, .8)
@@ -54,13 +55,20 @@ local function setCamera(scene, vehicle, data)
   local pitch = math.max(0, math.min(60, tonumber(data.tilt) or 0))
   local heading = math.rad(yaw)
   local direction = vec3(math.sin(heading), -math.cos(heading), 0)
+  local surface = distance < closeZoom and groundAt(target)
+  if surface then
+    local blend = (closeZoom - distance) / (closeZoom - minZoom)
+    target.z = target.z + (surface.z + .9 - target.z) * blend
+  end
   local pos, cameraUp
   if data.view == 'overhead' then
     local tilt = math.rad(pitch)
     pos = target + direction * (distance * math.sin(tilt)) + up * (distance * math.cos(tilt))
+    local clearance = distance < closeZoom and groundAt(pos)
+    if clearance then pos.z = math.max(pos.z, clearance.z + .65) end
     cameraUp = pitch == 0 and -direction or up
   else
-    local approach = target + direction * 12
+    local approach = target + direction * (2 + (distance - minZoom) / 7)
     pos, cameraUp = (groundAt(approach) or approach) + up * 2.2, up
     if castRayStatic(pos, (target - pos):normalized(), pos:distance(target)) < pos:distance(target) - 1.5 then
       pos = pos + up * 4
