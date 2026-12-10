@@ -149,6 +149,35 @@ test('Game Master opens from a desk without an incident and Top down resets only
   assert.equal(calls.at(-1).heading, 35);
 });
 
+test('the mini-menu toggle opens Game Master and restores the same incident and camera framing', () => {
+  const { scope, calls, publish, result } = mount();
+  scope.response.active = false;
+  scope.toggleGameMasterView();
+  assert.equal(calls.at(-1).name, 'openGameMaster');
+
+  const gear = [{id: 4, kind: 'cone'}];
+  scope.response.active = true;
+  scope.response.scene = {view: 'overhead', props: gear, camera: {x: 6, y: -8, heading: 45, tilt: 12, zoom: 18}};
+  publish();
+  result({roads: [], range: 84});
+  scope.toggleGameMasterView();
+  assert.equal(calls.at(-1).view, 'driver');
+  scope.response.scene.view = 'driver';
+  result(true);
+  assert.equal(scope.sceneCommand.mode, '');
+
+  scope.toggleGameMasterView();
+  const next = calls.at(-1);
+  assert.equal(next.view, 'overhead');
+  assert.equal(next.incidentId, 12);
+  assert.deepEqual([next.x, next.y, next.heading, next.tilt, next.zoom], [6, -8, 45, 12, 18]);
+  scope.response.scene.view = 'overhead';
+  result(true);
+  assert.equal(scope.sceneCommand.mode, 'scene');
+  assert.equal(scope.response.scene.props, gear);
+  assert.ok(calls.every(call => call.name !== 'dispatch' && call.name !== 'resetForVehicle'));
+});
+
 test('Xbox sticks have a deadzone and stop without drift while buttons navigate and place equipment', () => {
   const app = mount();
   const { scope, calls, publish, result, pulse, frame } = app;

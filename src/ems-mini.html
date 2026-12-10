@@ -6,6 +6,8 @@
     </header>
     <div class="injury-ems-mini-actions">
       <button type="button" class="injury-ems-button is-primary" ng-if="response.active && response.atScene" ng-click="emsOpen()">Open treatment <span aria-hidden="true">→</span></button>
+      <button type="button" class="injury-ems-button" ng-if="!response.settings.racingMode && !sceneCommand.gameMenu && injuryEffectsInGame !== false"
+              ng-click="toggleGameMasterView()" ng-disabled="sceneCommand.pending">Game Master view</button>
       <button type="button" class="injury-ems-button" ng-click="openReport()">Full report</button>
       <button type="button" class="injury-ems-button" ng-click="openCrashHistory()">Crash history</button>
       <button type="button" class="injury-ems-button" ng-click="ems.showOptions = !ems.showOptions" ng-attr-aria-expanded="{{ !!ems.showOptions }}">Response settings</button>

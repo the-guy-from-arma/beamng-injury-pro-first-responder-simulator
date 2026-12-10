@@ -117,9 +117,10 @@
       }
 
       scope.openGameMaster = function () {
-        if (scope.injuryReplayPlayback || scope.fullscreen || scope.response.settings.racingMode) return;
+        if (command.gameMenu || scope.injuryReplayPlayback || scope.fullscreen ||
+            scope.injuryEffectsInGame === false || scope.response.settings.racingMode) return;
         scope.emsClose();
-        if (!scope.response.active || !scope.response.scene || scope.response.scene.view === 'driver') {
+        if (!scope.response.active || !scope.response.scene) {
           commandMode('');
           emsCommand('openGameMaster');
         } else if (scope.response.scene.view !== 'overhead') scope.setSceneView('overhead');
@@ -148,6 +149,11 @@
       scope.closeSceneCommand = function () {
         if (scope.response.scene && scope.response.scene.view !== 'driver') scope.setSceneView('driver');
         else commandMode('');
+      };
+
+      scope.toggleGameMasterView = function () {
+        if (scope.response.scene && scope.response.scene.view !== 'driver') scope.closeSceneCommand();
+        else scope.openGameMaster();
       };
 
       scope.adjustSceneCamera = function (control, amount) {

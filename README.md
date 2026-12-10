@@ -68,6 +68,8 @@ Open **Entities** to browse and search the available BeamNG cones, drums, barrie
 
 On an Xbox controller, use the left stick to pan, right stick to turn and tilt, and LT/RT to zoom. The D-pad moves button focus, A selects, B goes back, and Y switches between Game Master and Dispatch Center. Select an equipment tool and press X to place, grab, or drop it at the reticle. LB/RB rotate equipment. To open Dispatch Center from the driver's view, use **Dispatch Center** in BeamNG's Quick Actions radial menu.
 
+Use **Game Master view** in the EMS mini menu to enter the overhead view and **Return to driver** to leave it. The incident and placed equipment stay active. Reopening Game Master in the same incident restores the overhead framing.
+
 **On scene** unlocks when the first responder parks and the crashed car has stopped. **Return to driver** restores the previous camera and vehicle controls while the incident stays open.
 
 After Engine 1 parks, enter **On scene**, select **Stabilize vehicle**, then choose an access door and **Use Jaws of Life**. Compatible vehicles such as the stock Vivace use native JBeam hinges and beams for physical door separation. Vehicles without compatible groups record simulated access. The panel shows the tool stage and time remaining. Use **Patient care & recovery** for treatment and scene conclusion, or **Reconstruction** to review vehicle damage and impact data. Closing the incident clears its equipment and restores traffic. Crash History retains the recorded scene layout and access results.

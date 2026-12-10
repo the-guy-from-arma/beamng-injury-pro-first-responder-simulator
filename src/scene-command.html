@@ -15,7 +15,9 @@
         <p>{{ response.location || 'Vehicle incident' }}</p>
       </div>
       <time ng-if="response.active">{{ emsTime(response.elapsed) }}</time>
-      <button type="button" class="injury-ems-button" ng-click="closeSceneCommand()" ng-disabled="sceneCommand.pending">Return to driver</button>
+      <button type="button" class="injury-ems-button"
+              ng-click="response.scene && response.scene.view !== 'driver' ? toggleGameMasterView() : closeSceneCommand()"
+              ng-disabled="sceneCommand.pending">Return to driver</button>
     </header>
     <p class="injury-command-keys injury-command-pad-keys" ng-if="sceneCommand.padActive">
       <b>D-pad</b> Focus · <b>A</b> Select · <b>B</b> Back · <b>Y</b> {{ sceneCommand.mode === 'scene' ? 'Dispatch Center' : 'Game Master' }}
