@@ -70,7 +70,7 @@
         <header class="injury-entity-browser-header">
           <div>
             <h3>Traffic control entities</h3>
-            <span ng-if="sceneCommand.capacity">{{ response.scene.props.length }} / {{ sceneCommand.capacity }} placed</span>
+            <span ng-if="sceneCommand.capacity">{{ response.scene.props.length || 0 }} / {{ sceneCommand.capacity }} placed</span>
           </div>
           <button type="button" class="injury-ems-button" ng-click="toggleSceneCatalog()">Close browser</button>
         </header>
