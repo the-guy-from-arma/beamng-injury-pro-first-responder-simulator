@@ -38,6 +38,18 @@ end
 
 local function current() return states[#states] end
 local ems = dofile('src/crashEmergencyResponse.lua')
+local occlusion = {nativeMenu = true}
+extensions.ui_apps_minimap_minimap = {
+  setOcclusionTransform = function(id, x, y, w, h) occlusion[id] = {x, y, w, h} end,
+  resetOcclusionTransform = function(id) occlusion[id] = nil end
+}
+ems.setTreatmentMapHidden('true')
+assert(table.concat(occlusion.injuryProTreatment, ',') == '0,0,1,1')
+ems.setTreatmentMapHidden('false')
+assert(not occlusion.injuryProTreatment and occlusion.nativeMenu)
+ems.setTreatmentMapHidden(true)
+ems.onClientEndMission()
+assert(not occlusion.injuryProTreatment and occlusion.nativeMenu)
 local driver = {key = 'driver', injured = true, maxSeverity = 4, external = true, internal = true,
   distress = true, limb = true, critical = true, bleeding = 230, summary = 'Chest and leg injuries.',
   limbTarget = 'Broken right foot'}

@@ -1,4 +1,4 @@
-local M = {version = 28, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 29, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
@@ -162,6 +162,16 @@ function M.setReportOpen(active)
   elseif not active and minimapUpdate then
     minimap.onUpdate, minimapUpdate = minimapUpdate, nil
     extensions.hookUpdate('onUpdate')
+  end
+end
+
+function M.setTreatmentMapHidden(value)
+  local minimap = extensions.ui_apps_minimap_minimap
+  if not minimap or not minimap.setOcclusionTransform or not minimap.resetOcclusionTransform then return end
+  if value == true or value == 'true' then
+    minimap.setOcclusionTransform('injuryProTreatment', 0, 0, 1, 1)
+  else
+    minimap.resetOcclusionTransform('injuryProTreatment')
   end
 end
 
@@ -707,6 +717,7 @@ end
 function M.onClientEndMission()
   M.setGameMasterControls(false)
   M.setReportOpen(false)
+  M.setTreatmentMapHidden(false)
   clear()
   emit()
 end

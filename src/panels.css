@@ -771,6 +771,7 @@
 .injury-ems-access .injury-ems-unit-mini { gap: 6px; }
 .injury-ems-access .injury-ems-unit-mini span { flex: 0 0 60px; }
 .injury-ems-access .injury-ems-unit-mini b { text-align: right; }
+body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { visibility: hidden; }
 .injury-ems-backdrop {
   position: fixed;
   inset: 0;

@@ -163,6 +163,18 @@
       };
 
       scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; };
+      scope.emsTreatmentVisible = function () {
+        return !!(ems.open && scope.response.active && scope.response.atScene && !scope.fullscreen &&
+          !scope.injuryReplayPlayback && scope.injuryEffectsInGame !== false);
+      };
+      var treatmentMapHidden = false;
+      function setTreatmentMapHidden(hidden) {
+        if (hidden === treatmentMapHidden) return;
+        treatmentMapHidden = hidden;
+        portalRoot.classList.toggle('injury-treatment-open', hidden);
+        emsCommand('setTreatmentMapHidden', hidden);
+      }
+      scope.$watch(scope.emsTreatmentVisible, setTreatmentMapHidden);
       scope.emsOpen = function () {
         if (!scope.response.active || !scope.response.atScene || scope.injuryReplayPlayback) return;
         ems.previousFocus = document.activeElement;
@@ -326,6 +338,7 @@
       window.addEventListener('blur', releaseCareContact);
       var emsTimer = $interval(sendEmsSnapshot, 500);
       scope.$on('$destroy', function () {
+        setTreatmentMapHidden(false);
         releaseCareContact();
         document.removeEventListener('keydown', emsKeyboard);
         document.removeEventListener('mouseup', releaseCareContact);
@@ -338,7 +351,7 @@
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
           "local oldFleet = fleet and fleet.version ~= 5",
           "local oldScene = scene and scene.version ~= 7",
-          "if response and (response.version ~= 28 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 29 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",
