@@ -68,6 +68,8 @@
       scope.$on('BeamNGInjuryReplay', function (event, data) {
         if (staleInstance() || !data) return;
         var r = scope.injuryReplay;
+        if (data.reset) r.mini = false;
+        if (data.completedCrashReplay && typeof recordCrash === 'function') recordCrash('Open', data.completedCrashReplay);
         applyNativeReplayState(data.state);
         r.armed = data.armed === true;
         r.afterImpact = data.afterImpact === true;
@@ -143,5 +145,5 @@
         if (tab === 'replay') scope.refreshInjuryReplays();
       });
       if (replayApi && replayApi.engineLua) {
-        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 6 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); extensions.beamngInjuryReplay.requestStatus() end");
+        replayApi.engineLua("if extensions.beamngInjuryReplay and extensions.beamngInjuryReplay.version ~= 7 then extensions.unload('beamngInjuryReplay') end; extensions.load('beamngInjuryReplay'); if extensions.beamngInjuryReplay then setExtensionUnloadMode('beamngInjuryReplay','manual'); extensions.beamngInjuryReplay.requestStatus() end");
       }

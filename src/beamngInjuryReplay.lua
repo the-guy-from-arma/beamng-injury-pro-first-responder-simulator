@@ -1,9 +1,10 @@
-local M = {version = 6}
+local M = {version = 7}
 local armedFile, remaining, armGrace
 local postRoll = 8
 local lastSaved
 local impactRecording, sceneReplay
 local watchedFile, watchedProgress
+local stoppingForReset
 local reviewPaused = false
 local responseExtension, responseUpdate, wrappedResponseUpdate
 
@@ -35,6 +36,9 @@ function M.setReviewPaused(active)
 end
 
 function M.onReplayCoreEvent(event)
+  if event.event == 'recordingStarted' or event.event == 'recordingStopped' or event.event == 'playbackStopped' then
+    stoppingForReset = nil
+  end
   if event.event == 'playbackStarted' then guardResponseUpdate() end
 end
 
@@ -42,7 +46,7 @@ function M.onExtensionUnloaded()
   restoreResponseUpdate()
 end
 
-local function publish(result, list)
+local function publish(result, list, reset, completedCrashReplay)
   local replay = core_replay
   guihooks.trigger('BeamNGInjuryReplay', {
     state = replay.state,
@@ -51,6 +55,8 @@ local function publish(result, list)
     sceneReplay = sceneReplay or '',
     armed = armedFile ~= nil,
     afterImpact = remaining ~= nil,
+    reset = reset,
+    completedCrashReplay = completedCrashReplay,
     error = result and result.success == false and result.message or nil
   })
 end
@@ -99,6 +105,43 @@ end
 function M.clearSceneReplay()
   impactRecording, sceneReplay = nil, nil
   publish()
+end
+
+function M.stopForVehicleReset()
+  local replay = core_replay
+  local state = replay.getState()
+  if state ~= 'inactive' and stoppingForReset == state then return end
+  if state == 'recording' or state == 'playback' then stoppingForReset = state end
+  local result, changed
+  if state == 'recording' then
+    changed = true
+    result = saveRecording()
+  elseif state == 'playback' or watchedFile then
+    changed = true
+    result = replay.stopAndUnload()
+  end
+  if changed and (not result or result.success ~= true) then
+    stoppingForReset = nil
+    publish(result)
+    return
+  end
+
+  local completedCrashReplay = state == 'recording' and sceneReplay or nil
+  armedFile, remaining, armGrace = nil, nil, nil
+  watchedFile, watchedProgress = nil, nil
+  reviewPaused = false
+  impactRecording, sceneReplay = nil, nil
+  if state == 'playback' then
+    if commands.isFreeCamera(0) then commands.setGameCamera(0) end
+    simTimeAuthority.pause(false)
+    if ui_router then ui_router.navigate('play') end
+  end
+  publish(result, changed, true, completedCrashReplay)
+end
+
+function M.onResetGameplay(player)
+  -- Vehicle reset input can arrive while the replay owns the simulation.
+  if (player == 0 or player == -1) and core_replay.getState() == 'playback' then M.stopForVehicleReset() end
 end
 
 local function nativeCamera(mode)
@@ -208,7 +251,10 @@ function M.onUpdate(dtReal, dtSim)
 end
 
 function M.onClientEndMission()
+  -- Native replay owns cross-map playback. Finalize user recordings before the level closes.
+  if core_replay.getState() == 'recording' then M.stopForVehicleReset() end
   armedFile, remaining, armGrace = nil, nil, nil
+  stoppingForReset = nil
   watchedFile, watchedProgress = nil, nil
   reviewPaused = false
   impactRecording, sceneReplay = nil, nil

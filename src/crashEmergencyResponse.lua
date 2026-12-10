@@ -1,4 +1,4 @@
-local M = {version = 26, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
+local M = {version = 27, dependencies = {'crashEmergencyFleet', 'crashSceneCommand'}}
 local incident, latest, minimapUpdate
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
@@ -260,7 +260,10 @@ function M.noticeImpact(id)
     incident.recordKey = key or incident.recordKey
   else beginIncident(vehicle, true) end
   say('Incident', 'Collision recorded. Assess the scene and send the required crews from Dispatch Center.')
-  if settings.autoGameMaster and incident.scene then extensions.crashSceneCommand.openOverhead(incident.scene, vehicle) end
+  local repair = extensions.beamngInjuryRepair
+  if settings.autoGameMaster and incident.scene and repair and repair.isThirdPersonView and repair.isThirdPersonView() then
+    extensions.crashSceneCommand.openOverhead(incident.scene, vehicle)
+  end
   emit()
 end
 

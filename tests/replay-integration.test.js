@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 function createReplayInterface(accepted = true) {
   const calls = [];
+  const archivedReplays = [];
   const listeners = new Map();
   const slider = {
     valueAsNumber: 0.6,
@@ -21,6 +22,7 @@ function createReplayInterface(accepted = true) {
   };
   const context = {
     scope,
+    recordCrash: (_, replay) => archivedReplays.push(replay),
     injuryEffectsStorage: {},
     injuryEffectsApi: { readPreference: (storage, key, fallback) => fallback, savePreference() {} },
     staleInstance: () => false,
@@ -39,7 +41,7 @@ function createReplayInterface(accepted = true) {
     } }
   };
   vm.runInNewContext(readFileSync(join(__dirname, '../src/replay-integration.js'), 'utf8'), context);
-  return { calls, listeners, slider, scope };
+  return { calls, listeners, slider, scope, archivedReplays };
 }
 
 test('changing a replay slider sends a numeric seek and accepts the paused native position', () => {
@@ -79,6 +81,21 @@ test('return to game closes replay controls after BeamNG accepts the command', (
     assert.equal(scope.fullscreen, !accepted);
     assert.equal(scope.injuryReplay.mini, !accepted);
   }
+});
+
+test('repair clears live replay controls and keeps the completed crash recording', () => {
+  const { listeners, scope, archivedReplays } = createReplayInterface();
+  const notify = listeners.get('BeamNGInjuryReplay');
+  const filename = 'replays/crash.rpl';
+  notify(null, { state: { state: 'recording' }, armed: true, afterImpact: true });
+  scope.injuryReplay.mini = true;
+  notify(null, { reset: true, state: { state: 'inactive' }, completedCrashReplay: filename,
+    lastSaved: filename, files: [{ filename }] });
+  assert.equal(scope.injuryReplay.mini, false);
+  assert.equal(scope.injuryReplay.armed, false);
+  assert.equal(scope.injuryReplay.afterImpact, false);
+  assert.equal(scope.injuryReplay.selected, filename);
+  assert.deepEqual(archivedReplays, [filename]);
 });
 
 test('fatality opens the incident replay, with the library as a fallback', () => {

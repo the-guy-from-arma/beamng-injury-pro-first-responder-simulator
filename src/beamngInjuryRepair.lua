@@ -1,14 +1,21 @@
-local M = {version = 10}
+local M = {version = 11}
 local safeTeleport, wrappedTeleport
 local captureExtension, captureOriginal, captureWrapped
 local captureHistory
 local serial = 0
 local lastReset
 local visiblePassengers = {}
+local fatalityToneSource
 
 local function playerId()
   local vehicle = getPlayerVehicle(0)
   return vehicle and vehicle:getId()
+end
+
+function M.stopFatalityTone()
+  local sound = fatalityToneSource and scenetree.findObjectById(fatalityToneSource)
+  fatalityToneSource = nil
+  if sound then sound:stop(0) end
 end
 
 local function clearPassengerModels(id, seatSystem)
@@ -63,6 +70,9 @@ end
 
 local function resetVehicle(id, reason)
   if not id or id ~= playerId() then return end
+  M.stopFatalityTone()
+  local replay = extensions.beamngInjuryReplay
+  if replay and replay.stopForVehicleReset then replay.stopForVehicleReset() end
   if captureHistory and captureHistory.id == id then captureHistory = nil end
 
   local response = extensions.crashEmergencyResponse
@@ -72,13 +82,11 @@ local function resetVehicle(id, reason)
   serial = serial + 1
   lastReset = {objID = id, serial = serial}
   guihooks.trigger('BeamNGInjuryRepair', lastReset)
-  local replay = extensions.beamngInjuryReplay
-  if replay and replay.clearSceneReplay then replay.clearSceneReplay() end
   log('I', 'beamngInjuryRepair', string.format('%s cleared the injury response for vehicle %d', reason, id))
 end
 
 local function finishTeleport(id, ...)
-  if id then resetVehicle(id, 'Repair') end
+  if id and (...) ~= false then resetVehicle(id, 'Repair') end
   return ...
 end
 
@@ -131,6 +139,7 @@ function M.reserveCrashRecordKey(id)
 end
 
 function M.onExtensionUnloaded()
+  M.stopFatalityTone()
   if gameplay_seatOccupants then
     for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
   end
@@ -180,9 +189,30 @@ local function isCockpit(name)
   return name == 'driver' or (type(name) == 'string' and name:sub(1, 9) == 'occupant.')
 end
 
+local function activeCameraName()
+  return core_camera and core_camera.getActiveCamName and core_camera.getActiveCamName(0)
+end
+
+function M.isThirdPersonView()
+  local name = activeCameraName()
+  return playerId() ~= nil and type(name) == 'string' and name ~= '' and not isCockpit(name) and
+    not (core_camera.getActiveGlobalCameraName and core_camera.getActiveGlobalCameraName(0))
+end
+
 function M.requestCameraState()
-  local name = core_camera and core_camera.getActiveCamName and core_camera.getActiveCamName(0)
-  guihooks.trigger('BeamNGInjuryDriverView', isCockpit(name) and playerId() ~= nil)
+  guihooks.trigger('BeamNGInjuryDriverView', isCockpit(activeCameraName()) and playerId() ~= nil)
+end
+
+function M.playFatalityTone(volume)
+  if not playerId() or not isCockpit(activeCameraName()) or
+      (core_replay and core_replay.getState() == 'playback') then return false end
+  local gain = math.min(1, math.max(0, tonumber(volume) or 0))
+  if gain == 0 then return false end
+  M.stopFatalityTone()
+  local result = Engine.Audio.playOnce('AudioGui',
+    '/ui/modules/apps/CrashInjuryPro/audio/dispatch/ems_death_tone.wav', {volume = gain})
+  fatalityToneSource = result and result.sourceId
+  return fatalityToneSource ~= nil and fatalityToneSource ~= 0
 end
 
 function M.onCameraChanged(player, name, vehicleId)
@@ -251,6 +281,7 @@ function M.publishStructure(id, token, data)
 end
 
 function M.onClientEndMission()
+  M.stopFatalityTone()
   if gameplay_seatOccupants then
     for id in pairs(visiblePassengers) do clearPassengerModels(id, gameplay_seatOccupants) end
   end

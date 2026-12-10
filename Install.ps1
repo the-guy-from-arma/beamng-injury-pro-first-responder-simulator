@@ -452,7 +452,7 @@ $deathOverlayPattern = '(?m)^  <div class="cip-realistic-overlay cip-death-overl
 if ([regex]::Matches($html, $deathOverlayPattern).Count -ne 1) { throw 'Unsupported fatal injury screen.' }
 $deathOverlay = @'
   <div class="cip-realistic-overlay cip-death-overlay cip-active" role="dialog" aria-label="Fatality"
-       ng-show="injuryDriverView && !injuryReplayPlayback && realisticMode && deathFadeActive && !deathScreenDismissed && !fullscreen && !sceneCommand.mode && injuryEffectsInGame !== false">
+       ng-show="injuryFatalityVisible()">
 '@
 $html = [regex]::Replace($html, $deathOverlayPattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $deathOverlay })
 $html = Replace-Once $html '    <div class="cip-death-text">{{ fatalInjuryText }}</div>' @'

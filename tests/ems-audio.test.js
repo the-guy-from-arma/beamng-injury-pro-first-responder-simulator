@@ -3,15 +3,17 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 
-function audioInterface(blueLine = true) {
+function audioInterface(blueLine = true, requireGesture = false) {
   const listeners = new Map();
   const sounds = [];
+  const nativeCalls = [];
+  let updateFatality;
   const scope = {
     response: { active: true, incidentId: 1, settings: {}, units: {} },
     $on: (name, fn) => listeners.set(name, fn),
     $evalAsync: fn => fn && fn(),
     $watch() {},
-    $watchGroup() {}
+    $watchGroup: (_, fn) => { updateFatality = fn; }
   };
   const code = readFileSync(require.resolve('../src/ems-audio.js'), 'utf8')
     .replace('__HAS_BLUELINE__', String(blueLine)).replace('__HAS_SCENE_VOICE__', 'true');
@@ -20,13 +22,24 @@ function audioInterface(blueLine = true) {
     injuryEffectsStorage: {},
     injuryEffectsApi: { readPreference: (_, key, fallback) => fallback },
     staleInstance: () => false,
+    stopRingingTone() {},
+    window: { bngApi: {
+      engineLua(command, callback) {
+        nativeCalls.push(command);
+        if (callback) callback(true);
+      }
+    } },
     gameMasterVolume: 1,
     setTimeout: () => 1,
     clearTimeout() {},
     Audio: class {
       constructor(path) { this.filename = path.split('/').at(-1); sounds.push(this); }
-      play() { this.onplaying(); return Promise.resolve(); }
-      pause() {}
+      play() {
+        if (requireGesture) return Promise.reject({ name: 'NotAllowedError' });
+        this.onplaying();
+        return Promise.resolve();
+      }
+      pause() { this.paused = true; }
     }
   });
   function send(unit, stage, voice) {
@@ -38,7 +51,7 @@ function audioInterface(blueLine = true) {
   function fatality(clip, voice) {
     listeners.get('CrashEmergencyRadio')(null, { incidentId: 1, clip, voice, text: 'Fatal outcome' });
   }
-  return { scope, sounds, send, fatality };
+  return { scope, sounds, send, fatality, updateFatality, nativeCalls };
 }
 
 test('all four en route calls play one original BlueLine file per unit', () => {
@@ -89,4 +102,39 @@ test('DOA and the medic assessment select the recorded fatality call', () => {
   sounds[0].onended();
   fatality('assessed_fatality', 'scene_assess_deceased');
   assert.equal(sounds[1].filename, 'blueline_fatality_confirmed.wav');
+});
+
+test('the fatality display and death tone follow the same cockpit and review state', () => {
+  const { scope, sounds, updateFatality } = audioInterface();
+  Object.assign(scope, { deathFadeActive: true, realisticMode: true, injuryDriverView: false });
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), false);
+  assert.equal(sounds.length, 0);
+  scope.injuryDriverView = true;
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), true);
+  assert.equal(sounds[0].filename, 'ems_death_tone.wav');
+  scope.injuryReplayPlayback = true;
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), false);
+  assert.equal(sounds[0].paused, true);
+  scope.injuryReplayPlayback = false;
+  scope.sceneCommand = { mode: 'overhead' };
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), false);
+  scope.sceneCommand.mode = null;
+  updateFatality();
+  assert.equal(scope.injuryFatalityVisible(), true);
+  assert.equal(sounds.length, 1);
+});
+
+test('a cockpit fatality plays a native tone when the HUD lacks a browser gesture', async () => {
+  const { scope, updateFatality, nativeCalls } = audioInterface(true, true);
+  Object.assign(scope, { deathFadeActive: true, realisticMode: true, injuryDriverView: true });
+  updateFatality();
+  await Promise.resolve();
+  assert.match(nativeCalls[0], /\.playFatalityTone\(0\.65\)$/);
+  scope.injuryReplayPlayback = true;
+  updateFatality();
+  assert.match(nativeCalls[1], /\.stopFatalityTone\(\)/);
 });

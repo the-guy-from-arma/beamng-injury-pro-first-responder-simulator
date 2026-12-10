@@ -168,4 +168,34 @@ ems.onUiChangedState('play')
 assert(rawEvents and controlsBlocked, 'Controller input must return to the open Game Master')
 ems.onClientEndMission()
 assert(not rawEvents and not controlsBlocked, 'Leaving the mission must release control')
+
+local camera, globalCamera
+core_camera = {
+  getActiveCamName = function() return camera end,
+  getActiveGlobalCameraName = function() return globalCamera end
+}
+extensions.beamngInjuryRepair = dofile('src/beamngInjuryRepair.lua')
+local overhead = 0
+extensions.crashSceneCommand = {
+  begin = function() return {} end,
+  finish = function() end,
+  snapshot = function(scene) return scene end,
+  openOverhead = function() overhead = overhead + 1 end
+}
+ems.setSettings({racingMode = false, autoGameMaster = true})
+for _, view in ipairs({'driver', 'occupant.frontRight', 'free'}) do
+  camera = view
+  globalCamera = view == 'free' and view or nil
+  ems.noticeImpact(vehicleId)
+  assert(current().crash and overhead == 0, 'Automatic overhead is only for exterior vehicle views')
+  ems.resetForVehicle(vehicleId)
+end
+camera, globalCamera = 'orbit', nil
+ems.noticeImpact(vehicleId)
+assert(current().crash and overhead == 1)
+ems.resetForVehicle(vehicleId)
+camera = 'driver'
+ems.openGameMaster()
+assert(overhead == 2, 'Manual Game Master remains available from the cockpit')
+ems.resetForVehicle(vehicleId)
 print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, reset, and controller ownership passed.')

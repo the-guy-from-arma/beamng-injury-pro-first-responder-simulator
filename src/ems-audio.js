@@ -141,10 +141,15 @@
 
       function stopDeathMonitor() {
         if (!deathAudio) return;
-        var sound = deathAudio.sound;
+        var current = deathAudio;
         deathAudio = null;
+        var sound = current.sound;
         sound.onended = sound.onplaying = sound.onerror = null;
         sound.pause();
+        if (current.native) {
+          clearTimeout(current.timer);
+          window.bngApi.engineLua('if extensions.beamngInjuryRepair then extensions.beamngInjuryRepair.stopFatalityTone() end');
+        }
       }
 
       function playDeathMonitor(preview) {
@@ -172,14 +177,37 @@
           if (preview) scope.$evalAsync(function () { emsAudio.previewStatus = 'The death tone could not play.'; });
         }
         sound.onerror = failed;
-        sound.play().catch(failed);
+        sound.play().catch(function (error) {
+          if (deathAudio !== current) return;
+          if (preview || !error || error.name !== 'NotAllowedError' || !window.bngApi || !window.bngApi.engineLua) {
+            failed();
+            return;
+          }
+          // Controller driving can trigger a fatality before CEF has a user gesture.
+          current.native = true;
+          var gain = Math.max(0, Math.min(1, (Number(emsAudio.deathVolume) || 0) / 100));
+          window.bngApi.engineLua('extensions.beamngInjuryRepair and extensions.beamngInjuryRepair.playFatalityTone(' + gain + ')',
+            function (played) {
+              if (deathAudio !== current) return;
+              if (played !== true) { failed(); return; }
+              deathMonitorPlayed = true;
+              current.timer = setTimeout(function () {
+                if (deathAudio === current) stopDeathMonitor();
+              }, 3500);
+            });
+        });
       }
+
+      scope.injuryFatalityVisible = function () {
+        return !!(scope.deathFadeActive && scope.injuryDriverView && scope.realisticMode &&
+          !scope.deathScreenDismissed && !scope.fullscreen && !scope.injuryReviewPaused &&
+          !scope.injuryReplayPlayback && !(scope.sceneCommand && scope.sceneCommand.mode) &&
+          scope.injuryEffectsInGame !== false);
+      };
 
       function updateDeathMonitor() {
         if (!scope.deathFadeActive) deathMonitorPlayed = false;
-        var visible = scope.deathFadeActive && scope.injuryDriverView && scope.realisticMode &&
-          !scope.deathScreenDismissed && !scope.fullscreen && !scope.injuryReviewPaused &&
-          scope.injuryEffectsInGame !== false;
+        var visible = scope.injuryFatalityVisible();
         if (visible && !deathMonitorPlayed && !deathAudio) {
           stopRingingTone();
           playDeathMonitor(false);
@@ -215,6 +243,5 @@
         if (emsAudioCurrent && !emsAudioAllowed(emsAudioCurrent.entry, true)) finishEmsAudio(emsAudioCurrent);
       });
       scope.$watch('injuryReviewPaused', function (paused) { if (paused) stopEmsAudio(); });
-      scope.$watchGroup(['deathFadeActive', 'deathScreenDismissed', 'injuryDriverView', 'realisticMode',
-        'fullscreen', 'injuryReviewPaused', 'injuryEffectsInGame'], updateDeathMonitor);
+      scope.$watchGroup(['deathFadeActive', scope.injuryFatalityVisible], updateDeathMonitor);
       scope.$on('$destroy', function () { stopEmsAudio(); stopDeathMonitor(); });
