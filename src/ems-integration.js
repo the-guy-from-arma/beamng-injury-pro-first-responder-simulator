@@ -1,11 +1,13 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
+      ems.uiVersion = '0.3.1';
       ems.theme = 'dark';
       try { ems.theme = localStorage.getItem('cipClinicalTheme') === 'light' ? 'light' : 'dark'; } catch (e) {}
-      scope.toggleEmsTheme = function () {
-        ems.theme = ems.theme === 'dark' ? 'light' : 'dark';
+      scope.setEmsTheme = function (theme) {
+        ems.theme = theme === 'light' ? 'light' : 'dark';
         try { localStorage.setItem('cipClinicalTheme', ems.theme); } catch (e) {}
       };
+      scope.toggleEmsTheme = function () { scope.setEmsTheme(ems.theme === 'dark' ? 'light' : 'dark'); };
       var careWorkspace = window.BeamNGCareWorkspace;
       var clinicalVisuals = window.BeamNGClinicalVisuals;
       ems.care = {tab:'patient',page:0,noteOpen:false};

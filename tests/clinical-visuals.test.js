@@ -36,3 +36,9 @@ test('clinical theme defaults dark, shares state and retains the player choice',
 });
 
 test('Lua empty-table payloads remain valid empty visual datasets',()=>{assert.equal(visual.body({assessed:true,findings:{}}).length,7);assert.equal(visual.plot({},'pulse',100,50).count,0);assert.equal(visual.vehicle({impacts:{events:{},zones:{}}}).marks.length,0);});
+
+test('explicit theme choices are idempotent even when local storage is unavailable',()=>{
+ const src=readFileSync(require.resolve('../src/ems-integration.js'),'utf8');const code=src.slice(src.indexOf("      ems.theme = 'dark';"),src.indexOf('      var careWorkspace ='));const scope={},ems={};
+ runInNewContext(code,{scope,ems,localStorage:{getItem(){throw Error('unavailable');},setItem(){throw Error('unavailable');}}});
+ assert.equal(ems.theme,'dark');scope.setEmsTheme('light');assert.equal(ems.theme,'light');scope.setEmsTheme('dark');scope.setEmsTheme('dark');assert.equal(ems.theme,'dark');
+});

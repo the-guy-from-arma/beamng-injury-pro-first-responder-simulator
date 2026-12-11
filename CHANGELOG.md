@@ -1,5 +1,13 @@
 # Releases
 
+## 0.3.1 — 2026-12-11
+
+- Prevent duplicate Angular app registration when BeamNG requests the companion script more than once. This avoids competing controller instances during UI loading.
+- Replace the theme toggle with explicit Dark and Light buttons on both the medical board and Crash History. Active theme is highlighted, saved locally and shared between boards.
+- Strengthen assessment scan motion, equipment feedback, active procedure cues and serious-injury emphasis. Add animated impact-zone focus, bearing transitions, evidence bars, retained trend drawing and cost allocation. Reduced-motion preferences remain supported.
+- Verify the visible board controller build, actual mouse-button switching in both directions, persistence after a clean UI reload, and duplicate execution of the installer-built script.
+
+
 ## 0.3.0 — 2026-12-11
 
 - Added a bounded workstation with animated assessment schematic, state-driven procedure dial, decision cues, panel transitions and equipment hover feedback. Assessment starts with one clear action; the body map is available on demand.

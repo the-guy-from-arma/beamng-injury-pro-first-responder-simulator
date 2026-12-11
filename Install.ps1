@@ -221,6 +221,7 @@ foreach ($name in $luaNames) {
 }
 
 $js = $source['app.js']
+
 $audio = @{}
 if ($RadioAudioFolder) {
     $voiceRoot = (Resolve-Path -LiteralPath $RadioAudioFolder).Path
@@ -536,7 +537,7 @@ $moduleCode = foreach ($file in $modules.Keys) {
     $browserModule = Replace-Once (Get-Asset $file) "if (typeof module !== 'undefined' && module.exports) module.exports = api;" ''
     Replace-Once $browserModule "else root.$api = api;" "injuryModules.$api = api;"
 }
-$js = "// $marker`n;(function () {`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
+$js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nif (window.__cipResponderUiRegistered) return;`nwindow.__cipResponderUiRegistered = true;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
 $modified = @{ 'app.js' = $js; 'app.html' = $html }
 foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
 if ($capture -and $capture.Contains('    preImpactVzMs = contactTelemetry.preImpactVz,') -and

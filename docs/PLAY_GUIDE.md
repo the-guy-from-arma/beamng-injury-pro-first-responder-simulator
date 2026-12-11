@@ -133,6 +133,8 @@ The monitor and your active procedure stay pinned on the right. Connect the moni
 
 Crash History opens on **Reconstruction**. Click a recorded crush zone or an impact pulse to inspect its measurements. The vehicle diagram is a schematic in vehicle coordinates, not an inferred world trajectory. **Patients** offers an archived injury map and retained vital trends; **Detailed evidence ledger** opens the full clinical fields. **Financials** visualizes recorded estimates with an itemized ledger available. Missing historical data is never filled with invented measurements.
 
-Both clinical boards include a shared **Light / Dark** theme switch. Dark is the default; the selected theme is saved locally and applies to both boards.
+Both clinical boards include a shared **Dark / Light** theme controls. Dark is the default; the selected theme is saved locally and applies to both boards.
 
 The workstation is bounded rather than stretched across a large display. The assessment schematic is a visual pending-examination indicator; it does not reveal unassessed injuries. Procedure animation and the dial follow actual task state. System reduced-motion preferences disable decorative animation.
+
+Use the separate **Dark** and **Light** buttons in either board’s header. The highlighted button is the current theme. Both boards update together and retain your choice after reloading.
