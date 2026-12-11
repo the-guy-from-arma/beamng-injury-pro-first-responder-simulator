@@ -1,18 +1,52 @@
-local M = {version = 7}
+local M = {version = 8}
 
 local legacyOrder = {police = 1, ems = 2, engine = 3, ladder = 4, tow = 5, coroner = 6}
+local patrolLights = '/vehicles/crownvic/info.json'
+local ambulanceParts = {
+  '/vehicles/van/type2ambu_van_roof_kemro.jbeam',
+  '/vehicles/van/ambuinterior_hseries_kemro.jbeam'
+}
 local configurations = {
   police = {model = 'bastion', config = 'police_v8_awd_A', length = 3.2, width = 1.3, height = 1.8},
   citySuv = {model = 'roamer', config = 'police', length = 3.5, width = 1.4, height = 2.25},
   countySuv = {model = 'roamer', config = 'sheriff', length = 3.5, width = 1.4, height = 2.25},
   durangoCity = {model = 'flanje_durango', config = 'Durango Pursuit', length = 3.5, width = 1.4, height = 2.25},
   durangoCounty = {model = 'flanje_durango', config = 'Flanje County Sheriff', length = 3.5, width = 1.4, height = 2.25},
+  belascoPatrol = {model = 'bastion', config = 'bcpolice', length = 3.2, width = 1.35, height = 2.1, requires = {patrolLights}},
+  belascoPatrolSuv = {model = 'roamer', config = 'bcpolice', length = 3.5, width = 1.4, height = 2.35, requires = {patrolLights}},
+  belascoSheriff = {model = 'roamer', config = 'bcsheriff', length = 3.5, width = 1.4, height = 2.35, requires = {patrolLights}},
+  highwayPatrol = {model = 'bastion', config = 'calhighway', length = 3.2, width = 1.35, height = 2.1, requires = {patrolLights}},
+  highwayPatrolSuv = {model = 'roamer', config = 'calhighway', length = 3.5, width = 1.4, height = 2.35, requires = {patrolLights}},
   ems = {model = 'van', config = 'ambulance', length = 3.8, width = 1.5, height = 3.0},
   ambulanceTruck = {model = 'pickup', config = 'd45_diesel_4wd_ambulance_A', length = 4.1, width = 1.55, height = 3.25},
+  belascoMedic = {model = 'van', config = 'bcgenmedtype2', length = 3.8, width = 1.55, height = 3.2, requires = ambulanceParts},
+  countyMedic = {model = 'van', config = 'bcemstype2', length = 3.8, width = 1.55, height = 3.2, requires = ambulanceParts},
+  countyBoxMedic = {model = 'van', config = 'bcems', length = 4.2, width = 1.65, height = 3.5},
   engine = {model = 'midtruck', config = '6x6_firetruck_diesel', length = 4.5, width = 1.6, height = 3.6},
+  belascoEngine = {model = 'mtlfiretruck', config = 'Belasco Fire Dept', length = 5.5, width = 1.65, height = 3.8},
+  firwoodEngine = {model = 'mtlfiretruck', config = 'Firwood Fire Dept', length = 5.5, width = 1.65, height = 3.8},
+  belascoRescue = {model = 'mtlfiretruck', config = 'bcfirerescue', length = 5.5, width = 1.65, height = 3.8,
+    requires = {'/vehicles/mtlfiretruck/info.json'}},
   ladder = {model = 'midtruck', config = '6x6_firetruck_petrol', length = 4.5, width = 1.6, height = 3.6},
   tow = {model = 'pickup', config = 'd45_diesel_rollback_M', length = 4.5, width = 1.55, height = 3.25},
   coroner = {model = 'van', config = 'h25_vanster', length = 3.6, width = 1.3, height = 2.65, plate = 'CORONER'}
+}
+local departmentFleet = {
+  ['County EMS'] = {ems = {'countyMedic', 'countyBoxMedic'}},
+  ['County Sheriff'] = {police = {'belascoSheriff', 'durangoCounty', 'countySuv'}},
+  ['County Fire'] = {engine = {'firwoodEngine'}},
+  ['State Patrol'] = {police = {'highwayPatrol', 'police'}}
+}
+local localFleet = {
+  police = {'belascoPatrol'},
+  ems = {'belascoMedic'},
+  engine = {'belascoEngine'}
+}
+local unitFleet = {
+  police3 = {'belascoPatrolSuv', 'durangoCity'},
+  rescue = {'belascoRescue', 'belascoEngine'},
+  countyEms2 = {'countyBoxMedic', 'countyMedic'},
+  statePolice2 = {'highwayPatrolSuv', 'highwayPatrol', 'police'}
 }
 local up = vec3(0, 0, 1)
 local minDistance, maxDistance, sceneRadius = 11, 72, 85
@@ -230,14 +264,26 @@ function M.retry(fleet, units, vehicle)
   fleet.spots = nil
 end
 
-local function spawnUnit(fleet, state, key, now)
-  local variant = state.vehicle
-  local upgrade = variant == 'citySuv' and 'durangoCity' or variant == 'countySuv' and 'durangoCounty' or nil
-  if upgrade and FS then
-    local candidate = configurations[upgrade]
-    if FS:fileExists(('vehicles/%s/%s.pc'):format(candidate.model, candidate.config)) then variant = upgrade end
+local function isInstalled(config)
+  if not FS or not FS:fileExists(('/vehicles/%s/%s.pc'):format(config.model, config.config)) then return false end
+  for _, path in ipairs(config.requires or {}) do
+    if not FS:fileExists(path) then return false end
   end
-  local config = configurations[variant] or configurations[state.role or key]
+  return true
+end
+
+local function configurationFor(state, key)
+  local role = state.role or key
+  local department = departmentFleet[state.department] or localFleet
+  for _, name in ipairs(unitFleet[key] or department[role] or {}) do
+    local candidate = configurations[name]
+    if isInstalled(candidate) then return candidate end
+  end
+  return configurations[state.vehicle] or configurations[role]
+end
+
+local function spawnUnit(fleet, state, key, now)
+  local config = configurationFor(state, key)
   local checked = 0
   fleet.blockers = {}
   for _, spot in ipairs(fleet.spots) do

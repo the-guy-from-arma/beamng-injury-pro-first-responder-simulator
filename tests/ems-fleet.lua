@@ -75,11 +75,12 @@ gameplay_traffic_trafficUtils={
   finalizeSpawnPoint=function(pos,heading) return pos,heading end
 }
 local count=10
-local models, plates={}, {}
+local models, plates, configs={}, {}, {}
 core_vehicles = {spawnNewVehicle=function(model,opt)
   count=count+1
   models[count]=model
   plates[count]=opt.licenseText
+  configs[count]=opt.config
   assert(opt.autoEnterVehicle==false and opt.safeSpawn and opt.centeredPosition)
   local distance = opt.pos:distance(subject.pos)
   assert(distance >= 11 and distance <= 72)
@@ -155,4 +156,45 @@ assert(models[fleet.vehicles.countyEms.id]=='van' and plates[fleet.vehicles.coun
 assert(units.countyEms.status=='responding')
 module.step(fleet, units, 46, false)
 assert(units.countyEms.status=='on_scene')
+module.finish(fleet)
+
+local installed = {
+  ['/vehicles/bastion/bcpolice.pc'] = true,
+  ['/vehicles/roamer/bcsheriff.pc'] = true,
+  ['/vehicles/bastion/calhighway.pc'] = true,
+  ['/vehicles/van/bcgenmedtype2.pc'] = true,
+  ['/vehicles/van/bcemstype2.pc'] = true,
+  ['/vehicles/van/bcems.pc'] = true,
+  ['/vehicles/mtlfiretruck/Belasco Fire Dept.pc'] = true,
+  ['/vehicles/mtlfiretruck/Firwood Fire Dept.pc'] = true
+}
+FS = {fileExists = function(_, path) return installed[path] end}
+fleet = module.begin(subject, 'pack-dependencies-missing')
+units = {police = {status='responding'}, ems = {status='responding'}}
+for time = 0, 3 do module.step(fleet, units, time, false) end
+assert(configs[fleet.vehicles.police.id] == 'police_v8_awd_A')
+assert(configs[fleet.vehicles.ems.id] == 'ambulance')
+module.finish(fleet)
+
+installed['/vehicles/crownvic/info.json'] = true
+installed['/vehicles/van/type2ambu_van_roof_kemro.jbeam'] = true
+installed['/vehicles/van/ambuinterior_hseries_kemro.jbeam'] = true
+fleet = module.begin(subject, 'department-fleet')
+units = {
+  police = {status='responding', role='police', order=1},
+  ems = {status='responding', role='ems', order=2},
+  engine = {status='responding', role='engine', order=3},
+  countyEngine = {status='responding', role='engine', department='County Fire', order=4},
+  countyPolice = {status='responding', role='police', department='County Sheriff', order=5},
+  statePolice = {status='responding', role='police', department='State Patrol', order=6},
+  countyEms = {status='responding', role='ems', department='County EMS', order=7},
+  countyEms2 = {status='responding', role='ems', department='County EMS', order=8}
+}
+for time = 0, 14 do module.step(fleet, units, time, false) end
+for key, config in pairs({
+  police='bcpolice', ems='bcgenmedtype2', engine='Belasco Fire Dept', countyEngine='Firwood Fire Dept',
+  countyPolice='bcsheriff', statePolice='calhighway', countyEms='bcemstype2', countyEms2='bcems'
+}) do
+  assert(units[key].status == 'on_scene' and configs[fleet.vehicles[key].id] == config, key)
+end
 module.finish(fleet)

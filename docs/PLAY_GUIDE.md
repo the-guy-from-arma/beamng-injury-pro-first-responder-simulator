@@ -38,7 +38,7 @@ Open **Dispatch Center** from the EMS panel in the driver view, the treatment he
 
 City EMS, City Police, and City Fire and Rescue provide the local response. County EMS, County Sheriff, County Fire, and State Patrol provide mutual aid with travel times of 45–80 simulated seconds before staging. Each dispatch group gets one en-route call and one arrival call.
 
-Additional medics can stage in the stock Gavril D45 ambulance. For selected SUV patrol units, Injury Pro uses supported Durango police and sheriff configurations when the matching local mod is present, with stock Roamers available as a fallback.
+Dispatch automatically matches installed vehicle packs to the responding department. The MTL Fire Truck provides the Belasco city engine and a Firwood mutual-aid engine. Belasco LEOA supplies the city police, county sheriff, state highway patrol, and city and county ambulance liveries. City and county Type II ambulances use the H-Series roof and interior upfits. Stock vehicles and the supported Durango configurations cover profiles without those packs. [MTL Fire Truck](https://www.beamng.com/threads/mtl-fire-truck-v0-16-8-10-2026.111152/), [Belasco LEOA Project and dependencies](https://www.beamng.com/resources/belasco-leoa-project.34099/), [Type II H-Series Ambulance](https://www.beamng.com/resources/type-ii-h-series-ambulance.17061/), [H-Series ambulance interior](https://www.beamng.com/resources/ambulance-interior-for-the-h-series.21797/)
 
 The first medic on scene handles player-directed care. Additional medics assess and treat different passengers while you work. The treatment window and Game Master show each AI medic’s current action. Completed care and hospital handoffs appear in the patient chart with the medic’s callsign.
 
