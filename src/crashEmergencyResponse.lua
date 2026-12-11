@@ -1,4 +1,4 @@
-local M = {version = 36, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 37, release = '0.2.0', dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -155,6 +155,26 @@ for order, unit in ipairs(units) do
   unitOrder[unit.key], unitLabels[unit.key] = order, unit.label
 end
 local actions = {
+  tourniquet = {time = 10, label = 'Tourniquet', steps = {
+    {at = 0, label = 'Inspect', text = 'Reviewing the patient and checking the treatment site.'},
+    {at = 2, label = 'Intervention', text = 'Choose the equipment and establish care.'},
+    {at = 8, label = 'Recheck', text = 'Rechecking fit, circulation and patient response.'}
+  }},
+  collar = {time = 10, label = 'Cervical collar', steps = {
+    {at = 0, label = 'Inspect', text = 'Reviewing the patient and checking the treatment site.'},
+    {at = 2, label = 'Intervention', text = 'Choose the equipment and establish care.'},
+    {at = 8, label = 'Recheck', text = 'Rechecking fit, circulation and patient response.'}
+  }},
+  iv = {time = 18, label = 'IV access', steps = {
+    {at = 0, label = 'Inspect', text = 'Reviewing the patient and checking the treatment site.'},
+    {at = 2, label = 'Intervention', text = 'Choose the equipment and establish care.'},
+    {at = 8, label = 'Recheck', text = 'Rechecking fit, circulation and patient response.'}
+  }},
+  recheck = {time = 10, label = 'Intervention reassessment', steps = {
+    {at = 0, label = 'Inspect', text = 'Reviewing the patient and checking the treatment site.'},
+    {at = 2, label = 'Intervention', text = 'Choose the equipment and establish care.'},
+    {at = 8, label = 'Recheck', text = 'Rechecking fit, circulation and patient response.'}
+  }},
   assess = {time = 5, label = 'Assessment', steps = {
     {at = 0, label = 'Responsiveness', text = 'Checking whether the occupant responds to voice.'},
     {at = 2, label = 'Breathing and pulse', text = 'Checking breathing effort and whether a pulse is present.'},
@@ -273,7 +293,7 @@ local function sceneClosureBlock()
 end
 
 local function emit()
-  local medicKey = firstOnScene('ems')
+  local medicKey = incident and incident.units.ems and incident.units.ems.status == 'on_scene' and 'ems' or nil
   local state = {active = incident ~= nil, settings = settings, clock = clock, atScene = medicKey ~= nil, unitRoster = units,
     medicKey = medicKey, policeKey = firstOnScene('police')}
   if incident then
@@ -371,8 +391,10 @@ local function updateRecords(seats)
     local label = seatLabels[data.key]
     if label then
       local record = incident.patients[data.key] or {key = data.key, label = label, state = 'awaiting_ems',
-        completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
+        careSeed = incident.id * 7919 + #data.key * 701, completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
       incident.patients[data.key] = record
+      record.neckRisk = data.neckRisk == true
+      record.age = tonumber(data.age)
       record.injured = data.injured == true
       record.unconscious = data.unconscious == true
       record.distress = data.distress == true
@@ -601,8 +623,13 @@ function M.startAction(value)
   if id == 'transport' and not patient.injured then return 'No hospital handoff is indicated by this assessment.' end
   if id == 'transport' and patient.arrest and not patient.lastResuscitation then return 'Attempt resuscitation before the handoff.' end
   local breathingUpgrade = id == 'breathing' and not patient.fieldCare.ventilation and (patient.failingBreathing or patient.arrest)
+  if id == 'recheck' then patient.completed.recheck = nil end
   if patient.completed[id] and not breathingUpgrade then return 'This action is already complete.' end
-  beginCare(patient, id, firstOnScene('ems'), data.interactive == true, false)
+  if not incident.units.ems or incident.units.ems.status ~= 'on_scene' then return 'Wait for Medic 1 to arrive. Other medics manage their own patients.' end
+  if id == 'tourniquet' and (not patient.external or not patient.bleedingLimb) then return 'A tourniquet requires an active limb wound.' end
+  if id == 'collar' and not patient.neckRisk then return 'No cervical injury risk identified on this assessment.' end
+  if id == 'iv' and not patient.injured then return 'No IV indication found in this simulation.' end
+  beginCare(patient, id, 'ems', data.interactive == true, false)
   emit()
   return true
 end
@@ -628,9 +655,10 @@ function M.chooseCare(value)
     local speaker, reply = care.assessmentReply(patient, choice.id)
     task.result = reply
     say(speaker == patient.label and speaker or task.medicName, reply, nil, speaker == patient.label and 'scene_patient_reply' or nil, task)
-  elseif task.id == 'bleeding' and (choice.id == 'pressure' or patient.bleedingLimb) then
+  elseif task.id == 'tourniquet' or task.id == 'collar' or task.id == 'iv' or
+      task.id == 'bleeding' and (choice.id == 'pressure' or patient.bleedingLimb) then
     task.contact = {elapsed = 0, duration = 3}
-    say(task.medicName, 'Maintain bleeding control while I secure the dressing.')
+    say(task.medicName, 'Maintain contact while completing ' .. task.label:lower() .. '.')
   else
     applyChoice(task, patient)
   end
@@ -777,7 +805,7 @@ local function automatedChoice(task, patient)
   local choice = ({
     bleeding = patient.bleedingLimb and 'limb_control' or 'pressure',
     breathing = (patient.failingBreathing or patient.arrest) and 'ventilation' or 'oxygen',
-    limb = 'splint',
+    limb = 'splint', tourniquet = 'injured_limb', collar = 'fit', iv = 'secure', recheck = 'review',
     transport = (patient.internal or patient.priority == 'Immediate') and 'trauma' or 'emergency'
   })[task.id]
   if not choice then return end
@@ -849,16 +877,21 @@ local function nextCare(patient)
   if not patient.assessed then return 'assess' end
   if patient.dead then return 'confirm' end
   if patient.arrest and not patient.lastResuscitation then return 'cpr' end
-  if patient.external and not patient.completed.bleeding then return 'bleeding' end
+  if patient.external and not patient.fieldCare.bleeding then
+    return patient.bleedingLimb and 'tourniquet' or 'bleeding'
+  end
+  if (patient.fieldCare.iv and not patient.fieldCare.iv.patent) or (patient.fieldCare.airwayPenalty or 0)>0 then return 'recheck' end
   if patient.distress and (not patient.completed.breathing or patient.failingBreathing and not patient.fieldCare.ventilation) then
     return 'breathing'
   end
+  if patient.neckRisk and not patient.completed.collar then return 'collar' end
+  if patient.critical and not patient.completed.iv and (patient.fieldCare.fluidMl or 0)<1000 then return 'iv' end
   if patient.limb and not patient.completed.limb then return 'limb' end
   if patient.injured then return 'transport' end
 end
 
 local function advanceMedics(dtSim)
-  local lead = firstOnScene('ems')
+  local lead = 'ems'
   local busy = {}
   if incident.task then
     local task = incident.task
@@ -973,7 +1006,10 @@ function M.onUpdate(dtReal, dtSim)
   end
   local elapsed = clock - incident.startedAt
   for _, patient in pairs(incident.patients) do
-    if patient.state ~= 'handed_off' then extensions.crashPatientCare.samplePressure(patient, elapsed) end
+    if patient.state ~= 'handed_off' then
+      extensions.crashMedicalInterventions.tick(patient, dtSim, extensions.crashPatientCare.append, elapsed)
+      extensions.crashPatientCare.samplePressure(patient, elapsed)
+    end
   end
   for _, spec in ipairs(units) do
     local unit = incident.units[spec.key]
@@ -1015,6 +1051,15 @@ function M.onUpdate(dtReal, dtSim)
   end
   advanceMedics(dtSim)
   if incident.coronerTask and clock >= incident.coronerTask.endsAt then finishCoronerCase() end
+  if incident.units.coroner and incident.units.coroner.status == 'on_scene' and not incident.coronerTask then
+    for key, patient in pairs(incident.patients) do
+      if patient.completed.confirm and patient.coroner and patient.coroner.state ~= 'received' then
+        M.coronerCase({incidentId=incident.id,key=key,action=patient.coroner.state=='documented' and 'receive' or 'document',
+          identification='pending',notes='Automated coroner examination based on medic documentation; identification remains pending verification.'})
+        break
+      end
+    end
+  end
   incident.rescueKey = firstOnScene('engine', 'ladder')
   incident.groundReady = incident.rescueKey or firstOnScene('police') or firstOnScene('ems')
   if incident.scene then extensions.crashSceneCommand.step(incident.scene, incident, vehicle, clock, say) end

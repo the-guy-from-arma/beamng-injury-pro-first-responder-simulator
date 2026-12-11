@@ -42,7 +42,7 @@ City EMS, City Police, and City Fire and Rescue provide the local response. Coun
 
 Dispatch automatically matches installed vehicle packs to the responding department. The MTL Fire Truck provides the Belasco city engine and a Firwood mutual-aid engine. Belasco LEOA supplies the city police, county sheriff, state highway patrol, and city and county ambulance liveries. City and county Type II ambulances use the H-Series roof and interior upfits. Stock vehicles and the supported Durango configurations cover profiles without those packs. [MTL Fire Truck](https://www.beamng.com/threads/mtl-fire-truck-v0-16-8-10-2026.111152/), [Belasco LEOA Project and dependencies](https://www.beamng.com/resources/belasco-leoa-project.34099/), [Type II H-Series Ambulance](https://www.beamng.com/resources/type-ii-h-series-ambulance.17061/), [H-Series ambulance interior](https://www.beamng.com/resources/ambulance-interior-for-the-h-series.21797/)
 
-The first medic on scene handles player-directed care. Additional medics assess and treat different passengers while you work. The treatment window and Game Master show each AI medic’s current action. Completed care and hospital handoffs appear in the patient chart with the medic’s callsign.
+Medic 1 always handles player-directed care. Supporting crews stay autonomous when they arrive before Medic 1. Additional medics assess and treat different passengers while you work. The treatment window and Game Master show each AI medic’s current action. Completed care and hospital handoffs appear in the patient chart with the medic’s callsign.
 
 Scene closure records **Impounded** for a driver fatality, **Towed for total loss** for an insurer write-off with a surviving driver, or **Reset on scene** otherwise. If a vehicle meets both recovery conditions, the archive records the impound and the insurance total loss. A flatbed stages for either impound or a write-off. Concluding any outcome resets the player vehicle in Freeroam.
 
@@ -105,3 +105,13 @@ Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover inju
 Run `luajit tests/ems-flow.lua` from the checkout to exercise the timed EMS workflow with simulated BeamNG events.
 
 See [credits and references](../CREDITS.md) for the upstream dependency and the procedural rendering references.
+
+## v0.2.0 field care
+
+Select Medic 1 or a patient to open care. Assess first, then choose **Tourniquet**, **Fit cervical collar**, **Establish IV**, or **Recheck wound / collar / IV** as indicated. Choose an approach and hold the treatment control when prompted. Recheck equipment when blood loss resumes, collar fit worsens breathing, or the IV site develops a complication. Failed interventions can be attempted again after reassessment.
+
+IV fluid is limited and supports modeled pressure; it does not replace blood cells or stop internal bleeding. Patients can deteriorate, arrest or die while any treatment or decision is in progress. Death interrupts the active procedure. The coroner automatically examines documented deaths and transfers custody once on scene.
+
+Select Ladder, Police, Engine or a supporting crew to read their automatically updated report. Police records connect driver identity and occupant profile with measured impacts and patient outcomes. Approach speed and change in velocity remain separate; unknown fault or witness evidence is not invented. Crew reports are saved in Crash History.
+
+This release uses simplified gameplay physiology and tuned complication probabilities, not validated clinical protocols. See CHANGELOG.md for scope and limits.

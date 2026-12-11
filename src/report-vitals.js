@@ -45,13 +45,15 @@
     var respiration = failing ? (fieldCare.ventilation ? 12 : 7) :
       clamp(baseResp + (distressed ? 10 : 0) + painLoad / 6 + loss * 16 + stressPulse / 5, 8, 44);
     var baselinePressure = age < 3 ? 90 : age < 6 ? 97 : age < 12 ? 104 : age < 17 ? 110 : 116;
-    var systolic = clamp(baselinePressure + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178, 36, 155);
+    var fluidSupport = Math.min(8, nonnegative(fieldCare.fluidMl) * .012) * clamp(loss / .2, 0, 1);
+    var systolic = clamp(baselinePressure + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178 + fluidSupport, 36, 155);
+    var airwayPenalty = nonnegative(fieldCare.airwayPenalty);
     return {
       pulse: pulse, respiration: respiration, stressPulse: stressPulse, bloodLossPulse: bloodLossPulse, painPulse: painLoad,
       breathingPulse: breathingPulse, perfusion: perfusion, flowScale: flowScale,
       systolic: Math.round(systolic), diastolic: Math.round(systolic * (.64 + .09 * Math.min(loss / .4, 1))),
-      oxygenTarget: failing ? (fieldCare.ventilation ? 88 : fieldCare.breathing ? 76 : fieldCare.oxygen ? 72 : 69) :
-        distressed ? (fieldCare.breathing ? 94 : 89) : 98,
+      oxygenTarget: (failing ? (fieldCare.ventilation ? 88 : fieldCare.breathing ? 76 : fieldCare.oxygen ? 72 : 69) :
+        distressed ? (fieldCare.breathing ? 94 : 89) : 98) - airwayPenalty,
       baselineMl: baselineMl, lostMl: lostMl, loss: loss, failing: failing, distressed: distressed,
       severeShock: severeShock, earlyShock: earlyShock, unresponsive: unresponsive
     };

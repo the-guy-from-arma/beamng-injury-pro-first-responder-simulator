@@ -1,4 +1,4 @@
-      var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
+var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
       var emsAudioPath = '/ui/modules/apps/CrashInjuryPro/audio/dispatch/';
       var emsAudioSaved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsAudioKey, {}) || {};
       var recordingsEnabled = emsAudioSaved.thunderLink;
@@ -17,6 +17,7 @@
       delete emsAudio.blueLine;
       delete emsAudio.hasBlueLine;
       var emsAudioQueue = [];
+      var fatalityRadioIncidents = new Set();
       var emsAudioCurrent = null;
       var deathAudio = null;
       var deathMonitorPlayed = false;
@@ -87,13 +88,23 @@
         var useThunderLink = emsAudio.hasThunderLink && emsAudio.thunderLink;
         var main = useThunderLink && thunderLinkCalls[message.clip];
         if (!useThunderLink && emsAudio.hasSceneVoice && emsAudio.sceneVoice) main = message.voice;
+        // These statuses share one incident-wide recording, even with multiple patients/units.
+        var fatality = /^(doa|deceased|assessed_fatality|confirmed_death)$/.test(message.clip);
+        var fatalityKey = String(message.incidentId);
+        if (fatality && fatalityRadioIncidents.has(fatalityKey)) return;
         var caption = unit && unit[2] === 'scene' ? message.speaker + ' · ' + message.text : message.text;
         if (alert) emsAudioQueue.push({ clip: 'ems_dispatch_tones', incidentId: message.incidentId });
         if (emsAudio.voice && main && emsAudioQueue.length < 18) {
           emsAudioQueue.push({
             clip: main, caption: caption, incidentId: message.incidentId, voice: true,
-            unit: !message.wave && unit && unit[1], status: unit && (unit[2] === 'scene' ? 'on_scene' : 'responding'), task: message.task
+            unit: !message.wave && unit && unit[1], status: unit && (unit[2] === 'scene' ? 'on_scene' : 'responding'), task: fatality ? null : message.task
           });
+        }
+        if (fatality && emsAudio.voice && main && emsAudioQueue.some(function (entry) {
+          return entry.voice && entry.incidentId === message.incidentId && entry.clip === main;
+        })) {
+          fatalityRadioIncidents.add(fatalityKey);
+          if (fatalityRadioIncidents.size > 64) fatalityRadioIncidents.delete(fatalityRadioIncidents.values().next().value);
         }
         nextEmsAudio();
       }

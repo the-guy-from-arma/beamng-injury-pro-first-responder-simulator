@@ -2024,3 +2024,88 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   .injury-command-desk .injury-command-header { flex-wrap: wrap; }
   .injury-command-desk .injury-dispatch-summary { align-items: start; }
 }
+
+/* Game Master: world-first layout based on the Reforger editor workflow. */
+.cip-portal-root > .injury-command-scene {
+  --ems-accent: #e5ad50; --ems-line: #ffffff25; --ems-text: #f0f1ec; --ems-muted: #bac1bd;
+  inset: 0; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; pointer-events: none; animation: none;
+  font: 13px/1.4 'Arial Narrow', Arial, sans-serif;
+}
+.injury-command-scene .injury-command-active { display: contents; }
+.injury-command-scene .injury-command-header {
+  position: absolute; inset: 0 0 auto; height: 44px; padding: 0 14px; box-sizing: border-box;
+  background: #111d20ee; border-top: 2px solid #ec8d43; pointer-events: auto;
+}
+.injury-command-scene .injury-command-header .injury-brand-mark,
+.injury-command-scene .injury-command-header p,
+.injury-command-scene .injury-scene-unit-summary { display: none; }
+.injury-command-scene .injury-command-header > div { flex: 1; }
+.injury-command-scene .injury-command-title { font-size: 17px; }
+.injury-command-scene .injury-command-views {
+  position: absolute; top: 5px; left: 30%; margin: 0; pointer-events: auto;
+}
+.injury-command-scene .injury-ems-button { border-radius: 0; background: #182226b8; border-color: #ffffff25; min-height: 30px; }
+.injury-command-scene .injury-ems-button:hover,
+.injury-command-scene .injury-ems-button[aria-pressed="true"],
+.injury-command-scene .injury-entity-card[aria-pressed="true"] { background: #b68a43; color: white; border-color: #e5ad50; }
+.injury-command-scene .injury-command-columns { display: contents; }
+.injury-command-scene .injury-command-controls {
+  position: absolute; right: 20px; bottom: 40px; width: 300px; max-height: 33vh; overflow: auto;
+  background: #152025df; padding: 12px; box-sizing: border-box; pointer-events: auto;
+}
+.injury-command-scene .injury-command-controls h3 { color: #e5ad50; margin: 0 0 8px; }
+.injury-command-scene .injury-command-placement {
+  position: absolute; left: 20px; top: 70px; width: 290px; padding: 12px; background: #152025e8; pointer-events: auto;
+}
+.injury-command-scene .injury-command-active > .injury-command-keys {
+  position: absolute; bottom: 0; left: 0; right: 0; margin: 0; padding: 8px 20px; background: #111d20dd;
+  text-align: center; font-size: 12px; pointer-events: none;
+}
+.injury-command-scene .injury-command-active > .injury-command-keys b { color: #e5ad50; }
+.gm-scenario-panel { position: absolute; left: 20px; bottom: 40px; width: 260px; padding: 14px; box-sizing: border-box; background: #152025df; pointer-events: auto; }
+.gm-scenario-panel header, .gm-quick-entities header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-scenario-panel p { margin: 8px 0; color: #bec7c4; }
+.gm-scenario-panel time { color: #e5ad50; }
+.gm-scenario-panel button { margin-top: 5px; }
+.gm-quick-entities { position: absolute; bottom: 40px; left: 300px; right: 340px; max-width: 850px; margin: auto; pointer-events: auto; }
+.gm-quick-entities header { background: #152025c9; padding: 4px 8px; }
+.gm-quick-cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin-top: 6px; }
+.injury-command-scene .injury-entity-card { border-radius: 0; padding: 0; gap: 0; background: #111a1de8; border: 1px solid transparent; }
+.injury-command-scene .injury-entity-card b { padding: 6px 8px; font-size: 12px; }
+.injury-command-scene .injury-entity-thumbnail { border-radius: 0; height: clamp(45px,9vh,100px); background: #445158dd; }
+.injury-command-scene .injury-command-radio { position: absolute; top: 55px; left: 20px; max-width: min(500px,65vw); background: #152025c9; border: 0; pointer-events: none; }
+.injury-command-scene > .injury-command-error { position: absolute; left: 30%; right: 30%; top: 55px; pointer-events: auto; }
+.injury-command-scene .injury-scene-reset-prompt { position: absolute; top: 55px; right: 20px; background: #152025f5; padding: 18px; pointer-events: auto; }
+.injury-command-scene .gm-full-browser {
+  position: absolute; inset: 44px 0 0; margin: 0; padding: 4vh 25% 30px 6vw; box-sizing: border-box;
+  background: #17232ce8; backdrop-filter: blur(12px); border: 0; pointer-events: auto; display: flex; flex-direction: column;
+}
+.gm-full-browser .injury-entity-browser-header { margin: 0 25px 20px 0; }
+.gm-full-browser .injury-entity-browser-header h3 { font-size: clamp(23px,3vw,36px); }
+.gm-browser-tabs { display: flex; border-bottom: 2px solid #e5ad50; margin-right: 25px; padding-bottom: 2px; }
+.gm-browser-tabs button { flex: 1; }
+.injury-command-scene .gm-full-browser .injury-entity-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 18px; overflow: auto; padding: 22px 25px 20px 0; align-content: start; }
+.injury-command-scene .gm-full-browser .injury-entity-thumbnail { height: clamp(85px,16vh,190px); }
+.gm-full-browser .injury-entity-card small { padding: 0 8px 8px; }
+.gm-browser-filters { position: absolute; top: 0; bottom: 0; right: 0; width: 23%; padding: 4vh 24px; box-sizing: border-box; background: #101314f2; overflow: auto; }
+.gm-browser-filters h3 { font-size: 28px; margin: 0 0 25px; }
+.gm-browser-filters h4 { font-size: 19px; margin: 25px 0 12px; }
+.gm-browser-filters label { display: block; }
+.gm-browser-filters input { width: 100%; box-sizing: border-box; padding: 10px; margin-top: 8px; border: 0; background: #303333; color: white; font: inherit; }
+.gm-browser-filters .injury-ems-button { display: block; width: 100%; text-align: left; margin: 7px 0; }
+.gm-browser-open .injury-command-views { visibility: hidden; }
+.gm-hud-hidden > *, .gm-hud-hidden .injury-command-active > * { visibility: hidden; }
+@media(max-width:1100px) {
+  .gm-quick-entities { left: 240px; right: 280px; }
+  .gm-scenario-panel { width: 205px; }
+  .injury-command-scene .injury-command-controls { width: 250px; }
+  .injury-command-scene .injury-command-views { left: 20%; }
+  .injury-command-scene .gm-full-browser .injury-entity-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .gm-quick-cards { gap: 3px; }
+}
+@media(max-height:650px) { .gm-scenario-panel { font-size: 11px; padding: 8px; } .gm-scenario-panel p { margin: 4px 0; } .injury-command-scene .injury-command-controls { max-height: 30vh; } }
+
+.injury-command-scene .injury-ems-button.is-primary { color: #fff; background: #806035; }
+.injury-command-scene .injury-command-views .injury-ems-button { white-space: nowrap; min-width: 74px; }
+body.cip-gm-active :is(.ui-app-host, .bngApp, .app-infobar-wrapper) { visibility: hidden !important; }

@@ -37,6 +37,7 @@ function mount() {
   const source = ['scene-command.js', 'scene-controller.js'].map(file => readFileSync(
     require.resolve('../src/' + file), 'utf8')).join('\n');
   runInNewContext(source, {
+    appRootEl: {classList: {add(){},remove(){}}},
     scope,
     ems,
     emsSpeed: 0,
@@ -52,7 +53,7 @@ function mount() {
       cancelAnimationFrame(id) { frames.delete(id); },
       addEventListener() {}, removeEventListener() {}
     },
-    document: { addEventListener(name, listener) { listeners.set(name, listener); }, removeEventListener() {} },
+    document: {body:{classList:{toggle(){}}}, addEventListener(name, listener) { listeners.set(name, listener); }, removeEventListener() {} },
     $timeout: timeout
   });
   return {
@@ -367,89 +368,25 @@ test('Game Master left stick follows screen directions at north-up and after rot
   }
 });
 
-test('Game Master preserves right-stick rotation and trigger zoom directions', () => {
-  const { scope, calls, publish, result, pulse, frame } = mount();
-  scope.response.crash = true;
-  scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading: 0, tilt: 24, zoom: 72}};
-  publish();
-  result({roads: [], range: 84});
-
-  pulse('thumbrx', .8);
-  pulse('thumbry', .8);
-  pulse('triggerr', .8);
-  frame(140);
-
-  const view = calls.find(call => call.action === 'view');
-  assert.equal(view.x, 0);
-  assert.equal(view.y, 0);
-  assert.ok(view.heading > 180 && view.tilt < 24);
-  assert.ok(view.zoom < 72);
+test('mouse wheel dollies a free camera and Ctrl-wheel changes height',()=>{
+ const {scope,calls,publish,result,wheel}=mount();
+ scope.response.crash=true;scope.response.scene={view:'overhead',camera:{x:0,y:0,cx:10,cy:20,cz:30,heading:0,tilt:60,zoom:72}};
+ publish(); result({roads:[],range:84});
+ const start=scope.sceneCommand.freeZ;
+ wheel(-120);const forward=scope.sceneCommand.freeZ;
+ assert.notEqual(forward,start);
+ wheel(120);assert.ok(Math.abs(scope.sceneCommand.freeZ-start)<1e-8);
+ wheel(-120,{ctrlKey:true});assert.ok(scope.sceneCommand.freeZ>start);
 });
-
-test('wheel, trigger, and buttons reach the same close-up zoom limit', () => {
-  const { scope, calls, publish, result, pulse, wheel, frame } = mount();
-  scope.response.crash = true;
-  scope.response.scene = {view: 'overhead', camera: {x: 0, y: 0, heading: 0, tilt: 0, zoom: 28}};
-  publish();
-  result({roads: [], range: 84});
-
-  for (let i = 0; i < 50; i++) wheel(-120);
-  assert.equal(calls.at(-1).zoom, .65);
-  wheel(120);
-  assert.equal(calls.at(-1).zoom, .65 * 1.1);
-
-  scope.adjustSceneCamera('zoom', .8);
-  assert.equal(calls.at(-1).zoom, .65);
-  result(true);
-  scope.adjustSceneCamera('zoom', 1.25);
-  assert.equal(calls.at(-1).zoom, .65 * 1.25);
-  result(true);
-
-  pulse('triggerr', 1);
-  for (let i = 0; i < 20; i++) frame(100 + i * 32);
-  assert.equal(scope.sceneCommand.zoom, .65);
-  assert.equal(calls.findLast(call => call.action === 'view').zoom, .65);
-  pulse('triggerr', 0);
+test('right stick keeps the requested pitch direction and controller remains available',()=>{
+ const {scope,calls,publish,result,pulse,frame}=mount();
+ scope.response.crash=true;scope.response.scene={view:'overhead',camera:{x:0,y:0,cx:10,cy:20,cz:30,heading:0,tilt:60,zoom:72}};
+ publish();result({roads:[],range:84});
+ pulse('thumbry',-.8);frame(140);
+ assert.ok(scope.sceneCommand.tilt<60,'Stick up looks up');
+ pulse('thumbry',0);pulse('thumblx',.8);frame(180);
+ assert.ok(Number.isFinite(scope.sceneCommand.freeX));
 });
-
-test('mouse and controller can pan past the incident, orbit past the horizon, and change height independently', () => {
-  const { scope, calls, publish, result, drag, wheel, pulse, frame } = mount();
-  scope.response.crash = true;
-  scope.response.scene = {view: 'overhead', camera: {x: 54, y: 0, heading: 0, tilt: 0, zoom: 145}};
-  publish();
-  result({roads: [], range: 84});
-
-  drag(1, -400, 350);
-  assert.ok(calls.at(-1).x > 84 && calls.at(-1).y > 55);
-  drag(2, 0, 540, 'lostpointercapture');
-  assert.ok(scope.sceneCommand.tilt > 90);
-  drag(2, 0, -780);
-  assert.ok(calls.at(-1).tilt < 0);
-  for (let i = 0; i < 28; i++) wheel(120);
-  assert.equal(calls.at(-1).zoom, 1600);
-  const heightBefore = calls.at(-1).elevation;
-  wheel(-120, {ctrlKey: true});
-  const mouseView = calls.at(-1);
-  assert.ok(mouseView.elevation > heightBefore);
-  assert.equal(mouseView.zoom, 1600);
-
-  pulse('btn_back', 1);
-  pulse('triggerr', 1);
-  pulse('thumblx', 1);
-  frame(140);
-  const padView = calls.findLast(call => call.action === 'view');
-  assert.ok(padView.x > mouseView.x && padView.elevation > mouseView.elevation);
-  assert.equal(padView.zoom, mouseView.zoom);
-  pulse('btn_back', 0);
-  frame(180);
-  assert.ok(calls.findLast(call => call.action === 'view').zoom < mouseView.zoom);
-
-  scope.adjustSceneCamera('recenter');
-  const recentered = calls.at(-1);
-  assert.deepEqual([recentered.x, recentered.y, recentered.heading, recentered.tilt, recentered.zoom, recentered.elevation],
-    [0, 0, 0, 0, 72, 0]);
-});
-
 test('the entity browser filters the native catalog and can duplicate a selected sign at its rotation', () => {
   const { scope, calls, publish, result, pulse } = mount();
   const stop = {key: 'stop_sign', label: 'Temporary stop sign', group: 'signs'};

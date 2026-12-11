@@ -1,4 +1,4 @@
-local M = {}
+local M = {version = 2, dependencies = {'crashMedicalInterventions'}}
 
 local function option(id, label)
   return {id = id, label = label}
@@ -66,6 +66,8 @@ function M.resuscitationResult(patient, cpr)
 end
 
 function M.prompt(action, patient)
+  local intervention = extensions.crashMedicalInterventions.prompt(action, patient)
+  if intervention then return intervention end
   if action == 'assess' then
     if patient.dead or patient.unconscious then
       return {title = 'Primary survey', question = 'Choose how to document the patient who is unable to answer.', step = 2,
@@ -110,6 +112,9 @@ end
 
 function M.apply(action, choice, patient)
   local care = patient.fieldCare
+  if action == 'tourniquet' or action == 'collar' or action == 'iv' or action == 'recheck' then
+    return extensions.crashMedicalInterventions.apply(action, choice, patient)
+  end
   if action == 'bleeding' then
     if choice == 'limb_control' and not patient.bleedingLimb then
       return false, 'The active wound is outside a limb. Change the bleeding control plan.'

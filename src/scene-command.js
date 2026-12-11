@@ -1,5 +1,5 @@
       var command = scope.sceneCommand = {
-        mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, elevation: 0, angle: 0, kind: 'cone', tool: 'grab',
+        mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, elevation: 0, flightSpeed: 20, angle: 0, kind: 'cone', tool: 'grab',
         kinds: [{ key: 'cone', label: 'Cone' }, { key: 'barrier', label: 'Roadblock' }, { key: 'flare', label: 'Flare' }],
         catalog: [], catalogGroup: 'all', catalogQuery: '', catalogPage: 0,
         sceneTools: 'traffic', arrivedCount: 0, enRouteCount: 0,
@@ -65,11 +65,13 @@
       function commandMode(mode) {
         if (command.mode !== mode && scope.cancelEmsSceneReset) scope.cancelEmsSceneReset();
         if (command.mode === 'scene' && mode !== 'scene') {
+          if (sceneGesture) sceneGesture.cancelled = true;
           sceneGesture = null;
           command.catalogOpen = false;
           worldPreview(null);
         }
         command.mode = mode;
+        document.body.classList.toggle('cip-gm-active', mode === 'scene' && !command.gameMenu);
         command.error = '';
         appRootEl.classList.toggle('injury-command-open', !!mode);
         if (mode) {
@@ -201,7 +203,8 @@
 
       function viewParameters(view) {
         return {view: view, x: command.panX || 0, y: command.panY || 0,
-          zoom: command.zoom, heading: command.heading, tilt: command.tilt, elevation: command.elevation};
+          zoom: command.zoom, heading: command.heading, tilt: command.tilt, elevation: command.elevation,
+          free: view === 'overhead', cx: command.freeX, cy: command.freeY, cz: command.freeZ};
       }
 
       function scaleSceneZoom(factor) {
@@ -210,11 +213,23 @@
         return command.zoom !== previous;
       }
 
+      function moveFreeCamera(right, forward, vertical) {
+        if (!scope.response.scene || scope.response.scene.view !== 'overhead' || !isFinite(command.freeX)) return false;
+        var radians = command.heading * Math.PI / 180;
+        command.freeX += right * Math.cos(radians) - forward * Math.sin(radians);
+        command.freeY += right * Math.sin(radians) + forward * Math.cos(radians);
+        command.freeZ += vertical;
+        var camera = scope.response.scene.camera;
+        if (camera && isFinite(camera.minCz)) command.freeZ = Math.max(command.freeZ, camera.minCz);
+        return true;
+      }
+
       function tiltSceneCamera(degrees) {
         command.tilt = Math.max(-sceneTiltMax, Math.min(sceneTiltMax, command.tilt + degrees));
       }
 
       function raiseSceneCamera(steps) {
+        if (moveFreeCamera(0, 0, steps * Math.max(.6, command.flightSpeed * .1))) return true;
         var previous = command.elevation;
         command.elevation = Math.max(0, Math.min(sceneElevationMax, previous + steps * Math.max(.6, command.zoom * .09)));
         return command.elevation !== previous;
@@ -283,6 +298,7 @@
       scope.adjustSceneCamera = function (control, amount) {
         if (command.pending || !scope.response.scene) return;
         if (control === 'recenter') {
+          command.freeX = 0; command.freeY = 0; command.freeZ = 72;
           command.panX = 0;
           command.panY = 0;
           command.heading = 0;
@@ -290,6 +306,7 @@
           command.zoom = scope.response.scene.view === 'ground' ? 8 : 72;
           command.tilt = scope.response.scene.view === 'ground' ? 78 : 0;
         } else if (control === 'center') {
+          command.freeX = command.x; command.freeY = command.y;
           command.panX = command.x;
           command.panY = command.y;
         } else if (control === 'zoom') scaleSceneZoom(amount);
@@ -396,13 +413,93 @@
           viewParameters(scope.response.scene.view)));
       }
 
+      function dollySceneCamera(amount) {
+        var tilt = command.tilt * Math.PI / 180;
+        return moveFreeCamera(0, amount * Math.sin(tilt), -amount * Math.cos(tilt));
+      }
+
+      function turnSceneLeftGesture(gesture) {
+        if (!gesture.moved || gesture.latestX == null) return;
+        command.heading = (command.heading - (gesture.latestX - gesture.x) * .3) % 360;
+        tiltSceneCamera(-(gesture.latestY - gesture.y) * .23);
+        gesture.x = gesture.latestX;
+        gesture.y = gesture.latestY;
+        sceneCameraMove();
+      }
+
+      function finishSceneLeft(gesture, point) {
+        if (gesture.cancelled || gesture.finished || command.mode !== 'scene') return;
+        if (gesture.picking) { gesture.drop = point; return; }
+        gesture.finished = true;
+        if (gesture.item) {
+          if (gesture.moved) commitDrag(gesture, point);
+        } else if (!gesture.moved && gesture.placeKind) {
+          commandEngine('drop', Object.assign({kind: gesture.placeKind, angle: command.angle}, point), function () {
+            worldPreview(point);
+          });
+        }
+      }
+
       function cancelSceneGesture() {
         if (!sceneGesture) return;
+        sceneGesture.cancelled = true;
         sceneGesture = null;
         worldPreview(null);
       }
 
+      var nativeMouseState = null, nativeMouseLiveUntil = 0, lastWorldDomAt = 0;
+      var rawMouse = {sx: .5, sy: .5, left: false, middle: false, right: false};
+      var nativeMouseModifiers = {}, rawMouseStarted = false;
+      function handleNativeMouse(event, data) {
+        if (data && !data.raw && !data.reset) {
+          nativeMouseModifiers = {shift: data.shift, ctrl: data.ctrl, alt: data.alt};
+          if (!rawMouseStarted) { rawMouse.sx = data.sx; rawMouse.sy = data.sy; }
+          if (!data.wheel) return;
+          data = Object.assign({}, rawMouse, nativeMouseModifiers, {wheel: data.wheel});
+        }
+        if (!data || data.reset || command.mode !== 'scene' || command.gameMenu || ems.open || ems.historyOpen ||
+            scope.fullscreen || scope.responseSettingsOpen || ems.resetPrompt || command.catalogOpen) {
+          nativeMouseState = null;
+          if (sceneGesture && sceneGesture.nativeBridge) cancelSceneGesture();
+          return;
+        }
+        nativeMouseLiveUntil = Date.now() + 120;
+        var previous = nativeMouseState;
+        nativeMouseState = data;
+        if (!previous) previous = {sx: data.sx, sy: data.sy, left: false, right: false, middle: false};
+        var world = portalRoot.querySelector('.injury-gm-world');
+        if (!world || !world.getClientRects().length) return;
+        var x = data.sx * window.innerWidth, y = data.sy * window.innerHeight;
+        var hit = document.elementFromPoint(x, y);
+        var overWorld = hit && hit.closest && hit.closest('.injury-gm-world') === world;
+        if (!overWorld && !sceneGesture) { worldPreview(null); return; }
+        if (Date.now() - lastWorldDomAt < 70) return;
+        function send(type, button, deltaY) {
+          sceneWorldEvent({type: type, target: world, pointerId: 77124, clientX: x, clientY: y,
+            button: button, deltaY: deltaY || 0, shiftKey: data.shift, ctrlKey: data.ctrl, altKey: data.alt,
+            nativeBridge: true, preventDefault: function () {}});
+        }
+        [['left', 0], ['middle', 1], ['right', 2]].forEach(function (entry) {
+          if (data[entry[0]] && !previous[entry[0]]) send('pointerdown', entry[1]);
+        });
+        if (data.sx !== previous.sx || data.sy !== previous.sy) send('pointermove', 0);
+        [['left', 0], ['middle', 1], ['right', 2]].forEach(function (entry) {
+          if (!data[entry[0]] && previous[entry[0]]) send('pointerup', entry[1]);
+        });
+        if (data.wheel) send('wheel', 0, -data.wheel * 120);
+      }
+      scope.$on('CrashSceneNativeMouse', handleNativeMouse);
+      scope.$watch(function () { return command.mode + ':' + command.gameMenu; }, function () {
+        nativeMouseState = null;
+        rawMouse.left = rawMouse.middle = rawMouse.right = false;
+        rawMouseStarted = false;
+      });
+
       function sceneWorldEvent(event) {
+        if (!event.nativeBridge && event.isTrusted) {
+          if (Date.now() < nativeMouseLiveUntil) return;
+          lastWorldDomAt = Date.now();
+        }
         if (event.type === 'lostpointercapture') {
           if (sceneGesture && event.pointerId === sceneGesture.id) cancelSceneGesture();
           return;
@@ -418,61 +515,72 @@
             command.padCarrying = false;
           });
           var gesture = sceneGesture = {id: event.pointerId, button: event.button, x: event.clientX, y: event.clientY,
-            item: null, moved: false};
+            item: null, moved: false, nativeBridge: event.nativeBridge, placeKind: command.tool === 'place' ? command.kind : null};
           event.preventDefault();
           if (target.setPointerCapture) {
             try { target.setPointerCapture(event.pointerId); } catch (error) {
               if (error.name !== 'NotFoundError') throw error;
             }
           }
-          if (event.button === 0 && command.tool === 'grab') {
+          if (event.button === 0) {
             gesture.picking = true;
             scope.$applyAsync(function () {
-              commandEngine('pick', point, function (item) {
+              commandEngine('pick', Object.assign({optional: true}, point), function (item) {
                 gesture.picking = false;
-                gesture.item = item.id;
-                command.kind = item.kind;
-                command.item = item.id;
-                command.angle = item.angle;
-                if (gesture.drop) commitDrag(gesture, gesture.drop);
+                if (gesture.cancelled || command.mode !== 'scene') return;
+                gesture.item = item.id || null;
+                if (item.id) {
+                  command.tool = 'grab';
+                  command.kind = item.kind;
+                  command.item = item.id;
+                  command.angle = item.angle;
+                  worldPreview(null);
+                } else {
+                  if (!gesture.placeKind) command.item = null;
+                  turnSceneLeftGesture(gesture);
+                }
+                if (gesture.drop) finishSceneLeft(gesture, gesture.drop);
               });
             });
           }
         } else if (event.type === 'pointermove') {
           var active = sceneGesture;
           if (active && event.pointerId !== active.id) return;
-          if (active && active.button !== 0) {
+          if (active) { active.latestX = event.clientX; active.latestY = event.clientY; }
+          if (active && active.button === 0 && Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) active.moved = true;
+          var turningLeft = active && active.button === 0 && active.moved && !active.picking && !active.item;
+          if (active && (active.button !== 0 || turningLeft)) {
             var dx = event.clientX - active.x, dy = event.clientY - active.y;
-            if (active.button === 2 && !event.shiftKey) {
+            if (dx || dy) active.moved = true;
+            if ((active.button === 2 || turningLeft) && !event.shiftKey) {
               command.heading = (command.heading - dx * .3) % 360;
-              tiltSceneCamera(dy * .23);
+              tiltSceneCamera(-dy * .23);
             } else {
               var radians = command.heading * Math.PI / 180, scale = Math.max(2, command.zoom) / target.clientHeight;
-              command.panX += (dy * Math.sin(radians) - dx * Math.cos(radians)) * scale;
-              command.panY += (dy * Math.cos(radians) + dx * Math.sin(radians)) * scale;
+              if (!moveFreeCamera(-dx * scale, dy * scale, 0)) {
+                command.panX += (dy * Math.sin(radians) - dx * Math.cos(radians)) * scale;
+                command.panY += (dy * Math.cos(radians) + dx * Math.sin(radians)) * scale;
+              }
             }
             active.x = event.clientX; active.y = event.clientY;
           } else if (active && Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) active.moved = true;
           var now = Date.now();
           if (now - lastWorldUpdate < 48) return;
           lastWorldUpdate = now;
-          if (active && active.button !== 0) sceneCameraMove();
+          if (active && (active.button !== 0 || turningLeft)) sceneCameraMove();
           else if (!command.catalogOpen && (command.tool === 'place' || active && active.item)) worldPreview(point);
           scope.$applyAsync(refreshCommandMap);
         } else if (event.type === 'pointerup' || event.type === 'pointercancel') {
           var finished = sceneGesture;
           if (!finished || event.pointerId !== finished.id) return;
           sceneGesture = null;
-          if (event.type === 'pointercancel') { worldPreview(null); return; }
-          if (finished.button !== 0) { sceneCameraMove(); return; }
-          if (command.tool === 'place') {
-            scope.$applyAsync(function () {
-              commandEngine('drop', Object.assign({kind: command.kind, angle: command.angle}, point));
-            });
-          } else if (finished.moved) {
-            if (finished.picking) finished.drop = point;
-            else if (finished.item) scope.$applyAsync(function () { commitDrag(finished, point); });
+          if (event.type === 'pointercancel') { finished.cancelled = true; worldPreview(null); return; }
+          if (finished.button !== 0) {
+            if (finished.button === 2 && !finished.moved) scope.$applyAsync(scope.cancelScenePlacement);
+            else sceneCameraMove();
+            return;
           }
+          scope.$applyAsync(function () { finishSceneLeft(finished, point); });
         } else if (event.type === 'wheel') {
           event.preventDefault();
           if (!event.deltaY) return;
@@ -483,6 +591,10 @@
             if (command.item && !sceneGesture) {
               scope.$applyAsync(function () { commandEngine('rotate', {item: command.item, angle: command.angle}); });
             } else worldPreview(point);
+          } else if (event.altKey) {
+            command.flightSpeed = Math.max(1, Math.min(200, command.flightSpeed * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
+          } else if (scope.response.scene.view === 'overhead') {
+            if (dollySceneCamera((event.deltaY < 0 ? 1 : -1) * Math.max(1, command.flightSpeed * .4))) sceneCameraMove();
           } else if (scaleSceneZoom(event.deltaY > 0 ? 1.1 : 1 / 1.1)) sceneCameraMove();
           scope.$applyAsync();
         } else if (event.type === 'pointerout' && !sceneGesture) worldPreview(null);
@@ -641,10 +753,15 @@
           command.catalogPage = 0;
           command.dispatchLogOpen = false;
           releaseCommandRequest();
+          command.freeX = command.freeY = command.freeZ = undefined;
           command.panX = command.panY = 0;
           command.heading = command.tilt = command.elevation = 0;
           command.zoom = 72;
           command.x = command.y = 0;
+        }
+        var incomingCamera = data.scene && data.scene.camera;
+        if (incomingCamera && incomingCamera.free && !isFinite(command.freeX)) {
+          command.freeX = incomingCamera.cx; command.freeY = incomingCamera.cy; command.freeZ = incomingCamera.cz;
         }
         var view = data.scene && data.scene.view;
         if (view !== command.sceneView) {
@@ -668,6 +785,7 @@
             command.panX = camera.x; command.panY = camera.y;
             command.heading = camera.heading; command.tilt = camera.tilt; command.zoom = camera.zoom;
             command.elevation = camera.elevation || 0;
+            command.freeX = camera.cx; command.freeY = camera.cy; command.freeZ = camera.cz;
           }
           commandMode('scene');
           loadCommandMap();
@@ -679,6 +797,19 @@
         if (active && command.mode) commandMode('');
       });
       function commandEscape(event) {
+        var inScene = command.mode === 'scene' && !command.gameMenu && !ems.open && !ems.historyOpen && !scope.fullscreen &&
+          !scope.responseSettingsOpen && !ems.resetPrompt && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+        var key = String(event.key || '').toLowerCase();
+        if (inScene && !event.repeat && (key === 'tab' || key === 'i' || key === 'v' || key === 'f')) {
+          event.preventDefault();
+          scope.$applyAsync(function () {
+            if (key === 'tab') scope.toggleSceneCatalog();
+            else if (key === 'i') command.hudHidden = !command.hudHidden;
+            else if (key === 'v') scope.openDispatchDesk();
+            else scope.adjustSceneCamera('recenter');
+          });
+          return;
+        }
         var canEdit = command.mode === 'scene' && !command.gameMenu && !command.catalogOpen && !ems.open &&
           !scope.fullscreen && !ems.historyOpen && !scope.responseSettingsOpen &&
           scope.injuryEffectsInGame !== false && !/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
@@ -686,12 +817,13 @@
           event.preventDefault();
           scope.$evalAsync(scope.removeSceneEquipment);
         }
-        if (canEdit && (event.key === 'q' || event.key === 'e')) {
+        if (canEdit && (event.key === '[' || event.key === ']')) {
           event.preventDefault();
           scope.$applyAsync(function () {
-            scope.rotateSceneSelection(event.key === 'q' ? -15 : 15);
+            scope.rotateSceneSelection(event.key === '[' ? -15 : 15);
           });
         }
+        if (canEdit && flightKey(event, true)) return;
         if (event.key === 'Escape' && command.mode && !command.gameMenu && !ems.open && !scope.fullscreen && !ems.historyOpen && !scope.responseSettingsOpen &&
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
@@ -701,6 +833,47 @@
           });
         }
       }
+      var flightKeys = {}, flightFrame = null, flightTime = null;
+      function clearFlightInput() {
+        flightKeys = {}; flightTime = null;
+        if (flightFrame != null) window.cancelAnimationFrame(flightFrame);
+        flightFrame = null;
+      }
+      function flightKey(event, down) {
+        var key = String(event.key || '').toLowerCase();
+        if (!/^(w|a|s|d|q|z|shift)$/.test(key) || !padInWorld()) return false;
+        flightKeys[key] = down;
+        event.preventDefault();
+        if (down && flightFrame == null) flightFrame = window.requestAnimationFrame(flightCameraFrame);
+        return true;
+      }
+      function flightKeyUp(event) { flightKey(event, false); }
+      function flightCameraFrame(timestamp) {
+        flightFrame = null;
+        if (!padInWorld() || !Object.keys(flightKeys).some(function (key) { return key !== 'shift' && flightKeys[key]; })) {
+          flightTime = null; return;
+        }
+        var dt = flightTime == null ? 1 / 60 : Math.min(.065, (timestamp - flightTime) / 1000);
+        if (flightTime != null && timestamp - flightTime < 30) {
+          flightFrame = window.requestAnimationFrame(flightCameraFrame); return;
+        }
+        flightTime = timestamp;
+        var right = Number(!!flightKeys.d) - Number(!!flightKeys.a);
+        var forward = Number(!!flightKeys.w) - Number(!!flightKeys.s);
+        var vertical = Number(!!flightKeys.q) - Number(!!flightKeys.z);
+        var length = Math.hypot(right, forward, vertical) || 1;
+        var step = command.flightSpeed * (flightKeys.shift ? 3 : 1) * dt / length;
+        if (moveFreeCamera(right * step, forward * step, vertical * step)) sceneCameraMove();
+        flightFrame = window.requestAnimationFrame(flightCameraFrame);
+      }
+      document.addEventListener('keyup', flightKeyUp);
+      window.addEventListener('blur', clearFlightInput);
+      scope.$watch(padInWorld, clearFlightInput);
+      scope.$on('$destroy', function () {
+        clearFlightInput();
+        document.removeEventListener('keyup', flightKeyUp);
+        window.removeEventListener('blur', clearFlightInput);
+      });
       var worldEvents = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'pointerout', 'wheel', 'contextmenu'];
       worldEvents.forEach(function (name) { document.addEventListener(name, sceneWorldEvent, {passive: false}); });
       document.addEventListener('keydown', commandEscape);
@@ -713,4 +886,5 @@
         clearDispatchRequest();
         if (commandCanvasFrame) window.cancelAnimationFrame(commandCanvasFrame);
         appRootEl.classList.remove('injury-command-open');
+        if (!staleInstance()) document.body.classList.remove('cip-gm-active');
       });

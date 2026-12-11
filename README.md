@@ -2,6 +2,8 @@
 
 # Injury Pro & First Responder Simulator
 
+Current release: **v0.2.0**. Interactive equipment, autonomous supporting crews, and evidence-based incident narratives. [Changes](CHANGELOG.md)
+
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 
 [Download](https://github.com/the-guy-from-arma/beamng-injury-pro-first-responder-simulator/releases/latest) · [Install](#install-on-windows) · [Play guide](docs/PLAY_GUIDE.md) · [Report an issue](https://github.com/the-guy-from-arma/beamng-injury-pro-first-responder-simulator/issues/new)
@@ -13,7 +15,7 @@ A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash int
 | **Occupants and cockpit effects** | Select a seat, add or remove passengers, and drag independent age and weight sliders. Set restraints and see seated adult passengers on supported vehicles. Check occupant conditions from the mini menu. Control cockpit blackout, corner splatter, tinnitus, and fatality effects. |
 | **Dispatch Center and Game Master** | Page police, medic, and fire crews. Work overhead with keyboard and mouse or an Xbox controller. Place, move, rotate, and duplicate traffic cones, flares, barriers, and signs. Clear nearby traffic and stabilize a vehicle for simulated or physical door extrication, depending on vehicle support. |
 | **Live patient care** | Assess occupants, connect the monitor, cycle the blood-pressure cuff, and record vitals. Treat bleeding and breathing problems or stabilize limb injuries. Run timed CPR and assign assisted ventilation when a patient arrests. Track whether circulation returns, record field notes, and hand off to a receiving hospital. |
-| **Police, coroner, and recovery** | Record scene observations and traffic citations against generated identities. Document deaths, stage a coroner van, and complete examination and custody records. Request a flatbed for a total loss and conclude the scene to recover the player vehicle. |
+| **Police, coroner, and recovery** | Read automated scene reports and recorder-based police narratives tied to generated driver identities. Document deaths as Medic 1 and dispatch a coroner team for automated examination and custody transfer. Request a flatbed for a total loss and conclude the scene to recover the player vehicle. |
 | **Crash reconstruction and replay** | Step through impact pulses, direction, speed change, and measured deformation. Inspect the vehicle’s JBeam structure and review supported captures in BeamNG’s native replay player with camera, seek, speed, and frame controls. |
 | **Crash History and costs** | Reopen local incident records with vehicle and occupant details, treatment charts, coroner cases, and replay links. Compare simulated medical, collision, labor, insurance, and total-loss estimates. |
 | **ThunderLink Radio** | Play matching dispatch, turnout, arrival, and fatality recordings from your local callout audio folder. Read scene radio captions and adjust injury sounds and visual effects in game. [ThunderLink Radio guide](radio/README.md) |

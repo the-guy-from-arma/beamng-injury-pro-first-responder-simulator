@@ -4,109 +4,18 @@
               <button type="button" class="injury-ems-button" ng-click="ems.unit = null">Patient care</button>
             </header>
             <section class="injury-ems-assessment" ng-if="ems.unit === 'coroner'">
-              <h4>Death investigation and transfer</h4>
-              <p ng-if="response.units.coroner.status === 'locked'">A medic must assess and document a death before the coroner can be requested.</p>
-              <button type="button" class="injury-ems-button is-primary" ng-if="response.units.coroner.status === 'available'"
-                ng-disabled="ems.pending" ng-click="emsRequestCoroner()">Request Coroner 1</button>
-              <p ng-if="response.units.coroner.status === 'on_scene' && !ems.coronerRoster.length">No deceased patients have been reported.</p>
-              <article class="injury-ems-coroner-case" ng-repeat="patient in ems.coronerRoster track by patient.key">
-                <h5>{{ patient.label }} <span ng-if="patient.coroner.reference">{{ patient.coroner.reference }}</span></h5>
-                <p ng-if="!patient.completed.confirm">Awaiting medic documentation.</p>
-                <p ng-if="patient.completed.confirm">Medic documentation logged at {{ emsTime(patient.coroner.documentedAt) }}.</p>
-                <div ng-if="patient.coroner.state === 'awaiting_coroner' && response.units.coroner.status === 'on_scene'">
-                  <label class="injury-ems-form-field">Scene observations <textarea ng-model="ems.coronerNotes[patient.key]" maxlength="600" rows="2"></textarea></label>
-                  <fieldset class="injury-ems-choices">
-                    <legend>Identification status</legend>
-                    <button type="button" class="injury-ems-button" ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('document', patient.key, 'verified')">Verified in scene records</button>
-                    <button type="button" class="injury-ems-button" ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('document', patient.key, 'pending')">Identification pending</button>
-                  </fieldset>
-                </div>
-                <p ng-if="patient.coroner.reference">{{ patient.coroner.identification }} · Examined at {{ emsTime(patient.coroner.examinedAt) }}.</p>
-                <p ng-if="patient.coroner.notes">{{ patient.coroner.notes }}</p>
-                <button type="button" class="injury-ems-button is-primary" ng-if="patient.coroner.state === 'documented'"
-                  ng-disabled="response.coronerTask || ems.pending" ng-click="emsCoronerCase('receive', patient.key)">Transfer to coroner custody</button>
-                <p ng-if="patient.coroner.state === 'received'">Custody confirmed at {{ emsTime(patient.coroner.receivedAt) }}.</p>
-              </article>
-              <p role="status" ng-if="response.coronerTask"><b>{{ response.coronerTask.label }}</b> · {{ response.patients[response.coronerTask.key].label }}
-                · {{ emsTime(response.coronerTask.endsAt - response.clock) }} remaining</p>
+              <h4>Automated coroner team</h4>
+              <p>Medic 1 documents the outcome. Once dispatched and on scene, the coroner completes examination and custody transfer.</p>
+              <button class="injury-ems-button" ng-if="response.units.coroner.status === 'available'" ng-click="emsRequestCoroner()">Request coroner</button>
+              <p ng-repeat="patient in ems.coronerRoster">{{ patient.label }} · {{ patient.coroner.state }} · {{ patient.coroner.reference }}</p>
+              <p ng-if="response.coronerTask">{{ response.coronerTask.label }} · {{ response.patients[response.coronerTask.key].label }}</p>
             </section>
             <p ng-if="ems.unit !== 'coroner' && response.units[ems.unit].status !== 'on_scene'" class="injury-ems-muted">Scene assessment opens when this unit arrives.</p>
-            <div ng-if="ems.unit !== 'coroner'" ng-show="response.units[ems.unit].status === 'on_scene'">
-              <section class="injury-ems-assessment">
-                <h4>Scene assessment</h4>
-                <fieldset class="injury-ems-choices" ng-repeat="question in ems.unitQuestions[emsUnitRole(ems.unit)] track by question[0]">
-                  <legend>{{ question[1] }}</legend>
-                  <button type="button" class="injury-ems-button" ng-repeat="answer in question[2] track by answer"
-                          ng-attr-aria-pressed="{{ ems.unitForms[ems.unit].answers[question[0]] === answer }}"
-                          ng-click="emsChooseObservation(question[0], answer)">{{ answer }}</button>
-                </fieldset>
-                <label class="injury-ems-form-field">Field notes
-                  <textarea ng-model="ems.unitForms[ems.unit].notes" ng-change="ems.unitForms[ems.unit].dirty = true" maxlength="800" rows="2"></textarea>
-                </label>
-                <button type="button" class="injury-ems-button" ng-click="emsSaveUnitAssessment()">Log assessment</button>
-                <p role="status" ng-if="ems.unitForms[ems.unit].dirty">Unsaved observations</p>
-                <p role="status" ng-if="ems.unitForms[ems.unit].saved && !ems.unitForms[ems.unit].dirty">Assessment logged at {{ emsTime(ems.unitForms[ems.unit].saved.time) }}.</p>
-                <ul class="injury-ems-completed" ng-if="ems.unitForms[ems.unit].saved">
-                  <li ng-repeat="question in ems.unitQuestions[emsUnitRole(ems.unit)] track by question[0]" ng-if="ems.unitForms[ems.unit].saved.answers[question[0]]">{{ ems.unitForms[ems.unit].saved.answers[question[0]] }}</li>
-                </ul>
-              </section>
-              <section class="injury-ems-assessment" ng-if="emsUnitRole(ems.unit) === 'police'">
-                <div class="injury-ems-section-heading"><h3>Police records</h3><span>CAD</span></div>
-                <fieldset class="injury-ems-choices injury-ems-identities">
-                  <legend>Scene occupants</legend>
-                  <button type="button" class="injury-ems-button" ng-repeat="entry in ems.identities track by entry.key"
-                          ng-attr-aria-pressed="{{ ems.citation.subject.key === entry.key }}"
-                          ng-click="emsCitationSubject(entry)"><small>{{ entry.label }}</small><b>{{ entry.person.name }}</b></button>
-                </fieldset>
-                <p class="injury-ems-record-id" ng-if="ems.citation.subject">
-                  <span>Subject ID <b>{{ ems.citation.subject.person.id }}</b></span>
-                  <span>Born <b>{{ ems.citation.subject.person.birthDate }}</b></span>
-                </p>
-                <div class="injury-ems-form-grid">
-                  <label class="injury-ems-form-field">Subject name <input ng-model="ems.citation.driver" ng-change="ems.citation.subject = null" maxlength="60" placeholder="Enter scene subject"></label>
-                  <label class="injury-ems-form-field">Vehicle or plate <input ng-model="ems.citation.vehicle" maxlength="80" placeholder="Optional"></label>
-                </div>
-                <fieldset class="injury-ems-choices">
-                  <legend>Violation category</legend>
-                  <button type="button" class="injury-ems-button" ng-repeat="category in ems.violationCategories track by category"
-                          ng-attr-aria-pressed="{{ ems.citation.category === category }}" ng-click="emsCitationCategory(category)">{{ category }}</button>
-                </fieldset>
-                <label class="injury-ems-form-field">Filter {{ ems.citation.category }} <input ng-model="ems.citation.query" maxlength="80" placeholder="Filter violations"></label>
-                <fieldset class="injury-ems-choices injury-ems-violations">
-                  <legend>{{ ems.citation.category }} violations</legend>
-                  <div class="injury-ems-violation-list">
-                    <button type="button" class="injury-ems-button" ng-repeat="entry in ems.citationCatalog[ems.citation.category] | filter:emsCitationMatches track by entry[0]"
-                            ng-attr-aria-pressed="{{ ems.citation.offense === entry[0] }}" ng-click="emsCitationViolation(entry)">
-                      <span>{{ entry[0] }}</span><small>{{ entry[1] ? entry[1] + ' cr' : '0 cr' }}</small>
-                    </button>
-                  </div>
-                </fieldset>
-                <label class="injury-ems-form-field" ng-if="ems.citation.offense === 'Custom violation'">Violation description <input ng-model="ems.citation.custom" maxlength="100"></label>
-                <fieldset class="injury-ems-choices">
-                  <legend>Evidence source</legend>
-                  <button type="button" class="injury-ems-button" ng-repeat="source in ems.evidenceSources track by source"
-                          ng-attr-aria-pressed="{{ ems.citation.source === source }}"
-                          ng-click="ems.citation.source = ems.citation.source === source ? '' : source">{{ source }}</button>
-                </fieldset>
-                <label class="injury-ems-form-field">Evidence notes <input ng-model="ems.citation.evidence" maxlength="240" placeholder="Describe the observed conduct"></label>
-                <div class="injury-ems-form-grid">
-                  <label class="injury-ems-form-field">Fine (game credits) <input type="number" min="0" max="1000000" ng-model="ems.citation.amount"></label>
-                  <button type="button" class="injury-ems-button" ng-disabled="!emsCanAddCitation()" ng-click="emsCitationAdd()">Add citation item</button>
-                </div>
-                <ul class="injury-ems-citation-items" ng-if="ems.citation.items.length">
-                  <li ng-repeat="item in ems.citation.items track by $index"><div><b>{{ item.offense }}</b><p>{{ item.evidence }}</p></div><span>{{ item.amount }} cr</span><button type="button" class="injury-ems-button" ng-click="ems.citation.items.splice($index, 1)">Remove</button></li>
-                </ul>
-                <div class="injury-ems-actions"><div><button type="button" class="injury-ems-button is-primary" ng-disabled="!ems.citation.driver || !ems.citation.items.length" ng-click="emsIssueCitation()">Issue citation</button><span>{{ emsCitationTotal(ems.citation.items) }} cr total</span></div></div>
-                <p role="status" ng-if="ems.lastCitation">Issued {{ ems.lastCitation.id }} for {{ ems.lastCitation.driver }}.</p>
-                <details class="injury-ems-citation-history" ng-if="ems.citations.length">
-                  <summary>Citation history</summary>
-                  <label class="injury-ems-form-field">Find a record <input ng-model="ems.citationSearch" placeholder="Name, vehicle, or citation number"></label>
-                  <div ng-repeat="record in ems.citations | filter:ems.citationSearch | limitTo:12 track by record.id">
-                    <b>{{ record.driver }}</b> · {{ record.vehicle || 'Vehicle unlisted' }} · {{ record.total }} cr
-                    <p>{{ record.id }} · {{ record.location }} · {{ record.issuedAt | date:'short' }}</p>
-                    <p ng-repeat="item in record.items track by $index">{{ item.offense }} · {{ item.evidence }}</p>
-                  </div>
-                </details>
-              </section>
-            </div>
+            <section class="injury-ems-assessment" ng-if="ems.unit !== 'coroner' && response.units[ems.unit].status === 'on_scene'">
+              <h4>{{ ems.unitForms[ems.unit].saved.title || 'Automated crew report' }}</h4>
+              <p>Supporting crew · automated. Your assigned role is Medic 1.</p>
+              <p ng-repeat="(key, answer) in ems.unitForms[ems.unit].saved.answers">{{ answer }}</p>
+              <p>{{ ems.unitForms[ems.unit].saved.notes }}</p>
+              <p>Updated {{ emsTime(ems.unitForms[ems.unit].saved.time) }}</p>
+            </section>
           </section>

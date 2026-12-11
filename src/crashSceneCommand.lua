@@ -1,9 +1,8 @@
-local M = {version = 9}
+local M = {version = 12, dependencies = {'crashSceneMouse'}}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local minZoom, maxZoom, maxElevation, maxTilt = .65, 1600, 1600, 180
 local cameraFov = 57
-local equipmentLimit = 24
 local catalog = {
   {key = 'cone', label = 'Traffic cone', group = 'markers', model = 'cones', config = 'small_orange_white_single', radius = .45, speed = 8},
   {key = 'tall_cone', label = 'Tall cone', group = 'markers', model = 'cones', config = 'large_orange_double', radius = .65, speed = 8},
@@ -38,9 +37,17 @@ local function groundAt(point)
   if distance and distance < 24 then return point + up * (8 - distance) end
 end
 
-local function groundOffset(scene, x, y)
-  if type(x) ~= 'number' or type(y) ~= 'number' or math.abs(x) > mapRange or math.abs(y) > mapRange then return end
-  return groundAt(scene.origin + vec3(x, y, 0))
+local function validCoordinate(value)
+  return type(value) == 'number' and value == value and math.abs(value) < math.huge
+end
+
+local function groundOffset(scene, x, y, z)
+  if not validCoordinate(x) or not validCoordinate(y) or (z ~= nil and not validCoordinate(z)) then return end
+  if z ~= nil then return scene.origin + vec3(x, y, z) end
+  local start = scene.origin + vec3(x, y, 10000)
+  local distance = castRayStatic(start, -up, 50000)
+  if distance and distance < 50000 then return start - up * distance end
+  return scene.origin + vec3(x, y, 0)
 end
 
 local function stopCamera(scene, restore)
@@ -90,6 +97,14 @@ local function setCamera(scene, vehicle, data)
   local forward = -direction * sine - up * cosine
   local cameraUp = -direction * cosine + up * sine
   local pos = target - forward * distance
+  -- Free flight uses an independent camera position: looking never orbits the wreck.
+  local free = data.free == true and not groundView
+  if free then
+    local previous = scene.pose and scene.pose.free and scene.pose
+    pos = scene.origin + vec3(finite(data.cx, previous and previous.cx or pos.x - scene.origin.x),
+      finite(data.cy, previous and previous.cy or pos.y - scene.origin.y),
+      finite(data.cz, previous and previous.cz or pos.z - scene.origin.z))
+  end
   local ground = terrainHeight(pos)
   if ground then pos.z = math.max(pos.z, ground + .3) end
   local clearance = castRayStatic(pos + up * .32, -up, .62)
@@ -104,12 +119,14 @@ local function setCamera(scene, vehicle, data)
   end
   scene.view = data.view
   scene.pose = {pos = pos, forward = forward, right = right, up = right:cross(forward),
-    x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance, elevation = elevation}
+    x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance, elevation = elevation,
+    free = free, cx = pos.x - scene.origin.x, cy = pos.y - scene.origin.y, cz = pos.z - scene.origin.z,
+    minCz = ground and ground + .3 - scene.origin.z or nil}
   return true
 end
 
 function M.openOverhead(scene, vehicle)
-  return setCamera(scene, vehicle, {view = 'overhead'})
+  return setCamera(scene, vehicle, {view = 'overhead', free = true, tilt = 60, zoom = 50})
 end
 
 local function roadAt(point)
@@ -120,22 +137,6 @@ local function roadAt(point)
   direction.z = 0
   if direction:length() < .5 then return end
   return direction:normalized()
-end
-
-local function hasClearance(scene, pos, radius, ignore)
-  for _, vehicle in ipairs(getAllVehicles()) do
-    if vehicle:getActive() and vehicle:getId() ~= ignore then
-      local box = vehicle:getWorldBox()
-      local center = box:getCenter()
-      local extents = box:getExtents() * .5
-      if math.abs(pos.z - center.z) < extents.z + 2 and math.abs(pos.x - center.x) < extents.x + radius and
-          math.abs(pos.y - center.y) < extents.y + radius then return false end
-    end
-  end
-  for _, prop in pairs(scene.props) do
-    if prop.objectId ~= ignore and pos:distance(prop.pos) < radius + equipment[prop.kind].radius then return false end
-  end
-  return true
 end
 
 local function propObject(scene, prop)
@@ -164,19 +165,24 @@ local function flareAt(position)
   return flare
 end
 
-local function worldPoint(scene, data)
+local function viewRay(scene, data)
   local camera, sx, sy = scene.pose, data.sx, data.sy
-  if not camera or type(sx) ~= 'number' or type(sy) ~= 'number' or sx < 0 or sx > 1 or sy < 0 or sy > 1 then return end
+  if not camera or not validCoordinate(sx) or not validCoordinate(sy) or sx < 0 or sx > 1 or sy < 0 or sy > 1 then return end
   local aspect = math.max(.5, math.min(5, tonumber(data.aspect) or 1.78))
   local spread = math.tan(math.rad(cameraFov) / 2)
   local ray = (camera.forward + camera.right * ((sx * 2 - 1) * spread * aspect) +
     camera.up * ((1 - sy * 2) * spread)):normalized()
-  local reach = math.max(240, camera.zoom + camera.elevation + mapRange * 3)
+  return ray
+end
+
+local function worldPoint(scene, data)
+  local camera, ray = scene.pose, viewRay(scene, data)
+  if not ray then return end
+  local reach = 50000
   local distance = castRayStatic(camera.pos, ray, reach)
-  if not distance or distance >= reach then return end
-  local pos = camera.pos + ray * distance
-  local offset = pos - scene.origin
-  if math.abs(offset.x) <= mapRange and math.abs(offset.y) <= mapRange and math.abs(offset.z) < 18 then return pos end
+  if distance and distance < reach then return camera.pos + ray * distance end
+  -- Sky and open space remain valid placement targets at the current working depth.
+  return camera.pos + ray * math.max(1, camera.zoom or 50)
 end
 
 local function placementHeading(kind, pos, angle)
@@ -187,33 +193,46 @@ local function placementHeading(kind, pos, angle)
     base.y * math.cos(angle) + base.x * math.sin(angle), 0), along
 end
 
+local function exactObjectPose(object, pos, heading, surface)
+  local tangent = heading - surface * heading:dot(surface)
+  if tangent:length() < .001 then tangent = surface:cross(vec3(1, 0, 0)) end
+  if tangent:length() < .001 then tangent = surface:cross(vec3(0, 1, 0)) end
+  local rotation = quat(0, 0, 1, 0) * quatFromDir(tangent:normalized(), surface)
+  local reference = vec3(pos)
+  local bounds = object.initialNodePosBB
+  if bounds then
+    local bottom = bounds:getCenter()
+    bottom.z = bounds.minExtents.z
+    reference = pos + rotation * (object:getInitialNodePosition(object:getRefNodeId()) - bottom)
+  end
+  object:setPosRot(reference.x, reference.y, reference.z, rotation.x, rotation.y, rotation.z, rotation.w)
+end
+
 local function place(scene, data, pos)
   local old = data.item and scene.props[data.item]
   if data.item and not old then return 'That item is no longer on scene.' end
   local kind = old and old.kind or data.kind
   local spec = equipment[kind]
   if not spec then return 'Choose an item from the equipment catalog.' end
-  if not old and tableSize(scene.props) >= equipmentLimit then return 'The scene equipment limit has been reached.' end
-  pos = pos or groundOffset(scene, data.x, data.y)
-  if not pos then return 'Choose nearby ground inside the command map.' end
+  pos = pos or groundOffset(scene, data.x, data.y, data.z)
+  if not pos then return 'Choose a placement position.' end
   local surface = map.surfaceNormal(pos, 1)
-  if surface.z < .7 then return 'Choose a flatter spot for scene equipment.' end
-  if not hasClearance(scene, pos, spec.radius, old and old.objectId) then return 'That spot is occupied. Pick another position.' end
   local angle = (tonumber(data.angle) or 0) % 360
   local heading, along = placementHeading(kind, pos, math.rad(angle))
   local object = old and propObject(scene, old)
   if object and kind == 'flare' then
     object:setPosition(pos + up * .18)
   elseif object then
-    if spawn.safeTeleport(object, pos, quatFromDir(heading, surface), nil, nil, false, true, true) == false then
-      return 'BeamNG could not move the equipment to that position.'
-    end
+    exactObjectPose(object, pos, heading, surface)
   elseif kind == 'flare' then
     object = flareAt(pos)
   else
     object = core_vehicles.spawnNewVehicle(spec.model, {config = spec.config, pos = pos, rot = quatFromDir(heading, surface),
-      centeredPosition = true, autoEnterVehicle = false, safeSpawn = true, removeWhenNoPositionFound = true})
-    if object then object.playerUsable = false end
+      centeredPosition = false, autoEnterVehicle = false, safeSpawn = false, removeWhenNoPositionFound = false})
+    if object then
+      object.playerUsable = false
+      exactObjectPose(object, pos, heading, surface)
+    end
   end
   if not object then return 'BeamNG could not place the equipment here.' end
   object:setDynDataFieldbyName(field, 0, scene.tag)
@@ -224,19 +243,40 @@ local function place(scene, data, pos)
   return true
 end
 
+local function objectRayHit(object, origin, ray)
+  local box = object:getWorldBox()
+  local near, far = 0, 50000
+  local wall = castRayStatic(origin, ray, far)
+  if wall and wall < far then far = wall + .2 end
+  for _, axis in ipairs({'x', 'y', 'z'}) do
+    local minimum, maximum = box.minExtents[axis] - .08, box.maxExtents[axis] + .08
+    if math.abs(ray[axis]) < .000001 then
+      if origin[axis] < minimum or origin[axis] > maximum then return end
+    else
+      local a, b = (minimum - origin[axis]) / ray[axis], (maximum - origin[axis]) / ray[axis]
+      if a > b then a, b = b, a end
+      near, far = math.max(near, a), math.min(far, b)
+      if near > far then return end
+    end
+  end
+  return near
+end
+
 local function pick(scene, data)
   local pos = worldPoint(scene, data)
-  if not pos then return 'Point at equipment inside the incident area.' end
+  if not pos then return data.optional and {id = false} or 'Point at placed equipment.' end
   local closest, distance
   for _, prop in pairs(scene.props) do
     local object = propObject(scene, prop)
     local point = object and object:getPosition()
-    local gap = point and math.sqrt((pos.x - point.x)^2 + (pos.y - point.y)^2)
-    if gap and gap <= equipment[prop.kind].radius + 1.4 and (not distance or gap < distance) then
+    local ray = data.optional and viewRay(scene, data)
+    local gap = point and (ray and objectRayHit(object, scene.pose.pos, ray) or
+      not data.optional and math.sqrt((pos.x - point.x)^2 + (pos.y - point.y)^2))
+    if gap and (data.optional or gap <= equipment[prop.kind].radius + 1.4) and (not distance or gap < distance) then
       closest, distance = prop, gap
     end
   end
-  if not closest then return 'Point at placed equipment to grab it.' end
+  if not closest then return data.optional and {id = false} or 'Point at placed equipment to grab it.' end
   return {id = closest.id, kind = closest.kind, angle = closest.angle}
 end
 
@@ -247,14 +287,14 @@ local function preview(scene, data)
   scene.preview = nil
   if pos then
     local heading = placementHeading(kind, pos, math.rad(tonumber(data.angle) or 0))
-    local valid = map.surfaceNormal(pos, 1).z >= .7 and hasClearance(scene, pos, equipment[kind].radius, prop and prop.objectId)
+    local valid = true
     scene.preview = {pos = pos + up * .12, heading = heading, radius = equipment[kind].radius, valid = valid}
   end
   return true
 end
 
 local function cameraMap(scene, vehicle)
-  local data = {roads = {}, catalog = {}, capacity = equipmentLimit, range = mapRange, x = vehicle:getPosition().x - scene.origin.x,
+  local data = {roads = {}, catalog = {}, range = mapRange, x = vehicle:getPosition().x - scene.origin.x,
     y = vehicle:getPosition().y - scene.origin.y}
   for _, spec in ipairs(catalog) do
     local path = spec.model and ('/vehicles/%s/%s'):format(spec.model, spec.config)
@@ -402,7 +442,7 @@ function M.snapshot(scene, incident)
     rescueUnit = incident.rescueKey and incident.units[incident.rescueKey].label}
   local pose = scene.pose
   if pose then
-    result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt, elevation = pose.elevation}
+    result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt, elevation = pose.elevation, free = pose.free, cx = pose.cx, cy = pose.cy, cz = pose.cz, minCz = pose.minCz}
   end
   for _, prop in pairs(scene.props) do
     result.props[#result.props + 1] = {id = prop.id, kind = prop.kind, label = equipment[prop.kind].label,
@@ -434,7 +474,7 @@ function M.command(scene, incident, vehicle, data, now, say)
     if data.action == 'place' then result = place(scene, data)
     elseif data.action == 'drop' then
       local pos = worldPoint(scene, data)
-      result = pos and place(scene, data, pos) or 'Choose ground inside the incident area.'
+      result = pos and place(scene, data, pos) or 'Choose a placement position.'
       scene.preview = nil
     elseif data.action == 'rotate' then
       local old = scene.props[data.item]

@@ -133,13 +133,13 @@ test('the radio rename retains user settings and saves them under the new name',
   assert.equal(sounds[0].filename, 'thunderlink_medic_turnout.wav');
 });
 
-test('DOA and the medic assessment select the recorded fatality call', () => {
+test('DOA and medic assessment share one recorded fatality call', () => {
   const { sounds, fatality } = audioInterface();
   fatality('doa', 'scene_doa');
   assert.equal(sounds[0].filename, 'thunderlink_fatality_confirmed.wav');
   sounds[0].onended();
   fatality('assessed_fatality', 'scene_assess_deceased');
-  assert.equal(sounds[1].filename, 'thunderlink_fatality_confirmed.wav');
+  assert.equal(sounds.length, 1, 'Duplicate fatality status does not replay the recording');
 });
 
 test('the fatality display and death tone follow the same cockpit and review state', () => {

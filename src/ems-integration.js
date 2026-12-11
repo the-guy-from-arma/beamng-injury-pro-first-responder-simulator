@@ -61,7 +61,7 @@
         var state = scope.response;
         if (!state || !state.active || state.vehicleId !== Number(currentVehId)) return {};
         var patient = state.patients && state.patients[key];
-        return patient ? Object.assign({}, patient.completed, patient.fieldCare) : {};
+        return patient ? Object.assign({}, patient.fieldCare) : {};
       }
 
       function emsInjuryNeeds(injuries) {
@@ -107,7 +107,8 @@
           var awareness = conditions.find(function (entry) { return entry.key === 'consciousness'; }) || {};
           var monitor = scope.injuryVitals && scope.injuryVitals.bySeat[seat.key] || {};
           return {
-            key: seat.key, dead: !!seat.dead, deathCause: seat.deathCause,
+            key: seat.key, age: occupantForSeat(seat).age,
+            neckRisk: sessionCrashPeakG >= 12 || sessionRolloverQuarterTurns > 0 || findings.some(function (f) { return /neck|cervical/i.test(f.region || f.title || ''); }), dead: !!seat.dead, deathCause: seat.deathCause,
             injured: findings.length > 0, bleeding: seat.bloodLossMlMin || 0,
             maxSeverity: findings.reduce(function (worst, injury) { return Math.max(worst, injury.aisSeverity || 0); }, 0),
             unconscious: awareness.level === 'unresponsive' || monitor.arrest === true,
@@ -398,12 +399,17 @@
       });
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
-          "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
+          "local response, fleet, scene, care = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand, extensions.crashPatientCare",
           "local oldFleet = fleet and fleet.version ~= 8",
-          "local oldScene = scene and scene.version ~= 9",
-          "if response and (response.version ~= 36 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "local oldScene = scene and scene.version ~= 12",
+          "local oldCare = care and care.version ~= 2",
+          "if response and (response.version ~= 37 or oldFleet or oldScene or oldCare) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
+          "if extensions.crashMedicalInterventions and extensions.crashMedicalInterventions.version ~= 1 then extensions.unload('crashMedicalInterventions') end",
+          "if oldCare then extensions.unload('crashPatientCare') end",
+          "extensions.load('crashMedicalInterventions')",
+          "extensions.load('crashPatientCare')",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",
           "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.requestState() end"
         ].join('; '));

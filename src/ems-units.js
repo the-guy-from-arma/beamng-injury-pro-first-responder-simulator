@@ -26,6 +26,23 @@
           ['triage', 'What is the scene triage status?', ['Assessment pending', 'Assessment underway', 'Patients assessed', 'Handoff underway']]
         ]
       };
+      function updateCrewReports(data) {
+        if (!data.active || !data.units || !ems.unitForms) return;
+        var impacts=injuryModules.BeamNGInjuryHistory.impactStats(replayStore().items, currentImpactEvents(),
+          injuryModules.BeamNGInjuryReconstruction.damageZones(sessionCrush),sessionCrashPeakG,
+          Math.hypot(sessionImpactDvXMs,sessionImpactDvYMs,sessionImpactDvZMs),null);
+        var reports=injuryModules.BeamNGIncidentNarrative.build({response:data,impacts:impacts,
+          driver:occupantIdentity('driver'),profile:activeOccupants.driver || {},
+          vehicle:reportVehicle && reportVehicle.name,fire:patientFireDoseS>0});
+        Object.keys(data.units).forEach(function(key){
+          var unit=data.units[key],report=reports[unit.role || key];
+          if(unit.status!=='on_scene' || !report) return;
+          var previous=ems.unitForms[key];
+          ems.unitForms[key]={answers:report.answers,notes:report.notes,dirty:false,automated:true,
+            saved:{time:data.elapsed,title:report.title,answers:report.answers,notes:report.notes,automated:true}};
+        });
+      }
+      scope.$watch('response',function(data){updateCrewReports(data || {});});
       var citationCatalog = __INJURY_TRAFFIC_CATALOG__;
       var citationKey = 'beamngInjuryEffects.sceneCitations.v1';
       var citations = injuryEffectsApi.readPreference(injuryEffectsStorage, citationKey, []);
@@ -99,6 +116,7 @@
         var unit = scope.response.units && scope.response.units[key];
         var role = unit && (unit.role || key);
         if (!unit || !unitQuestions[role]) return;
+        if (key === 'ems') { ems.unit = null; return; }
         ems.unit = key;
         ems.unitForms[key] = ems.unitForms[key] || { answers: {}, notes: '' };
         if (role === 'police') {

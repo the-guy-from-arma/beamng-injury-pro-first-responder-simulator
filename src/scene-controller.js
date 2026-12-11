@@ -26,10 +26,8 @@
       function padPoint() {
         var world = portalRoot.querySelector('.injury-gm-world');
         if (!world || !world.clientWidth || !world.clientHeight) return;
-        var panel = portalRoot.querySelector('.injury-command');
         var box = world.getBoundingClientRect();
-        var panelLeft = panel ? panel.getBoundingClientRect().left - box.left : box.width;
-        var x = Math.min(box.width * .5, Math.max(28, panelLeft - 38));
+        var x = box.width * .5;
         world.style.setProperty('--gm-reticle-x', Math.round(x) + 'px');
         return {sx: x / box.width, sy: .5, aspect: box.width / box.height};
       }
@@ -57,12 +55,16 @@
           var speed = Math.max(2, command.zoom) * .62 * dt;
           var cos = Math.cos(heading), sin = Math.sin(heading);
           // Ground-plane projections of the rendered camera's right and up.
-          command.panX += (x * cos - y * sin) * speed;
-          command.panY += (x * sin + y * cos) * speed;
+          if (!moveFreeCamera(x * command.flightSpeed * dt, y * command.flightSpeed * dt, 0)) {
+            command.panX += (x * cos - y * sin) * speed;
+            command.panY += (x * sin + y * cos) * speed;
+          }
           command.heading = (command.heading + (padAxes.yaw || 0) * 95 * dt + 360) % 360;
-          tiltSceneCamera((padAxes.tilt || 0) * 64 * dt);
+          tiltSceneCamera(-(padAxes.tilt || 0) * 64 * dt);
           var zoom = (padAxes.zoomOut || 0) - (padAxes.zoomIn || 0);
-          var distanceChanged = padButtons.heightModifier ? raiseSceneCamera(-zoom * 9 * dt) : scaleSceneZoom(Math.exp(zoom * 1.25 * dt));
+          var distanceChanged = scope.response.scene.view === 'overhead'
+            ? moveFreeCamera(0, 0, -zoom * command.flightSpeed * dt)
+            : (padButtons.heightModifier ? raiseSceneCamera(-zoom * 9 * dt) : scaleSceneZoom(Math.exp(zoom * 1.25 * dt)));
           if (x || y || padAxes.yaw || padAxes.tilt || distanceChanged) {
             sceneCameraMove();
             if (timestamp >= padPreviewAt) {
@@ -167,6 +169,24 @@
       }
 
       scope.$on('RawInputChanged', function (event, data) {
+        if (data && /^mouse/i.test(data.devName || '') && command.mode === 'scene' && !command.gameMenu) {
+          if (data.control === 'xaxis') rawMouse.sx = data.value;
+          else if (data.control === 'yaxis') rawMouse.sy = data.value;
+          else if (data.control === 'button0') rawMouse.left = data.value >= .5;
+          else if (data.control === 'button1') rawMouse.right = data.value >= .5;
+          else if (data.control === 'button2') rawMouse.middle = data.value >= .5;
+          else return;
+          rawMouseStarted = true;
+          handleNativeMouse(event, Object.assign({}, rawMouse, nativeMouseModifiers, {raw: true, wheel: 0}));
+          return;
+        }
+        if (data && /^keyboard/i.test(data.devName || '') && command.mode === 'scene' && !command.gameMenu) {
+          var focused = document.activeElement;
+          if (!focused || !/^(INPUT|TEXTAREA|SELECT)$/.test(focused.tagName)) {
+            flightKey({key: data.control, preventDefault: function () {}}, data.value >= .5);
+          }
+          return;
+        }
         if (staleInstance() || (!command.mode && !fatalityControlsActive()) || command.gameMenu || !data ||
             !/^xinput\d*$/i.test(data.devName) || typeof data.value !== 'number') return;
         var action = padControlMap[data.control];
@@ -199,6 +219,7 @@
 
       scope.$on('CrashSceneGameMenu', function (event, active) {
         command.gameMenu = active === true;
+        document.body.classList.toggle('cip-gm-active', command.mode === 'scene' && !command.gameMenu);
         clearPadInput();
       });
       scope.$on('CrashSceneOpenDispatch', function () {
