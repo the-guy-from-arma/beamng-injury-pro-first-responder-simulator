@@ -1,6 +1,6 @@
       var padControlMap = {
         thumblx: 'panX', thumbly: 'panY', thumbrx: 'yaw', thumbry: 'tilt',
-        triggerl: 'zoomOut', triggerr: 'zoomIn',
+        triggerl: 'zoomOut', triggerr: 'zoomIn', btn_back: 'heightModifier',
         upov: 'previous', lpov: 'previous', dpov: 'next', rpov: 'next',
         btn_a: 'activate', btn_b: 'back', btn_x: 'equipment', btn_y: 'dispatch',
         btn_l: 'rotateLeft', btn_r: 'rotateRight'
@@ -19,7 +19,7 @@
       }
 
       function padInWorld() {
-        return command.mode === 'scene' && !command.catalogOpen && !command.gameMenu && !ems.open && !ems.historyOpen &&
+        return command.mode === 'scene' && !command.catalogOpen && !command.gameMenu && !ems.resetPrompt && !ems.open && !ems.historyOpen &&
           !scope.responseSettingsOpen && !scope.fullscreen && scope.response.scene && scope.response.scene.view !== 'driver';
       }
 
@@ -54,16 +54,16 @@
         if (!command.pending) {
           var heading = command.heading * Math.PI / 180;
           var x = padAxes.panX || 0, y = padAxes.panY || 0;
-          var speed = command.zoom * .62 * dt;
+          var speed = Math.max(2, command.zoom) * .62 * dt;
           var cos = Math.cos(heading), sin = Math.sin(heading);
           // Ground-plane projections of the rendered camera's right and up.
-          command.panX = Math.max(-55, Math.min(55, command.panX + (x * cos - y * sin) * speed));
-          command.panY = Math.max(-55, Math.min(55, command.panY + (x * sin + y * cos) * speed));
+          command.panX += (x * cos - y * sin) * speed;
+          command.panY += (x * sin + y * cos) * speed;
           command.heading = (command.heading + (padAxes.yaw || 0) * 95 * dt + 360) % 360;
-          command.tilt = Math.max(0, Math.min(60, command.tilt + (padAxes.tilt || 0) * 64 * dt));
+          tiltSceneCamera((padAxes.tilt || 0) * 64 * dt);
           var zoom = (padAxes.zoomOut || 0) - (padAxes.zoomIn || 0);
-          var zoomChanged = scaleSceneZoom(Math.exp(zoom * 1.25 * dt));
-          if (x || y || padAxes.yaw || padAxes.tilt || zoomChanged) {
+          var distanceChanged = padButtons.heightModifier ? raiseSceneCamera(-zoom * 9 * dt) : scaleSceneZoom(Math.exp(zoom * 1.25 * dt));
+          if (x || y || padAxes.yaw || padAxes.tilt || distanceChanged) {
             sceneCameraMove();
             if (timestamp >= padPreviewAt) {
               padPreviewAt = timestamp + 65;
@@ -171,6 +171,10 @@
             !/^xinput\d*$/i.test(data.devName) || typeof data.value !== 'number') return;
         var action = padControlMap[data.control];
         if (!action) return;
+        if (action === 'heightModifier') {
+          padButtons.heightModifier = data.value >= .5;
+          return;
+        }
         if (data.control.indexOf('thumb') === 0 || data.control.indexOf('trigger') === 0) {
           var trigger = data.control.indexOf('trigger') === 0;
           // Positive left-stick values mean screen right and screen up.

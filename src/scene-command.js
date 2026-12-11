@@ -1,5 +1,5 @@
       var command = scope.sceneCommand = {
-        mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, angle: 0, kind: 'cone', tool: 'grab',
+        mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, elevation: 0, angle: 0, kind: 'cone', tool: 'grab',
         kinds: [{ key: 'cone', label: 'Cone' }, { key: 'barrier', label: 'Roadblock' }, { key: 'flare', label: 'Flare' }],
         catalog: [], catalogGroup: 'all', catalogQuery: '', catalogPage: 0,
         sceneTools: 'traffic', arrivedCount: 0, enRouteCount: 0,
@@ -23,8 +23,10 @@
       var commandSequence = 0;
       var sceneGesture;
       var lastWorldUpdate = 0;
-      var sceneZoomMin = 2;
-      var sceneZoomMax = 145;
+      var sceneZoomMin = .65;
+      var sceneZoomMax = 1600;
+      var sceneElevationMax = 1600;
+      var sceneTiltMax = 180;
 
       function commandEngine(action, data, done) {
         if (!scope.response.active || command.pending) return;
@@ -199,13 +201,23 @@
 
       function viewParameters(view) {
         return {view: view, x: command.panX || 0, y: command.panY || 0,
-          zoom: command.zoom, heading: command.heading, tilt: command.tilt};
+          zoom: command.zoom, heading: command.heading, tilt: command.tilt, elevation: command.elevation};
       }
 
       function scaleSceneZoom(factor) {
         var previous = command.zoom;
         command.zoom = Math.max(sceneZoomMin, Math.min(sceneZoomMax, previous * factor));
         return command.zoom !== previous;
+      }
+
+      function tiltSceneCamera(degrees) {
+        command.tilt = Math.max(-sceneTiltMax, Math.min(sceneTiltMax, command.tilt + degrees));
+      }
+
+      function raiseSceneCamera(steps) {
+        var previous = command.elevation;
+        command.elevation = Math.max(0, Math.min(sceneElevationMax, previous + steps * Math.max(.6, command.zoom * .09)));
+        return command.elevation !== previous;
       }
 
       scope.openGameMaster = function () {
@@ -223,10 +235,18 @@
       };
 
       scope.setSceneView = function (view) {
-        commandEngine('view', viewParameters(view), function () {
+        var parameters = viewParameters(view);
+        var enteringGround = view === 'ground' && scope.response.scene.view !== 'ground';
+        if (enteringGround) Object.assign(parameters, {zoom: 8, tilt: 78, elevation: 0});
+        commandEngine('view', parameters, function () {
           if (view === 'driver') {
             commandMode('');
           } else {
+            if (enteringGround) {
+              command.zoom = parameters.zoom;
+              command.tilt = parameters.tilt;
+              command.elevation = parameters.elevation;
+            }
             commandMode('scene');
             loadCommandMap();
           }
@@ -265,12 +285,15 @@
         if (control === 'recenter') {
           command.panX = 0;
           command.panY = 0;
-          command.tilt = 0;
           command.heading = 0;
+          command.elevation = 0;
+          command.zoom = scope.response.scene.view === 'ground' ? 8 : 72;
+          command.tilt = scope.response.scene.view === 'ground' ? 78 : 0;
         } else if (control === 'center') {
-          command.panX = Math.max(-55, Math.min(55, command.x));
-          command.panY = Math.max(-55, Math.min(55, command.y));
+          command.panX = command.x;
+          command.panY = command.y;
         } else if (control === 'zoom') scaleSceneZoom(amount);
+        else if (control === 'elevation') raiseSceneCamera(amount);
         else command.heading = (command.heading + amount) % 360;
         scope.setSceneView(scope.response.scene.view);
       };
@@ -373,9 +396,19 @@
           viewParameters(scope.response.scene.view)));
       }
 
+      function cancelSceneGesture() {
+        if (!sceneGesture) return;
+        sceneGesture = null;
+        worldPreview(null);
+      }
+
       function sceneWorldEvent(event) {
+        if (event.type === 'lostpointercapture') {
+          if (sceneGesture && event.pointerId === sceneGesture.id) cancelSceneGesture();
+          return;
+        }
         var target = event.target.closest && event.target.closest('.injury-gm-world');
-        if (!target || command.mode !== 'scene' || !scope.response.scene) return;
+        if (!target || command.mode !== 'scene' || !scope.response.scene || ems.resetPrompt) return;
         if (event.type === 'contextmenu') { event.preventDefault(); return; }
         var point = worldCoordinates(event, target);
         if (event.type === 'pointerdown') {
@@ -412,11 +445,11 @@
             var dx = event.clientX - active.x, dy = event.clientY - active.y;
             if (active.button === 2 && !event.shiftKey) {
               command.heading = (command.heading - dx * .3) % 360;
-              command.tilt = Math.min(60, Math.max(0, command.tilt + dy * .23));
+              tiltSceneCamera(dy * .23);
             } else {
-              var radians = command.heading * Math.PI / 180, scale = command.zoom / target.clientHeight;
-              command.panX = Math.min(55, Math.max(-55, command.panX + (dy * Math.sin(radians) - dx * Math.cos(radians)) * scale));
-              command.panY = Math.min(55, Math.max(-55, command.panY + (dy * Math.cos(radians) + dx * Math.sin(radians)) * scale));
+              var radians = command.heading * Math.PI / 180, scale = Math.max(2, command.zoom) / target.clientHeight;
+              command.panX += (dy * Math.sin(radians) - dx * Math.cos(radians)) * scale;
+              command.panY += (dy * Math.cos(radians) + dx * Math.sin(radians)) * scale;
             }
             active.x = event.clientX; active.y = event.clientY;
           } else if (active && Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) active.moved = true;
@@ -442,7 +475,10 @@
           }
         } else if (event.type === 'wheel') {
           event.preventDefault();
-          if (event.shiftKey && (command.item || command.tool === 'place')) {
+          if (!event.deltaY) return;
+          if (event.ctrlKey) {
+            if (raiseSceneCamera(event.deltaY < 0 ? 1 : -1)) sceneCameraMove();
+          } else if (event.shiftKey && (command.item || command.tool === 'place')) {
             scope.rotateSceneEquipment(event.deltaY > 0 ? 15 : -15);
             if (command.item && !sceneGesture) {
               scope.$applyAsync(function () { commandEngine('rotate', {item: command.item, angle: command.angle}); });
@@ -606,7 +642,7 @@
           command.dispatchLogOpen = false;
           releaseCommandRequest();
           command.panX = command.panY = 0;
-          command.heading = command.tilt = 0;
+          command.heading = command.tilt = command.elevation = 0;
           command.zoom = 72;
           command.x = command.y = 0;
         }
@@ -631,6 +667,7 @@
           if (camera) {
             command.panX = camera.x; command.panY = camera.y;
             command.heading = camera.heading; command.tilt = camera.tilt; command.zoom = camera.zoom;
+            command.elevation = camera.elevation || 0;
           }
           commandMode('scene');
           loadCommandMap();
@@ -664,12 +701,14 @@
           });
         }
       }
-      var worldEvents = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerout', 'wheel', 'contextmenu'];
+      var worldEvents = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture', 'pointerout', 'wheel', 'contextmenu'];
       worldEvents.forEach(function (name) { document.addEventListener(name, sceneWorldEvent, {passive: false}); });
       document.addEventListener('keydown', commandEscape);
+      window.addEventListener('blur', cancelSceneGesture);
       scope.$on('$destroy', function () {
         worldEvents.forEach(function (name) { document.removeEventListener(name, sceneWorldEvent); });
         document.removeEventListener('keydown', commandEscape);
+        window.removeEventListener('blur', cancelSceneGesture);
         releaseCommandRequest();
         clearDispatchRequest();
         if (commandCanvasFrame) window.cancelAnimationFrame(commandCanvasFrame);

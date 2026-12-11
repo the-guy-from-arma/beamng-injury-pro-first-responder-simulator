@@ -1,7 +1,8 @@
-local M = {version = 8}
+local M = {version = 9}
 local up = vec3(0, 0, 1)
 local mapRange = 84
-local minZoom, maxZoom, closeZoom = 2, 145, 26
+local minZoom, maxZoom, maxElevation, maxTilt = .65, 1600, 1600, 180
+local cameraFov = 57
 local equipmentLimit = 24
 local catalog = {
   {key = 'cone', label = 'Traffic cone', group = 'markers', model = 'cones', config = 'small_orange_white_single', radius = .45, speed = 8},
@@ -50,10 +51,22 @@ local function stopCamera(scene, restore)
   scene.camera, scene.view, scene.pose, scene.preview = nil, 'driver', nil, nil
 end
 
+local function finite(value, fallback)
+  local number = tonumber(value)
+  return number and math.abs(number) < math.huge and number or fallback
+end
+
+local function terrainHeight(point)
+  return core_terrain and core_terrain.getTerrainHeight and core_terrain.getTerrainHeight(point)
+end
+
 local function setCamera(scene, vehicle, data)
   if data.view == 'driver' then stopCamera(scene, true); return true end
   if data.view ~= 'overhead' and data.view ~= 'ground' then return 'Choose a scene view.' end
-  if data.view == 'ground' and vehicle:getVelocity():length() > 2 then return 'Wait until the crash vehicle stops.' end
+  local groundView = data.view == 'ground'
+  if groundView and scene.view ~= 'ground' and vehicle:getVelocity():length() > 2 then
+    return 'Wait until the crash vehicle stops.'
+  end
   local camera = core_camera.getGlobalCameras()[cameraMode]
   if not camera then return 'Reload BeamNG to load the Game Master camera.' end
   if not scene.firstView then
@@ -62,45 +75,36 @@ local function setCamera(scene, vehicle, data)
   end
   if not scene.camera then scene.camera = core_camera.getContextCameraState() end
   if not scene.camera then return 'The scene camera is unavailable.' end
-  local distance = math.max(minZoom, math.min(maxZoom, tonumber(data.zoom) or 72))
-  local centerX = math.max(-55, math.min(55, tonumber(data.x) or 0))
-  local centerY = math.max(-55, math.min(55, tonumber(data.y) or 0))
-  local target = scene.origin + vec3(centerX, centerY, .8)
-  local yaw = (tonumber(data.heading) or 0) % 360
-  local pitch = math.max(0, math.min(60, tonumber(data.tilt) or 0))
-  local heading = math.rad(yaw)
+  local distance = math.max(minZoom, math.min(maxZoom, finite(data.zoom, groundView and 8 or 72)))
+  local centerX, centerY = finite(data.x, 0), finite(data.y, 0)
+  local elevation = math.max(0, math.min(maxElevation, finite(data.elevation, 0)))
+  local target = scene.origin + vec3(centerX, centerY, 0)
+  local surface = groundAt(target)
+  target.z = (surface and surface.z or terrainHeight(target) or target.z) + .9 + elevation
+  local yaw = finite(data.heading, 0) % 360
+  local pitch = math.max(-maxTilt, math.min(maxTilt, finite(data.tilt, groundView and 78 or 0)))
+  local heading, tilt = math.rad(yaw), math.rad(pitch)
   local direction = vec3(math.sin(heading), -math.cos(heading), 0)
-  local surface = distance < closeZoom and groundAt(target)
-  if surface then
-    local blend = (closeZoom - distance) / (closeZoom - minZoom)
-    target.z = target.z + (surface.z + .9 - target.z) * blend
-  end
-  local pos, cameraUp
-  if data.view == 'overhead' then
-    local tilt = math.rad(pitch)
-    pos = target + direction * (distance * math.sin(tilt)) + up * (distance * math.cos(tilt))
-    local clearance = distance < closeZoom and groundAt(pos)
-    if clearance then pos.z = math.max(pos.z, clearance.z + .65) end
-    cameraUp = pitch == 0 and -direction or up
-  else
-    local approach = target + direction * (2 + (distance - minZoom) / 7)
-    pos, cameraUp = (groundAt(approach) or approach) + up * 2.2, up
-    if castRayStatic(pos, (target - pos):normalized(), pos:distance(target)) < pos:distance(target) - 1.5 then
-      pos = pos + up * 4
-    end
-  end
-  local forward = (target - pos):normalized()
+  local sine, cosine = math.sin(tilt), math.cos(tilt)
+  -- This basis remains defined through top-down, level, and upward angles.
+  local forward = -direction * sine - up * cosine
+  local cameraUp = -direction * cosine + up * sine
+  local pos = target - forward * distance
+  local ground = terrainHeight(pos)
+  if ground then pos.z = math.max(pos.z, ground + .3) end
+  local clearance = castRayStatic(pos + up * .32, -up, .62)
+  if clearance and clearance < .62 then pos.z = pos.z + .62 - clearance end
   local right = forward:cross(cameraUp):normalized()
   local rotation = quatFromDir(forward, cameraUp)
   if core_camera.getActiveGlobalCameraName() ~= cameraMode then
-    core_camera.setContextCameraState(nil, {cam = cameraMode, pos = pos, rot = rotation, fov = 57})
+    core_camera.setContextCameraState(nil, {cam = cameraMode, pos = pos, rot = rotation, fov = cameraFov})
   else
     camera:setPosition(pos)
     camera:setRotation(rotation)
   end
   scene.view = data.view
   scene.pose = {pos = pos, forward = forward, right = right, up = right:cross(forward),
-    x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance}
+    x = centerX, y = centerY, heading = yaw, tilt = pitch, zoom = distance, elevation = elevation}
   return true
 end
 
@@ -164,11 +168,12 @@ local function worldPoint(scene, data)
   local camera, sx, sy = scene.pose, data.sx, data.sy
   if not camera or type(sx) ~= 'number' or type(sy) ~= 'number' or sx < 0 or sx > 1 or sy < 0 or sy > 1 then return end
   local aspect = math.max(.5, math.min(5, tonumber(data.aspect) or 1.78))
-  local spread = math.tan(math.rad(57) / 2)
+  local spread = math.tan(math.rad(cameraFov) / 2)
   local ray = (camera.forward + camera.right * ((sx * 2 - 1) * spread * aspect) +
     camera.up * ((1 - sy * 2) * spread)):normalized()
-  local distance = castRayStatic(camera.pos, ray, 240)
-  if not distance or distance >= 240 then return end
+  local reach = math.max(240, camera.zoom + camera.elevation + mapRange * 3)
+  local distance = castRayStatic(camera.pos, ray, reach)
+  if not distance or distance >= reach then return end
   local pos = camera.pos + ray * distance
   local offset = pos - scene.origin
   if math.abs(offset.x) <= mapRange and math.abs(offset.y) <= mapRange and math.abs(offset.z) < 18 then return pos end
@@ -396,7 +401,9 @@ function M.snapshot(scene, incident)
     engineReady = incident.rescueKey ~= nil, groundReady = incident.groundReady ~= nil,
     rescueUnit = incident.rescueKey and incident.units[incident.rescueKey].label}
   local pose = scene.pose
-  if pose then result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt} end
+  if pose then
+    result.camera = {x = pose.x, y = pose.y, zoom = pose.zoom, heading = pose.heading, tilt = pose.tilt, elevation = pose.elevation}
+  end
   for _, prop in pairs(scene.props) do
     result.props[#result.props + 1] = {id = prop.id, kind = prop.kind, label = equipment[prop.kind].label,
       x = prop.pos.x - scene.origin.x, y = prop.pos.y - scene.origin.y, angle = prop.angle}
@@ -414,7 +421,9 @@ end
 function M.command(scene, incident, vehicle, data, now, say)
   if data.action == 'map' then return cameraMap(scene, vehicle) end
   if data.action == 'view' then
-    if data.view == 'ground' and not M.snapshot(scene, incident).groundReady then return 'Wait for the first crew to stage.' end
+    if data.view == 'ground' and scene.view ~= 'ground' and not incident.groundReady then
+      return 'Wait for the first crew to stage.'
+    end
     return setCamera(scene, vehicle, data)
   end
   if scene.view == 'driver' then return 'Open the scene camera before using scene tools.' end

@@ -61,8 +61,14 @@ function mount() {
     publish() { events.get('CrashEmergencyResponse')(null, scope.response); },
     get focus() { return focused; },
     pulse(control, value, devName = 'xinput0') { events.get('RawInputChanged')(null, {devName, control, value}); },
-    wheel(deltaY) {
-      listeners.get('wheel')({type: 'wheel', deltaY, target: world, clientX: 640, clientY: 360, preventDefault() {}});
+    wheel(deltaY, modifiers = {}) {
+      listeners.get('wheel')({type: 'wheel', deltaY, target: world, clientX: 640, clientY: 360, preventDefault() {}, ...modifiers});
+    },
+    drag(button, dx, dy, ending = 'pointerup') {
+      const base = {button, pointerId: 1, target: world, preventDefault() {}};
+      listeners.get('pointerdown')({...base, type: 'pointerdown', clientX: 640, clientY: 360});
+      listeners.get('pointermove')({...base, type: 'pointermove', clientX: 640 + dx, clientY: 360 + dy});
+      listeners.get(ending)({...base, type: ending, clientX: 640 + dx, clientY: 360 + dy});
     },
     menu(open) { events.get('CrashSceneGameMenu')(null, open); },
     frame(timestamp) {
@@ -110,6 +116,7 @@ test('Dispatch Center sends selected units and Game Master sends placement and g
   result(true);
   scope.setSceneView('ground');
   assert.equal(calls.at(-1).view, 'ground');
+  assert.deepEqual([calls.at(-1).zoom, calls.at(-1).tilt, calls.at(-1).elevation], [8, 78, 0]);
   result(true);
   scope.runSceneTool('extricate');
   result('Stabilize the vehicle first.');
@@ -386,23 +393,61 @@ test('wheel, trigger, and buttons reach the same close-up zoom limit', () => {
   publish();
   result({roads: [], range: 84});
 
-  for (let i = 0; i < 35; i++) wheel(-120);
-  assert.equal(calls.at(-1).zoom, 2);
+  for (let i = 0; i < 50; i++) wheel(-120);
+  assert.equal(calls.at(-1).zoom, .65);
   wheel(120);
-  assert.equal(calls.at(-1).zoom, 2.2);
+  assert.equal(calls.at(-1).zoom, .65 * 1.1);
 
   scope.adjustSceneCamera('zoom', .8);
-  assert.equal(calls.at(-1).zoom, 2);
+  assert.equal(calls.at(-1).zoom, .65);
   result(true);
   scope.adjustSceneCamera('zoom', 1.25);
-  assert.equal(calls.at(-1).zoom, 2.5);
+  assert.equal(calls.at(-1).zoom, .65 * 1.25);
   result(true);
 
   pulse('triggerr', 1);
   for (let i = 0; i < 20; i++) frame(100 + i * 32);
-  assert.equal(scope.sceneCommand.zoom, 2);
-  assert.equal(calls.findLast(call => call.action === 'view').zoom, 2);
+  assert.equal(scope.sceneCommand.zoom, .65);
+  assert.equal(calls.findLast(call => call.action === 'view').zoom, .65);
   pulse('triggerr', 0);
+});
+
+test('mouse and controller can pan past the incident, orbit past the horizon, and change height independently', () => {
+  const { scope, calls, publish, result, drag, wheel, pulse, frame } = mount();
+  scope.response.crash = true;
+  scope.response.scene = {view: 'overhead', camera: {x: 54, y: 0, heading: 0, tilt: 0, zoom: 145}};
+  publish();
+  result({roads: [], range: 84});
+
+  drag(1, -400, 350);
+  assert.ok(calls.at(-1).x > 84 && calls.at(-1).y > 55);
+  drag(2, 0, 540, 'lostpointercapture');
+  assert.ok(scope.sceneCommand.tilt > 90);
+  drag(2, 0, -780);
+  assert.ok(calls.at(-1).tilt < 0);
+  for (let i = 0; i < 28; i++) wheel(120);
+  assert.equal(calls.at(-1).zoom, 1600);
+  const heightBefore = calls.at(-1).elevation;
+  wheel(-120, {ctrlKey: true});
+  const mouseView = calls.at(-1);
+  assert.ok(mouseView.elevation > heightBefore);
+  assert.equal(mouseView.zoom, 1600);
+
+  pulse('btn_back', 1);
+  pulse('triggerr', 1);
+  pulse('thumblx', 1);
+  frame(140);
+  const padView = calls.findLast(call => call.action === 'view');
+  assert.ok(padView.x > mouseView.x && padView.elevation > mouseView.elevation);
+  assert.equal(padView.zoom, mouseView.zoom);
+  pulse('btn_back', 0);
+  frame(180);
+  assert.ok(calls.findLast(call => call.action === 'view').zoom < mouseView.zoom);
+
+  scope.adjustSceneCamera('recenter');
+  const recentered = calls.at(-1);
+  assert.deepEqual([recentered.x, recentered.y, recentered.heading, recentered.tilt, recentered.zoom, recentered.elevation],
+    [0, 0, 0, 0, 72, 0]);
 });
 
 test('the entity browser filters the native catalog and can duplicate a selected sign at its rotation', () => {
