@@ -210,7 +210,7 @@
         emsCommand('setTreatmentMapHidden', hidden);
       }
       scope.$watch(function () {
-        return scope.emsTreatmentVisible() || !!(scope.dispatchDeskVisible && scope.dispatchDeskVisible());
+        return scope.emsTreatmentVisible() || ems.historyOpen || !!(scope.dispatchDeskVisible && scope.dispatchDeskVisible());
       }, setTreatmentMapHidden);
       var menuCursorActive = false;
       function setInjuryMenuCursor(active) {

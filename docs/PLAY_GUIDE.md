@@ -98,6 +98,14 @@ The Civic 24 Spadie Street Patch can use the optional gauge page. Package the pa
 - Insurance-market labor uses the 2026 survey rates of $68/hr body, $93/hr frame, and $127/hr mechanical. Its refinish rate follows the body rate and its paint materials allowance is $45/hr. The Bay Area option uses Chilton’s posted Industrial Street rates. [2026 collision labor survey](https://www.autobodynews.com/news/who-pays-for-what-survey-average-median-non-drp-labor-rates-reach-68-body-93-frame-and-127-mechanical), [Chilton Industrial Street rate card](https://chiltonautobody.com/locations/chilton-auto-body-industrial/)
 - The installed Civic Type R model uses a $25,400 resale comparable from a 2018 Type R snapshot and published comparable bumper and hood prices. Other parts use allowances. Vehicles without a catalog match use the BeamNG configuration value if available. [Civic Type R resale](https://www.kbb.com/honda/civic-type-r/2018/), [bumper](https://www.hondapartsnow.com/genuine/honda~face~fr~bumper~04711-tgh-a01zz.html), [hood](https://www.hondapartsnow.com/genuine/honda~hood~comp~60100-tgh-a00zz.html)
 
+## Crash History case workspace
+
+Open **Crash history** to review the paged archive. Search by vehicle, driver name, location or case reference. **Fatal** and **Open** filter the incident list; the arrows beneath that list switch record pages.
+
+Each case has seven sections. Use **Previous**, **Next**, or the page number to move through evidence without scrolling. Patient selection changes whose injuries, equipment, care chart, vitals trends and handoff records you are reading. The overview includes a vehicle-relative impact diagram and measured crush summary when recorded.
+
+New captures save sample coverage and chunk counts. New patient records retain equipment state, IV details and response arrival offsets. **Data record** shows provenance and retained-data coverage. Older cases remain available with missing measurements marked **Not recorded**; the update does not invent historical values.
+
 ## Development
 
 Run `node --test tests/*.test.js` with Node.js 18 or later. The tests cover injury effects, driving gauges, editable occupants, incident reset, estimates, impact reconstruction, vitals, and replay controls. The Windows installer has also been exercised against stock 1.05 and a customized installation.

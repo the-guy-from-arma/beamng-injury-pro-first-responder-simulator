@@ -2,7 +2,7 @@
 
 # Injury Pro & First Responder Simulator
 
-Current release: **v0.2.0**. Interactive equipment, autonomous supporting crews, and evidence-based incident narratives. [Changes](CHANGELOG.md)
+Current release: **v0.2.1**. A paged case workspace for Crash History, expanded archived evidence, interactive equipment and autonomous supporting crews. [Changes](CHANGELOG.md)
 
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 

@@ -4,9 +4,9 @@
       if (!Array.isArray(sceneRecords)) sceneRecords = [];
       sceneRecords = sceneRecords.filter(function (record) { return record && record.key; });
       ems.sceneRecords = sceneRecords;
-      ems.history = { key: '', query: '', tab: 'impact', seat: '' };
-      ems.historySections = [{ key: 'impact', label: 'Crash & vehicle' }, { key: 'occupants', label: 'Occupants' },
-        { key: 'response', label: 'Scene response' }, { key: 'costs', label: 'Costs & insurance' }];
+      ems.history = { key: '', query: '', tab: 'brief', seat: '', page: 0, indexPage: 0, filter: 'All' };
+      var historyViewer = window.BeamNGHistoryViewer;
+      ems.historySections = historyViewer.sections;
       var latestHistoryGauges = null;
       var lastHistorySample = 0;
 
@@ -21,9 +21,11 @@
       function saveCrashHistory(next) {
         try {
           injuryEffectsStorage.setItem(sceneHistoryKey, JSON.stringify(next));
-        } catch (error) { return false; }
+        } catch (error) { ems.historyStorageError = 'The archive could not be saved. Existing saved cases have been preserved; local storage may be full.'; return false; }
+        ems.historyStorageError = '';
         sceneRecords = next;
         ems.sceneRecords = sceneRecords;
+        refreshHistoryBrowser();
         return true;
       }
 
@@ -89,14 +91,19 @@
           access: response.scene && response.scene.openDoors || {},
           units: Object.keys(response.units || {}).map(function (id) {
             var unit = response.units[id];
-            return { label: unit.label, status: unit.status, arrived: unit.arrivedAt, department: unit.department };
+            function offset(t) { return Number.isFinite(t) && Number.isFinite(response.clock) && Number.isFinite(response.elapsed) ? Math.max(0, t-response.clock+response.elapsed) : null; }
+            return { label: unit.label, status: unit.status, arrived: unit.arrivedAt, department: unit.department,
+              arrivalOffset: offset(unit.arrivedAt), dispatchOffset: offset(unit.dispatchAt), role: unit.role, message: unit.message };
           }),
           log: (response.log || []).slice(-48).map(function (entry) {
             return { time: entry.time, speaker: entry.speaker, text: entry.text };
           })
         };
+        var arrivalTimes = scene.units.map(function(u){return u.arrivalOffset;}).filter(Number.isFinite);
+        scene.firstArrival = arrivalTimes.length ? Math.min.apply(null,arrivalTimes) : null;
+        scene.lastArrival = arrivalTimes.length ? Math.max.apply(null,arrivalTimes) : null;
         var record = {
-          version: 3,
+          version: 4, release: '0.2.1',
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),
@@ -123,19 +130,44 @@
           scope.selectCrashRecord(sceneRecords[0]);
         }
         ems.historyOpen = true;
+        refreshHistoryBrowser();
         scope.refreshInjuryReplays();
       };
       scope.closeCrashHistory = function () { ems.historyOpen = false; };
       scope.historyMatches = function (record) {
         var query = String(ems.history.query || '').trim().toLowerCase();
         return !query || [record.vehicle, record.location, record.status, scope.emsDispositionLabel(record.vehicleDisposition),
-          record.vehicleData && record.vehicleData.config]
+          record.vehicleData && record.vehicleData.config, record.key, (record.occupants || []).map(function(p){return p.identity && p.identity.name || '';}).join(' ')]
           .join(' ').toLowerCase().includes(query);
       };
       scope.selectCrashRecord = function (record) {
         ems.history.key = record ? record.key : '';
-        ems.history.seat = record && record.occupants && record.occupants.length ? record.occupants[0].label : '';
+        ems.history.seat = record && record.occupants && record.occupants.length ? record.occupants[0].key || record.occupants[0].label : '';
+        ems.history.page = 0;
+        refreshHistoryBrowser();
       };
+      function historyViewport() { return {width:window.innerWidth || 1440,height:window.innerHeight || 900}; }
+      function refreshHistoryBrowser() {
+        var v=historyViewport(), count=Math.max(2,Math.floor((v.height-270)/86));
+        var filtered=sceneRecords.filter(function(r){return scope.historyMatches(r) && (ems.history.filter==='All' || ems.history.filter==='Fatal' && r.deaths>0 || ems.history.filter==='Open' && r.status==='Open');});
+        ems.historyFilteredCount=filtered.length;ems.historyIndexPages=Math.max(1,Math.ceil(filtered.length/count));
+        ems.history.indexPage=Math.max(0,Math.min(ems.history.indexPage,ems.historyIndexPages-1));
+        ems.historyVisible=filtered.slice(ems.history.indexPage*count,(ems.history.indexPage+1)*count);
+        ems.historyRecord=sceneRecords.find(function(r){return r.key===ems.history.key;}) || null;
+        var model=historyViewer.build(ems.historyRecord,ems.history.tab,ems.history.seat,v);
+        ems.historyPages=model.pages;ems.history.page=Math.max(0,Math.min(Math.floor(ems.history.page),model.pages.length-1));
+        ems.historyPage=model.pages[ems.history.page];ems.historyJump=ems.history.page+1;
+      }
+      scope.historySearchChanged=function(){ems.history.indexPage=0;refreshHistoryBrowser();};
+      scope.setHistoryFilter=function(filter){ems.history.filter=filter;scope.historySearchChanged();};
+      scope.historyIndexStep=function(step){ems.history.indexPage+=step;refreshHistoryBrowser();};
+      scope.historySelectSection=function(key){ems.history.tab=key;ems.history.page=0;refreshHistoryBrowser();};
+      scope.historySelectSeat=function(seat){ems.history.seat=seat.key||seat.label;ems.history.page=0;refreshHistoryBrowser();};
+      scope.historyPageStep=function(step){ems.history.page+=step;refreshHistoryBrowser();};
+      scope.historyJumpPage=function(){if(Number.isFinite(ems.historyJump)){ems.history.page=ems.historyJump-1;refreshHistoryBrowser();}};
+      function resizeHistory(){if(ems.historyOpen)scope.$evalAsync(refreshHistoryBrowser);}
+      window.addEventListener('resize',resizeHistory);
+      scope.$on('$destroy',function(){window.removeEventListener('resize',resizeHistory);});
       scope.historyValue = function (value, unit, places) {
         if (value === null || value === undefined || value === '') return '—';
         if (typeof value === 'number') return value.toLocaleString('en-US', {

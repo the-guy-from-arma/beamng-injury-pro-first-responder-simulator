@@ -524,6 +524,7 @@ $modules = [ordered]@{
     'report-reconstruction.js' = 'BeamNGInjuryReconstruction'
     'report-vitals.js' = 'BeamNGInjuryVitals'
     'history-snapshot.js' = 'BeamNGInjuryHistory'
+    'history-viewer.js' = 'BeamNGHistoryViewer'
     'incident-narrative.js' = 'BeamNGIncidentNarrative'
 }
 $moduleCode = foreach ($file in $modules.Keys) {

@@ -1,247 +1,45 @@
   <div class="injury-ems-backdrop injury-history-backdrop" ng-show="ems.historyOpen && !injuryReplayPlayback">
-    <section class="injury-ems-dialog injury-history-dialog" role="dialog" aria-modal="true" aria-labelledby="injury-history-title">
-      <header class="injury-history-header">
-        <div class="injury-brand-title"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><div><h2 id="injury-history-title">Crash history</h2><p>{{ ems.sceneRecords.length }} saved incidents</p></div></div>
-        <button type="button" class="injury-ems-button" ng-click="closeCrashHistory()">Close <span aria-hidden="true">×</span></button>
+    <section class="injury-ems-dialog injury-history-dialog history-workspace" role="dialog" aria-modal="true" aria-labelledby="injury-history-title">
+      <header class="history-workspace-header">
+        <div class="injury-brand-title"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><div><small>THUNDERLINK · INCIDENT ARCHIVE</small><h2 id="injury-history-title">Crash history</h2></div></div>
+        <div class="history-archive-count"><b>{{ ems.sceneRecords.length }}</b><span>saved cases</span></div>
+        <button type="button" class="injury-ems-button" ng-click="closeCrashHistory()">Close ×</button>
       </header>
-      <div class="injury-history-layout">
-        <aside class="injury-history-index" aria-label="Saved incidents">
-          <label><span>Search incidents</span><input type="search" ng-model="ems.history.query" placeholder="Vehicle, location, or status"></label>
-          <p class="injury-ems-muted" ng-if="!(ems.sceneRecords | filter:historyMatches).length">
-            {{ ems.sceneRecords.length ? 'No matching incidents.' : 'Completed crash captures will appear here.' }}
-          </p>
-          <button type="button" class="injury-history-incident" ng-repeat="entry in ems.sceneRecords | filter:historyMatches track by entry.key"
-                  ng-class="{'is-selected': ems.history.key === entry.key}"
-                  ng-attr-aria-pressed="{{ ems.history.key === entry.key }}" ng-click="selectCrashRecord(entry)">
-            <b>{{ entry.vehicle }}</b>
-            <small>{{ entry.date | date:'MMM d, yyyy · h:mm a' }}</small>
-            <span>{{ entry.location }} <em>{{ entry.status }}</em></span>
-          </button>
-        </aside>
-        <main class="injury-history-report" ng-repeat="record in (ems.sceneRecords | filter:{key:ems.history.key}:true) track by record.key">
-          <header class="injury-history-case">
-            <div>
-              <div class="injury-history-case-status"><span>{{ emsDispositionLabel(record.vehicleDisposition) || record.status }}</span><time>{{ record.date | date:'MMM d, yyyy · h:mm a' }}</time></div>
-              <h3>{{ record.vehicle }}</h3>
-              <p>{{ record.location }}<span ng-if="record.vehicleData.config"> · {{ record.vehicleData.config }}</span></p>
-            </div>
-            <button type="button" class="injury-ems-button is-primary" ng-if="record.replay"
-              ng-disabled="!(injuryReplay.files | filter:{ filename: record.replay }:true).length" ng-click="openCrashRecordReplay(record)">
-              {{ (injuryReplay.files | filter:{ filename: record.replay }:true).length ? 'Watch replay' : 'Replay unavailable' }}
+      <div class="history-workspace-body">
+        <aside class="history-case-index" aria-label="Saved incidents">
+          <label class="history-search">FIND A CASE<input type="search" ng-model="ems.history.query" ng-change="historySearchChanged()" placeholder="Vehicle, person, location…"></label>
+          <div class="history-case-filters"><button ng-repeat="filter in ['All','Fatal','Open']" ng-click="setHistoryFilter(filter)" ng-class="{'is-selected':ems.history.filter === filter}">{{ filter }}</button><span>{{ ems.historyFilteredCount }}</span></div>
+          <div class="history-case-list">
+            <button type="button" class="history-case-entry" ng-repeat="entry in ems.historyVisible track by entry.key" ng-click="selectCrashRecord(entry)" ng-class="{'is-selected':ems.history.key === entry.key}" ng-attr-aria-pressed="{{ ems.history.key === entry.key }}">
+              <span class="history-case-number">{{ entry.date | date:'HH:mm' }}<i ng-class="{'is-fatal':entry.deaths > 0}"></i></span>
+              <b>{{ entry.vehicle }}</b><small>{{ entry.location }}</small><span>{{ entry.date | date:'MMM d' }} · {{ entry.deaths || 0 }} fatalities <em>{{ entry.status }}</em></span>
             </button>
+            <p class="injury-ems-muted" ng-if="!ems.historyVisible.length">{{ ems.sceneRecords.length ? 'No cases match this search.' : 'Your first recorded crash will appear here.' }}</p>
+          </div>
+          <footer class="history-index-pager"><button ng-click="historyIndexStep(-1)" ng-disabled="ems.history.indexPage <= 0" aria-label="Previous cases">←</button><span>{{ ems.historyFilteredCount ? ems.history.indexPage + 1 : 0 }} / {{ ems.historyIndexPages }}</span><button ng-click="historyIndexStep(1)" ng-disabled="ems.history.indexPage + 1 >= ems.historyIndexPages" aria-label="Next cases">→</button></footer>
+        </aside>
+        <main class="history-case-workspace" ng-if="ems.historyRecord">
+          <header class="history-case-banner"><div><small>{{ emsDispositionLabel(ems.historyRecord.vehicleDisposition) || ems.historyRecord.status }} <span>· {{ ems.historyRecord.date | date:'MMM d, yyyy · h:mm a' }}</span></small><h3>{{ ems.historyRecord.vehicle }}</h3><p>{{ ems.historyRecord.location }} · {{ ems.historyRecord.vehicleData.config || 'Configuration not recorded' }}</p></div>
+            <button type="button" class="injury-ems-button" ng-if="ems.historyRecord.replay" ng-click="openCrashRecordReplay(ems.historyRecord)" ng-disabled="!(injuryReplay.files | filter:{ filename: ems.historyRecord.replay }:true).length">Watch replay ↗</button>
           </header>
-          <div class="injury-history-metrics">
-            <div><span>Approach speed</span><b>{{ historyValue(record.impacts.approach, 'mph') }}</b></div>
-            <div><span>Impact speed change</span><b>{{ historyValue(record.impacts.deltaV, 'mph') }}</b></div>
-            <div><span>Peak acceleration</span><b>{{ historyValue(record.impacts.peak, 'g') }}</b></div>
-            <div><span>Occupants · fatalities</span><b>{{ record.occupants.length }} <small>·</small> {{ historyValue(record.deaths) }}</b></div>
+          <div class="history-case-kpis"><div><small>APPROACH</small><b>{{ historyValue(ems.historyRecord.impacts.approach,'mph') }}</b></div><div><small>IMPACT ΔV</small><b>{{ historyValue(ems.historyRecord.impacts.deltaV,'mph') }}</b></div><div><small>PEAK LOAD</small><b>{{ historyValue(ems.historyRecord.impacts.peak,'g') }}</b></div><div><small>OCCUPANTS / FATALITIES</small><b>{{ ems.historyRecord.occupants.length || 0 }} <em>/</em> {{ ems.historyRecord.deaths || 0 }}</b></div></div>
+          <nav class="history-workspace-tabs" aria-label="Case sections"><button type="button" ng-repeat="section in ems.historySections" ng-click="historySelectSection(section.key)" ng-class="{'is-selected':ems.history.tab === section.key}" ng-attr-aria-pressed="{{ ems.history.tab === section.key }}">{{ section.label }}</button></nav>
+          <div class="history-evidence-heading"><div><small>EVIDENCE {{ ems.history.page + 1 < 10 ? '0' : '' }}{{ ems.history.page + 1 }}</small><h4>{{ ems.historyPage.title }}</h4></div><nav ng-if="ems.history.tab === 'occupants'" aria-label="Patient selection"><button ng-repeat="seat in ems.historyRecord.occupants" ng-click="historySelectSeat(seat)" ng-class="{'is-selected':ems.history.seat === (seat.key || seat.label)}">{{ seat.label }}</button></nav><span ng-if="ems.historyRecord.version < 4">Legacy record · available evidence</span></div>
+          <div class="history-evidence-grid" aria-live="polite">
+            <article class="history-evidence-card" ng-repeat="card in ems.historyPage.cards track by $index"><header><i></i><h5>{{ card.title }}</h5></header><div class="history-impact-graphic" ng-if="card.graphic"><svg viewBox="0 0 200 190" aria-label="Vehicle-relative recorded impact direction">
+<circle cx="100" cy="94" r="78" fill="none" stroke="#365766" stroke-dasharray="3 7"/><path d="M100 10V177M15 94H185" stroke="#284552"/>
+<text x="100" y="9" text-anchor="middle" fill="#719cab" font-size="8">FRONT</text>
+<rect x="66" y="39" width="68" height="112" rx="20" fill="#203f4d" stroke="#84cbdc" stroke-width="1.5"/>
+<path d="M77 66L83 51H117L123 66ZM77 121L82 137H118L123 121Z" fill="#477687"/><rect x="79" y="73" width="42" height="40" rx="6" fill="#112c38" stroke="#507e90"/>
+<path d="M62 59V82M138 59V82M62 113V135M138 113V135" stroke="#7da0ad" stroke-width="5"/>
+<g ng-if="card.graphic.bearing !== null" ng-attr-transform="rotate({{ card.graphic.bearing }} 100 94)"><path d="M100 14V39M93 29L100 40L107 29" fill="none" stroke="#f0b477" stroke-width="3"/></g>
+<text x="100" y="184" text-anchor="middle" fill="#719cab" font-size="8">VEHICLE-RELATIVE VIEW</text></svg>
+<div><small>DOMINANT RECORDED PULSE</small><strong>{{ card.graphic.direction || 'Direction not recorded' }}</strong><div class="history-mini-zone" ng-repeat="zone in card.graphic.zones"><div><span>{{ zone.label }}</span><b>{{ zone.cm }} cm</b></div><i ng-style="{width:(zone.cm / (card.graphic.zones[0].cm || 1)*100)+'%'}"></i></div></div></div><dl ng-if="card.rows"><div ng-repeat="row in card.rows track by $index"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div></dl><p class="history-evidence-copy" ng-if="card.text">{{ card.text }}</p></article>
           </div>
-          <nav class="injury-history-tabs" aria-label="Incident report sections">
-            <button type="button" ng-repeat="section in ems.historySections track by section.key"
-              ng-class="{'is-selected': ems.history.tab === section.key}" ng-attr-aria-pressed="{{ ems.history.tab === section.key }}"
-              ng-click="ems.history.tab = section.key">{{ section.label }}</button>
-          </nav>
-          <p class="injury-history-note" ng-if="!record.version">This incident was saved before detailed telemetry was recorded.</p>
-          <div class="injury-history-content" ng-switch="ems.history.tab">
-            <div ng-switch-when="impact">
-              <div ng-if="record.version">
-              <div class="injury-history-columns">
-                <section class="injury-history-card">
-                  <h4>Vehicle profile</h4>
-                  <dl class="injury-history-specs">
-                    <div><dt>Model ID</dt><dd>{{ historyValue(record.vehicleData.key) }}</dd></div>
-                    <div><dt>Model year</dt><dd>{{ record.vehicleData.year || '—' }}</dd></div>
-                    <div><dt>Map ID</dt><dd>{{ historyValue(record.vehicleData.level) }}</dd></div>
-                    <div><dt>Seats</dt><dd>{{ historyValue(record.vehicleData.seats) }}</dd></div>
-                    <div><dt>Roll cage</dt><dd>{{ record.vehicleData.cage === true ? 'Equipped' : (record.vehicleData.cage === false ? 'Absent' : '—') }}</dd></div>
-                  </dl>
-                  <h5>Vehicle readings at last snapshot</h5>
-                  <dl class="injury-history-specs">
-                    <div><dt>Speed</dt><dd>{{ historyValue(record.vehicleData.gauges.speed, 'mph') }}</dd></div>
-                    <div><dt>Gear / engine</dt><dd>{{ historyValue(record.vehicleData.gauges.gear) }} / {{ historyValue(record.vehicleData.gauges.rpm, 'rpm') }}</dd></div>
-                    <div><dt>Coolant / oil</dt><dd>{{ historyValue(record.vehicleData.gauges.coolant, '°C') }} / {{ historyValue(record.vehicleData.gauges.oil, '°C') }}</dd></div>
-                    <div><dt>Fuel remaining</dt><dd>{{ historyValue(record.vehicleData.gauges.fuel, '%') }}</dd></div>
-                  </dl>
-                </section>
-                <section class="injury-history-card">
-                  <h4>Damage survey</h4>
-                  <dl class="injury-history-specs">
-                    <div><dt>Strongest pulse from</dt><dd>{{ historyValue(record.impacts.direction) }}</dd></div>
-                    <div ng-if="record.impacts.structure"><dt>Beams broken / deformed</dt><dd>{{ record.impacts.structure.broken }} / {{ record.impacts.structure.deformed }}</dd></div>
-                  </dl>
-                  <div class="injury-history-zone" ng-repeat="zone in record.impacts.zones track by zone.key">
-                    <span>{{ zone.label }}</span><div aria-hidden="true"><i ng-style="{width: (zone.cm / record.impacts.zones[0].cm * 100) + '%'}"></i></div><b>{{ zone.cm }} cm</b>
-                  </div>
-                  <p class="injury-ems-muted" ng-if="!record.impacts.zones.length">No measured crush zones saved.</p>
-                </section>
-              </div>
-              <section class="injury-history-card" ng-if="record.impacts.captures.length">
-                <h4>Crash captures <span>{{ record.impacts.captures.length }}</span></h4>
-                <div class="injury-history-table"><table>
-                  <thead><tr><th>Capture</th><th>Approach</th><th>End speed</th><th>Peak</th><th>Velocity Δ</th><th>Roll / roof contact</th><th>Intrusion roof / door / dash</th><th>Samples</th></tr></thead>
-                  <tbody><tr ng-repeat="capture in record.impacts.captures track by capture.id">
-                    <th scope="row">{{ capture.id }} <small>{{ capture.stop }}</small></th>
-                    <td>{{ historyValue(capture.approach, 'mph') }}</td><td>{{ historyValue(capture.speedEnd, 'mph') }}</td>
-                    <td>{{ historyValue(capture.peak, 'g') }}</td><td>{{ historyValue(capture.velocityDelta, 'mph') }}</td>
-                    <td>{{ historyValue(capture.roll, 'quarter turns') }}<small ng-if="capture.roll !== null">{{ capture.roofContact ? 'Roof contact' : 'Roof clear' }} · {{ historyValue(capture.rollRate, '°/s') }}</small></td>
-                    <td>{{ historyValue(capture.roof, 'cm') }} / {{ historyValue(capture.door, 'cm') }} / {{ historyValue(capture.dash, 'cm') }}</td>
-                    <td>{{ historyValue(capture.samples) }}<small>{{ historyValue(capture.rate, 'Hz') }} · {{ historyValue(capture.airborne, 's airborne') }}</small></td>
-                  </tr></tbody>
-                </table></div>
-              </section>
-              <section class="injury-history-card" ng-if="record.impacts.events.length">
-                <h4>Impact sequence <span>{{ record.impacts.pulseCount }} pulses</span></h4>
-                <div class="injury-history-table"><table>
-                  <thead><tr><th>Pulse</th><th>Incoming direction</th><th>Duration</th><th>Peak</th><th>Speed change</th><th>Longitudinal / lateral / vertical</th></tr></thead>
-                  <tbody><tr ng-repeat="impact in record.impacts.events track by impact.id">
-                    <th scope="row">{{ impact.id }} <small>Capture {{ impact.capture }} · +{{ impact.offsetMs }} ms</small></th>
-                    <td>{{ impact.direction }} <small>{{ historyValue(impact.bearing, '°') }}</small></td>
-                    <td>{{ impact.durationMs }} ms</td><td>{{ historyValue(impact.peakG, 'g') }}</td><td>{{ historyValue(impact.mph, 'mph') }}</td>
-                    <td>{{ historyValue(impact.longitudinal) }} / {{ historyValue(impact.lateral) }} / {{ historyValue(impact.vertical) }} mph</td>
-                  </tr></tbody>
-                </table></div>
-              </section>
-              </div>
-            </div>
-            <div ng-switch-when="occupants">
-              <nav class="injury-history-patients" aria-label="Recorded occupants">
-                <button type="button" class="injury-history-incident" ng-repeat="seat in record.occupants track by $index"
-                  ng-class="{'is-selected': ems.history.seat === seat.label, 'is-critical': seat.dead}" ng-click="ems.history.seat = seat.label">
-                  <b>{{ seat.label }}</b><small>{{ seat.status || 'Condition unavailable' }}</small>
-                </button>
-              </nav>
-              <div ng-repeat="seat in (record.occupants | filter:{label:ems.history.seat}:true) track by $index">
-                <div class="injury-history-columns" ng-if="record.version">
-                  <section class="injury-history-card"><h4>{{ seat.label }} <span>{{ seat.priority || seat.status }}</span></h4>
-                    <dl class="injury-history-specs">
-                      <div ng-if="seat.identity"><dt>Identity</dt><dd>{{ seat.identity.name }} <small>{{ seat.identity.id }} · {{ seat.identity.birthDate }}</small></dd></div>
-                      <div><dt>Age / weight</dt><dd>{{ historyValue(seat.age, 'yr') }} / {{ historyValue(seat.mass, 'kg') }}</dd></div>
-                      <div><dt>Restraint</dt><dd>{{ historyValue(seat.restraint) }}<span ng-if="seat.helmet"> · Helmet</span></dd></div>
-                      <div><dt>Seat load / ISS</dt><dd>{{ historyValue(seat.force, 'g') }} / {{ historyValue(seat.iss) }}</dd></div>
-                      <div><dt>Modeled survival</dt><dd>{{ historyValue(seat.survival, '%') }}</dd></div>
-                      <div><dt>Hospital / recovery</dt><dd>{{ historyValue(seat.hospitalDays, 'days') }} / {{ historyValue(seat.recoveryHours, 'hours') }}</dd></div>
-                      <div ng-if="seat.cause"><dt>Cause of death</dt><dd>{{ seat.cause }}</dd></div>
-                      <div ng-if="seat.outcome"><dt>EMS disposition</dt><dd class="injury-history-state">{{ seat.outcome }}</dd></div>
-                      <div ng-if="seat.resuscitation"><dt>CPR outcome</dt><dd>{{ seat.resuscitation.restored ? 'Pulse returned' : 'Pulse remained absent' }}
-                        · {{ seat.resuscitation.onBeat }} in rhythm / {{ seat.resuscitation.attempts }}</dd></div>
-                      <div ng-if="seat.permanent"><dt>Recovery outcome</dt><dd>Permanent injury modeled</dd></div>
-                    </dl>
-                  </section>
-                  <section class="injury-history-card"><h4>Last simulated vitals <span ng-if="seat.vitals">{{ emsTime(seat.vitals.time) }} after impact</span></h4>
-                    <dl class="injury-history-specs">
-                      <div><dt>Pulse</dt><dd>{{ historyValue(seat.vitals.pulse, 'bpm') }}</dd></div>
-                      <div><dt>SpO₂</dt><dd>{{ historyValue(seat.vitals.oxygen, '%') }}</dd></div>
-                      <div><dt>Respiration</dt><dd>{{ historyValue(seat.vitals.respiratory, 'breaths/min') }}</dd></div>
-                      <div ng-if="seat.vitals.systolic"><dt>Blood pressure</dt><dd>{{ seat.vitals.systolic }}/{{ seat.vitals.diastolic }} mmHg</dd></div>
-                      <div><dt>Blood remaining / baseline</dt><dd>{{ historyValue(seat.vitals.remaining, 'mL') }} / {{ historyValue(seat.vitals.baseline, 'mL') }}</dd></div>
-                      <div><dt>Blood lost / ongoing</dt><dd>{{ historyValue(seat.vitals.lost, 'mL') }} / {{ historyValue(seat.vitals.bleed, 'mL/min') }}</dd></div>
-                    </dl>
-                  </section>
-                </div>
-                <section class="injury-history-card" ng-if="seat.chart.entries.length"><h4>Field care record</h4>
-                  <div class="injury-history-finding" ng-repeat="entry in seat.chart.entries track by entry.id">
-                    <b>{{ entry.title }}</b><small>{{ entry.provider ? entry.provider + ' · ' : '' }}{{ emsTime(entry.time) }} into response</small><p>{{ entry.text }}</p>
-                    <small ng-if="entry.after.pulse !== undefined">Pulse {{ historyValue(entry.before.pulse, '') }} → {{ historyValue(entry.after.pulse, 'bpm') }} ·
-                      SpO₂ {{ historyValue(entry.before.oxygen, '%') }} → {{ historyValue(entry.after.oxygen, '%') }} ·
-                      Blood loss {{ historyValue(entry.before.bleed, '') }} → {{ historyValue(entry.after.bleed, 'mL/min') }}</small>
-                  </div>
-                </section>
-                <section class="injury-history-card" ng-if="seat.chart.handoff"><h4>Hospital handoff</h4>
-                  <p>{{ seat.chart.handoff.destination }} · {{ seat.chart.handoff.priority }} · {{ emsTime(seat.chart.handoff.time) }}</p>
-                  <p ng-if="seat.chart.handoff.routingNote">{{ seat.chart.handoff.routingNote }}</p>
-                  <p ng-if="seat.chart.handoff.internalInjury">Suspected internal injury reported to the receiving team.</p>
-                </section>
-                <section class="injury-history-card" ng-if="seat.coroner.reference"><h4>Coroner case <span>{{ seat.coroner.reference }}</span></h4>
-                  <p>{{ seat.coroner.identification }} · Examination {{ emsTime(seat.coroner.examinedAt) }}</p>
-                  <p ng-if="seat.coroner.receivedAt !== undefined">Custody transfer {{ emsTime(seat.coroner.receivedAt) }}</p>
-                  <p ng-if="seat.coroner.notes">{{ seat.coroner.notes }}</p>
-                </section>
-                <section class="injury-history-card" ng-if="seat.readings.length > 1"><h4>Vitals over time</h4>
-                  <div class="injury-history-table"><table>
-                    <thead><tr><th>After impact</th><th>Pulse</th><th>Oxygen</th><th>Respiration</th><th>Pressure</th><th>Blood lost</th><th>Condition</th></tr></thead>
-                    <tbody><tr ng-repeat="reading in seat.readings track by $index">
-                      <th scope="row">{{ emsTime(reading.time) }}</th><td>{{ historyValue(reading.pulse, 'bpm') }}</td>
-                      <td>{{ historyValue(reading.oxygen, '%') }}</td><td>{{ historyValue(reading.respiratory, '/min') }}</td>
-                      <td>{{ reading.systolic ? reading.systolic + '/' + reading.diastolic + ' mmHg' : '—' }}</td>
-                      <td>{{ historyValue(reading.lost, 'mL') }}</td><td class="injury-history-state">{{ reading.status }}</td>
-                    </tr></tbody>
-                  </table></div>
-                </section>
-                <section class="injury-history-card" ng-if="seat.conditions.length"><h4>Clinical conditions</h4>
-                  <dl class="injury-history-specs">
-                    <div ng-repeat="condition in seat.conditions track by $index"><dt>{{ condition.label }}</dt><dd>{{ condition.value }} <small>{{ condition.description }}</small></dd></div>
-                  </dl>
-                </section>
-                <section class="injury-history-card"><h4>Injury findings <span>{{ seat.findings.length }}</span></h4>
-                  <p class="injury-ems-muted" ng-if="!seat.findings.length">No findings saved for this seat.</p>
-                  <div class="injury-history-finding" ng-repeat="item in seat.findings track by $index">
-                    <b>{{ item.title || item }}</b><small ng-if="item.severity">{{ item.severity }} · AIS {{ item.ais }}</small>
-                    <p ng-if="item.description">{{ item.description }}</p><small ng-if="item.cause">{{ item.cause }}</small>
-                  </div>
-                </section>
-              </div>
-            </div>
-            <div ng-switch-when="response">
-              <section class="injury-history-card"><h4>Response record <span ng-if="record.scene.elapsed">Elapsed {{ emsTime(record.scene.elapsed) }}</span></h4>
-                <dl class="injury-history-specs">
-                  <div ng-if="record.vehicleDisposition"><dt>Vehicle disposition</dt><dd>{{ emsDispositionLabel(record.vehicleDisposition) }}<small ng-if="record.totalLoss && record.vehicleDisposition === 'impound'">Insurer also marked a total loss</small></dd></div>
-                  <div ng-repeat="unit in record.scene.units track by unit.label"><dt>{{ unit.label }}<small ng-if="unit.department">{{ unit.department }}</small></dt><dd class="injury-history-state">{{ unit.status.replace('_',' ') }}<small ng-if="unit.arrived !== undefined">Arrived at {{ emsTime(unit.arrived) }}</small></dd></div>
-                  <div ng-if="record.citations.length"><dt>Citations</dt><dd>{{ record.citations.join(', ') }}</dd></div>
-                </dl>
-                <details ng-repeat="unit in record.units track by $index"><summary>{{ unit.label }} assessment</summary>
-                  <p>{{ unit.assessment.notes || 'Assessment logged' }}</p>
-                  <p ng-repeat="(key, answer) in unit.assessment.answers">{{ answer }}</p>
-                </details>
-                <p class="injury-ems-muted" ng-if="!record.scene.units.length && !record.units.length && !record.citations.length">No unit records saved.</p>
-              </section>
-              <section class="injury-history-card" ng-if="record.scene.log.length"><h4>Scene communications</h4>
-                <ol class="injury-history-comms">
-                  <li ng-repeat="line in record.scene.log | orderBy:'-time' track by $index"><time>{{ emsTime(line.time) }}</time><div><b>{{ line.speaker }}</b><p>{{ line.text }}</p></div></li>
-                </ol>
-              </section>
-              <section class="injury-history-card" ng-if="record.scene.equipment.length || record.scene.access.FL || record.scene.access.FR || record.scene.access.RL || record.scene.access.RR">
-                <h4>Equipment and extrication</h4>
-                <dl class="injury-history-specs">
-                  <div ng-repeat="item in record.scene.equipment track by item.id"><dt>{{ item.label }} {{ item.id }}</dt><dd>{{ historyValue(item.x, 'm E') }} · {{ historyValue(item.y, 'm N') }}</dd></div>
-                  <div ng-repeat="door in sceneCommand.doors track by door.key" ng-if="record.scene.access[door.key]"><dt>{{ door.label }} door</dt><dd>{{ record.scene.access[door.key] === 'physical' ? 'Physically opened' : 'Access simulated' }}</dd></div>
-                </dl>
-              </section>
-            </div>
-            <div ng-switch-when="costs">
-              <p class="injury-ems-muted" ng-if="!record.estimate">No cost estimate saved.</p>
-              <div class="injury-history-columns" ng-if="record.estimate">
-                <section class="injury-history-card"><h4>Vehicle claim <span>{{ record.estimate.disposition }}</span></h4>
-                  <p>{{ record.estimate.reason }}</p>
-                  <dl class="injury-history-specs">
-                    <div><dt>Pre-loss value</dt><dd>{{ historyValue(record.estimate.value | currency) }} <small>{{ record.estimate.valueSource }}</small></dd></div>
-                    <div><dt>Shop estimate</dt><dd>{{ historyValue(record.estimate.shop | currency) }}</dd></div>
-                    <div><dt>Insurer repair estimate</dt><dd>{{ historyValue(record.estimate.market | currency) }}</dd></div>
-                    <div><dt>Repairs / pre-loss value</dt><dd>{{ record.estimate.repairShare == null ? '—' : historyValue(record.estimate.repairShare * 100, '%') }}</dd></div>
-                    <div><dt>Collision payout</dt><dd>{{ historyValue(record.estimate.collision.paid | currency) }}</dd></div>
-                    <div><dt>Deductible</dt><dd>{{ historyValue(record.estimate.collision.deductible | currency) }}</dd></div>
-                  </dl>
-                </section>
-                <section class="injury-history-card"><h4>Medical estimate <span>{{ record.estimate.medicalRegion }}</span></h4>
-                  <dl class="injury-history-specs">
-                    <div><dt>Billed</dt><dd>{{ record.estimate.billed | currency }}</dd></div>
-                    <div><dt>Plan allowed</dt><dd>{{ record.estimate.allowed | currency }}</dd></div>
-                    <div><dt>Health plan pays</dt><dd>{{ record.estimate.insurer | currency }}</dd></div>
-                    <div><dt>Patient share</dt><dd>{{ record.estimate.patient | currency }}</dd></div>
-                  </dl>
-                  <details ng-repeat="bill in record.estimate.bills track by $index">
-                    <summary>{{ bill.label }} · {{ bill.billed | currency }}</summary>
-                    <dl class="injury-history-specs"><div ng-repeat="line in bill.rows track by $index"><dt>{{ line.label }}</dt><dd>{{ line.billed | currency }}</dd></div></dl>
-                  </details>
-                </section>
-              </div>
-              <section class="injury-history-card" ng-if="record.estimate.repairLines.length"><h4>Repair operations</h4>
-                <dl class="injury-history-specs">
-                  <div ng-repeat="line in record.estimate.repairLines track by $index"><dt>{{ line.label }} · {{ historyValue(line.quantity, line.unit) }}</dt><dd>{{ line.amount | currency }}</dd></div>
-                </dl>
-              </section>
-            </div>
-          </div>
+          <footer class="history-evidence-pager"><span>{{ ems.historyRecord.updated | date:'MMM d · h:mm a' }} <small>LAST SAVED</small></span><div><button ng-click="historyPageStep(-1)" ng-disabled="ems.history.page <= 0">← Previous</button><label>Page <input type="number" min="1" ng-attr-max="{{ ems.historyPages.length }}" ng-model="ems.historyJump" ng-change="historyJumpPage()" aria-label="Evidence page"> / {{ ems.historyPages.length }}</label><button ng-click="historyPageStep(1)" ng-disabled="ems.history.page + 1 >= ems.historyPages.length">Next →</button></div></footer>
         </main>
+        <main class="history-no-case" ng-if="!ems.historyRecord"><small>INCIDENT ARCHIVE</small><h3>Every crash has a record.</h3><p>Select a saved case to review its evidence, patients and response.</p></main>
       </div>
+      <div class="history-storage-alert" ng-if="ems.historyStorageError" role="alert">{{ ems.historyStorageError }}</div>
     </section>
   </div>

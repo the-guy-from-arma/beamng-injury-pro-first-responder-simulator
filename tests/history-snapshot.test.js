@@ -58,6 +58,7 @@ test('the archive updates one crash across dispatch and retains the stored vital
   const ems = {};
   let recoveryResult = false;
   let recoveryRequest;
+  let quotaFailure = false;
   let disk = [{ key: 'legacy', date: 1, vehicle: '1996', occupants: [] }];
   runInNewContext(readFileSync(require.resolve('../src/ems-history.js'), 'utf8'), {
     scope, ems, currentVehId: 10, staleInstance: () => false,
@@ -70,12 +71,20 @@ test('the archive updates one crash across dispatch and retains the stored vital
     rotateOccupantIdentities() {},
     occupantIdentity: () => ({ name: 'Avery Reed', id: 'BL-123456789' }),
     activeOccupants: { driver: { age: 21, massKg: 65 } },
-    window: { BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
+    window: { addEventListener() {}, removeEventListener() {}, BeamNGHistoryViewer: require('../src/history-viewer'), BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
       BeamNGInjuryReconstruction: { damageZones: () => [{ key: 'FL', cm: 20 }] } },
     replayStore: () => ({ items: [impact] }), currentImpactEvents: () => [],
-    injuryEffectsApi: { readPreference: () => disk }, injuryEffectsStorage: { setItem: (_, json) => { disk = JSON.parse(json); } }
+    injuryEffectsApi: { readPreference: () => disk }, injuryEffectsStorage: { setItem: (_, json) => { if (quotaFailure) throw Error('Quota exceeded'); disk = JSON.parse(json); } }
   });
   scope.openCrashHistory();
+  assert.equal(ems.historySections.length, 7);
+  assert.ok(ems.historyPages.length > 0);
+  ems.historyJump = 1.8;
+  scope.historyJumpPage();
+  assert.equal(ems.history.page, 0, 'Page input is clamped to a whole evidence page');
+  scope.historySelectSection('occupants');
+  assert.equal(ems.history.tab, 'occupants');
+  scope.historySelectSection('brief');
   assert.equal(disk[0].vehicle, 'Civic');
   assert.equal(disk[0].impacts.approach, 67.1);
   assert.equal(disk[0].occupants[0].vitals.pulse, 125);
@@ -126,4 +135,11 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.equal(disk.find(record => record.key === 'capture-reset').status, 'Reset');
   assert.equal(scope.resetFinished, true);
   assert.equal(ems.resetPrompt, false);
+  const storedBefore = JSON.stringify(disk);
+  quotaFailure = true;
+  impact.injuryHistoryKey = 'quota-case';
+  scope.response = {active: false};
+  scope.openCrashHistory();
+  assert.equal(JSON.stringify(disk), storedBefore, 'Storage failure never overwrites the saved archive');
+  assert.match(ems.historyStorageError, /preserved/);
 });

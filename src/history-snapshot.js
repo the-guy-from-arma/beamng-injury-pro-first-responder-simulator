@@ -27,6 +27,8 @@
       var capture = captures[captures.length - 1];
       capture.speedEnd = numeric(sample.captureEndGroundSpeedMs, 2.236936);
       capture.samples += sample.t.length;
+      capture.chunks = (capture.chunks || 0) + 1;
+      if (sample.sampleRateHz > 0) capture.sampleSeconds = Math.round(((capture.sampleSeconds || 0) + sample.t.length / sample.sampleRateHz) * 1000) / 1000;
       capture.rate = numeric(sample.sampleRateHz);
       capture.stop = sample.stopReason || '';
       capture.peak = Math.max(capture.peak, numeric(sample.peakResultantG) || 0);
@@ -55,7 +57,7 @@
       direction: crashPulses.length ? crashPulses.reduce(function (max, event) {
         return event.peakG > max.peakG ? event : max;
       }).direction : '', pulseCount: events.length, captures: captures.slice(0, 30),
-      events: crashPulses, zones: zones, structure: structure ? {
+      captureCount: captures.length, events: crashPulses, zones: zones, structure: structure ? {
         total: structure.total, deformed: structure.deformed, broken: structure.broken
       } : null
     };
@@ -73,6 +75,8 @@
       chart: response.chart ? JSON.parse(JSON.stringify(response.chart)) : null,
       resuscitation: response.lastResuscitation || null,
       coroner: response.coroner ? JSON.parse(JSON.stringify(response.coroner)) : null,
+      treatment: JSON.parse(JSON.stringify(response.fieldCare || seat.fieldCare || {})),
+      findingCount: (seat.injuries || []).length,
       assessed: response.assessed === true, vitals: {
         time: numeric(seat.patientElapsedS), pulse: numeric(vital.pulse), oxygen: numeric(vital.oxygen),
         systolic: numeric(vital.systolic), diastolic: numeric(vital.diastolic),
