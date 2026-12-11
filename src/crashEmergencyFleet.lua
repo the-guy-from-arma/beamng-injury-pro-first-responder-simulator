@@ -1,9 +1,14 @@
-local M = {version = 6}
+local M = {version = 7}
 
 local legacyOrder = {police = 1, ems = 2, engine = 3, ladder = 4, tow = 5, coroner = 6}
 local configurations = {
   police = {model = 'bastion', config = 'police_v8_awd_A', length = 3.2, width = 1.3, height = 1.8},
+  citySuv = {model = 'roamer', config = 'police', length = 3.5, width = 1.4, height = 2.25},
+  countySuv = {model = 'roamer', config = 'sheriff', length = 3.5, width = 1.4, height = 2.25},
+  durangoCity = {model = 'flanje_durango', config = 'Durango Pursuit', length = 3.5, width = 1.4, height = 2.25},
+  durangoCounty = {model = 'flanje_durango', config = 'Flanje County Sheriff', length = 3.5, width = 1.4, height = 2.25},
   ems = {model = 'van', config = 'ambulance', length = 3.8, width = 1.5, height = 3.0},
+  ambulanceTruck = {model = 'pickup', config = 'd45_diesel_4wd_ambulance_A', length = 4.1, width = 1.55, height = 3.25},
   engine = {model = 'midtruck', config = '6x6_firetruck_diesel', length = 4.5, width = 1.6, height = 3.6},
   ladder = {model = 'midtruck', config = '6x6_firetruck_petrol', length = 4.5, width = 1.6, height = 3.6},
   tow = {model = 'pickup', config = 'd45_diesel_rollback_M', length = 4.5, width = 1.55, height = 3.25},
@@ -226,7 +231,13 @@ function M.retry(fleet, units, vehicle)
 end
 
 local function spawnUnit(fleet, state, key, now)
-  local config = configurations[state.role or key]
+  local variant = state.vehicle
+  local upgrade = variant == 'citySuv' and 'durangoCity' or variant == 'countySuv' and 'durangoCounty' or nil
+  if upgrade and FS then
+    local candidate = configurations[upgrade]
+    if FS:fileExists(('vehicles/%s/%s.pc'):format(candidate.model, candidate.config)) then variant = upgrade end
+  end
+  local config = configurations[variant] or configurations[state.role or key]
   local checked = 0
   fleet.blockers = {}
   for _, spot in ipairs(fleet.spots) do

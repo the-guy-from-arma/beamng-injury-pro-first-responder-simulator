@@ -269,7 +269,7 @@ foreach ($name in $assets.Keys) {
 }
 $names += @($assets.Keys)
 $js = $js.Replace('document.documentElement.appendChild(portalRoot);', 'document.body.appendChild(portalRoot);')
-$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, .injury-command, .injury-command-launch, .injury-gm-world, $2')
+$js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-overlay)", '$1.injury-ems-backdrop, .injury-command, .injury-dispatch-shade, .injury-gm-world, $2')
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
@@ -429,7 +429,7 @@ $js = $js.Replace(',responseSettingsRestored=false;', ';')
 
 $html = $source['app.html']
 $html = $html.Replace('.cip-app:not(.cip-fullscreen) > :not(.cip-response) {',
-    '.cip-app:not(.cip-fullscreen) > :not(.cip-response):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle):not(.injury-command):not(.injury-command-launch) {')
+    '.cip-app:not(.cip-fullscreen) > :not(.cip-response):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle):not(.injury-command):not(.injury-dispatch-shade) {')
 $legacyAudioPanel = '(?m)^  <div class="cip-response-settings-overlay"[^\r\n]*\r?\n'
 $html = [regex]::Replace($html, $legacyAudioPanel, '')
 $html = $html.Replace('Emergency response · simulated', 'Emergency response')

@@ -34,7 +34,11 @@ In a simulated cardiac arrest, use **Start CPR**, assign ventilation, and tap **
 
 ## Additional units and vehicle disposition
 
-Select each responder in **Dispatch Center**. Medic 2 and Police 2 are available locally alongside Medic 1, Police 1, Engine 1, and Ladder 1. Expand **Mutual aid** for County Medic 3, Sheriff 1, or County Engine 2. These county units have 45, 55, and 70 seconds of simulated travel before they can stage. Each dispatch group still gets one en-route call and one arrival call.
+Open **Dispatch Center** from the EMS panel in the driver view, the treatment header, or Game Master. Choose units from **City response** and **Mutual aid**. Selections carry across the two tabs, so you can send multiple units from several departments together. Use each department’s **Toggle all** button to select or clear its available units.
+
+City EMS, City Police, and City Fire and Rescue provide the local response. County EMS, County Sheriff, County Fire, and State Patrol provide mutual aid with travel times of 45–80 simulated seconds before staging. Each dispatch group gets one en-route call and one arrival call.
+
+Additional medics can stage in the stock Gavril D45 ambulance. For selected SUV patrol units, Injury Pro uses supported Durango police and sheriff configurations when the matching local mod is present, with stock Roamers available as a fallback.
 
 The first medic on scene handles player-directed care. Additional medics assess and treat different passengers while you work. The treatment window and Game Master show each AI medic’s current action. Completed care and hospital handoffs appear in the patient chart with the medic’s callsign.
 

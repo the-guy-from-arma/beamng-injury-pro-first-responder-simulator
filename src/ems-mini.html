@@ -1,12 +1,17 @@
-  <section class="injury-ems-mini" ng-if="!fullscreen && !injuryReplayPlayback && !sceneCommand.mode && damagePanelOpen !== false" aria-label="Emergency response">
+  <section class="injury-ems-mini" ng-if="!fullscreen && !injuryReplayPlayback && !sceneCommand.mode &&
+        (damagePanelOpen !== false || dispatchDeskAvailable())" aria-label="Emergency response">
     <header>
       <strong>EMS response</strong>
       <span ng-class="{ 'is-on-scene': response.atScene && !response.settings.racingMode }">{{ response.settings.racingMode ? 'Disabled in racing mode' :
         (response.atScene ? 'Medic on scene' : (response.dispatched ? 'Dispatched' : (response.active ? 'Awaiting dispatch' : 'Standing by'))) }}</span>
     </header>
     <div class="injury-ems-mini-actions">
+      <button type="button" class="injury-ems-button is-primary" ng-if="dispatchDeskAvailable()"
+              ng-click="openDispatchDesk()">Dispatch Center <span aria-hidden="true">→</span></button>
       <button type="button" class="injury-ems-button is-primary" ng-if="response.active && response.atScene" ng-click="emsOpen()">Open treatment <span aria-hidden="true">→</span></button>
-      <button type="button" class="injury-ems-button" ng-if="!response.settings.racingMode && !sceneCommand.gameMenu && injuryEffectsInGame !== false"
+    </div>
+    <div class="injury-ems-mini-actions" ng-if="damagePanelOpen !== false">
+      <button type="button" class="injury-ems-button" ng-if="dispatchDeskAvailable()"
               ng-click="toggleGameMasterView()" ng-disabled="sceneCommand.pending">Game Master view</button>
       <button type="button" class="injury-ems-button" ng-click="openReport()">Full report</button>
       <button type="button" class="injury-ems-button" ng-click="openCrashHistory()">Crash history</button>
@@ -15,7 +20,7 @@
       <button type="button" class="injury-ems-button" ng-if="toggleSeatPanel" ng-click="toggleSeatPanel()">Occupants</button>
       <button type="button" class="injury-ems-button" ng-if="toggleSettings" ng-click="toggleSettings()">Injury settings</button>
     </div>
-    <section class="injury-ems-occupants" ng-if="reportSeats.length" aria-label="Occupant conditions">
+    <section class="injury-ems-occupants" ng-if="damagePanelOpen !== false && reportSeats.length" aria-label="Occupant conditions">
       <h3>Occupant conditions</h3>
       <dl>
         <div ng-repeat="seat in reportSeats track by seat.key">
@@ -26,7 +31,7 @@
         </div>
       </dl>
     </section>
-    <div class="injury-ems-access" ng-if="response.active">
+    <div class="injury-ems-access" ng-if="damagePanelOpen !== false && response.active">
       <div class="injury-ems-unit-mini" ng-repeat="key in emsRosterKeys() track by key">
         <span>{{ response.units[key].label }}</span><b>{{ emsUnitText(response.units[key]) }}</b>
       </div>
@@ -39,7 +44,7 @@
       <small class="injury-ems-muted" ng-if="response.trafficCleared">{{ response.trafficCleared }} traffic vehicles moved</small>
     </div>
     <p class="injury-ems-radio-caption" ng-if="radioNow"><b>On air</b> {{ radioNow }}</p>
-    <div class="injury-ems-options" ng-if="ems.showOptions">
+    <div class="injury-ems-options" ng-if="damagePanelOpen !== false && ems.showOptions">
       <label><input type="checkbox" ng-model="ems.options.racingMode" ng-change="emsSaveSettings()"> Racing mode</label>
       <label><input type="checkbox" ng-model="ems.options.autoGameMaster" ng-change="emsSaveSettings()"> Open Game Master on third-person impact</label>
       <label><input type="checkbox" ng-model="ems.options.arrivalPopup" ng-change="emsSaveSettings()"> Open treatment when parked</label>

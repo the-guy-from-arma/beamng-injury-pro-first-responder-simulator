@@ -138,9 +138,7 @@
         else if (ems.historyOpen) scope.closeCrashHistory();
         else if (ems.open) scope.emsClose();
         else if (command.mode === 'scene' && scope.cancelScenePlacement()) return;
-        else if (command.mode === 'dispatch' && scope.response.scene && scope.response.scene.view !== 'driver') {
-          scope.openGameMaster();
-        } else scope.closeSceneCommand();
+        else scope.closeSceneCommand();
       }
 
       function padButton(action) {

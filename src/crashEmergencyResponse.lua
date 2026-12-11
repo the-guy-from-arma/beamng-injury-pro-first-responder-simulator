@@ -1,4 +1,4 @@
-local M = {version = 33, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 34, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -92,13 +92,22 @@ local settings = {racingMode = false, autoGameMaster = true, delay = 0, minSever
 local units = {
   {key = 'police', role = 'police', label = 'Police 1', plate = 'POLICE 1', primary = true},
   {key = 'police2', role = 'police', label = 'Police 2', plate = 'POLICE 2', travel = 6},
+  {key = 'police3', role = 'police', label = 'Police 3', plate = 'POLICE 3', travel = 12, vehicle = 'citySuv'},
   {key = 'ems', role = 'ems', label = 'Medic 1', plate = 'MEDIC 1', primary = true},
-  {key = 'ems2', role = 'ems', label = 'Medic 2', plate = 'MEDIC 2', travel = 8},
+  {key = 'ems2', role = 'ems', label = 'Medic 2', plate = 'MEDIC 2', travel = 8, vehicle = 'ambulanceTruck'},
+  {key = 'ems3', role = 'ems', label = 'Medic 4', plate = 'MEDIC 4', travel = 14, vehicle = 'ambulanceTruck'},
   {key = 'engine', role = 'engine', label = 'Engine 1', plate = 'ENGINE 1', primary = true},
   {key = 'ladder', role = 'ladder', label = 'Ladder 1', plate = 'LADDER 1', primary = true},
+  {key = 'engine2', role = 'engine', label = 'Engine 2', plate = 'ENGINE 2', travel = 12},
+  {key = 'rescue', role = 'engine', label = 'Rescue 1', plate = 'RESCUE 1', travel = 18},
   {key = 'countyEms', role = 'ems', label = 'County Medic 3', plate = 'CNTY M3', department = 'County EMS', travel = 45},
+  {key = 'countyEms2', role = 'ems', label = 'County Medic 5', plate = 'CNTY M5', department = 'County EMS', travel = 55, vehicle = 'ambulanceTruck'},
   {key = 'countyPolice', role = 'police', label = 'Sheriff 1', plate = 'SHERIFF 1', department = 'County Sheriff', travel = 55},
+  {key = 'countyPolice2', role = 'police', label = 'Sheriff 2', plate = 'SHERIFF 2', department = 'County Sheriff', travel = 65, vehicle = 'countySuv'},
   {key = 'countyEngine', role = 'engine', label = 'County Engine 2', plate = 'CNTY E2', department = 'County Fire', travel = 70},
+  {key = 'countyLadder', role = 'ladder', label = 'County Ladder 2', plate = 'CNTY L2', department = 'County Fire', travel = 80},
+  {key = 'statePolice', role = 'police', label = 'State Patrol 1', plate = 'STATE 1', department = 'State Patrol', travel = 65},
+  {key = 'statePolice2', role = 'police', label = 'State Patrol 2', plate = 'STATE 2', department = 'State Patrol', travel = 75, vehicle = 'citySuv'},
   {key = 'tow', role = 'tow', label = 'Tow 1', recovery = true},
   {key = 'coroner', role = 'coroner', label = 'Coroner 1', afterDeath = true}
 }
@@ -405,7 +414,7 @@ local function beginIncident(vehicle, crash)
   if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
     if not unit.recovery then
-      incident.units[unit.key] = {label = unit.label, role = unit.role, plate = unit.plate, order = unitOrder[unit.key],
+      incident.units[unit.key] = {label = unit.label, role = unit.role, plate = unit.plate, order = unitOrder[unit.key], vehicle = unit.vehicle,
         department = unit.department, status = unit.afterDeath and 'locked' or 'available',
         message = unit.afterDeath and 'Requires documented death' or 'Available'}
     end

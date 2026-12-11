@@ -9,6 +9,7 @@ function mount() {
   const calls = [];
   const dispatchCallbacks = [];
   const frames = new Map();
+  const ems = { options: { dispatchDesk: true }, open: false };
   let nextFrame = 0;
   let focused;
   const buttons = ['Grab', 'Cone'].map(label => ({
@@ -27,8 +28,8 @@ function mount() {
     $on: (name, listener) => events.set(name, listener),
     $applyAsync: callback => callback && callback(),
     $watch() {},
-    emsClose() {},
-    emsOpen() {},
+    emsClose() { ems.open = false; },
+    emsOpen() { ems.open = true; },
     emsDispatch: () => calls.push({ action: 'dispatch' })
   };
   const timeout = callback => ({ callback });
@@ -37,7 +38,7 @@ function mount() {
     require.resolve('../src/' + file), 'utf8')).join('\n');
   runInNewContext(source, {
     scope,
-    ems: { options: { dispatchDesk: true } },
+    ems,
     emsSpeed: 0,
     staleInstance: () => false,
     emsCommand: (name, data, callback) => {
@@ -55,7 +56,7 @@ function mount() {
     $timeout: timeout
   });
   return {
-    scope, calls,
+    scope, calls, ems,
     completeDispatch(value) { dispatchCallbacks.shift()(value); },
     publish() { events.get('CrashEmergencyResponse')(null, scope.response); },
     get focus() { return focused; },
@@ -189,6 +190,31 @@ test('fatal dispatch allows an individually selected county medic instead of add
   scope.toggleDispatchUnit('countyEms');
   scope.dispatchSceneUnits();
   assert.deepEqual(Array.from(calls.at(-1).units), ['countyEms']);
+});
+
+test('dispatch opens in driver view and preserves selections across departments and views', () => {
+  const {scope, ems, publish, calls} = mount();
+  scope.response.unitRoster = [
+    {key: 'ems', role: 'ems'}, {key: 'ems2', role: 'ems'}, {key: 'ems3', role: 'ems'},
+    {key: 'countyEms', role: 'ems', department: 'County EMS'},
+    {key: 'statePolice', role: 'police', department: 'State Patrol'}
+  ];
+  publish();
+  ems.open = true;
+  scope.openDispatchDesk();
+  assert.equal(scope.dispatchDeskVisible(), true);
+  assert.equal(ems.open, false);
+  assert.deepEqual(Array.from(scope.dispatchDepartments('mutual')), ['County EMS', 'State Patrol']);
+  scope.selectDispatchDepartment('City EMS');
+  scope.sceneCommand.dispatchGroup = 'mutual';
+  scope.selectDispatchDepartment('County EMS');
+  scope.selectDispatchDepartment('State Patrol');
+  scope.dispatchSceneUnits();
+  assert.deepEqual(Array.from(calls.at(-1).units), ['ems','ems2','ems3','countyEms','statePolice']);
+  scope.closeSceneCommand();
+  assert.equal(ems.open, true);
+  assert.equal(scope.sceneCommand.mode, '');
+  assert.equal(scope.response.scene.view, 'driver');
 });
 
 test('an impact opens Game Master immediately without sending a dispatch request', () => {

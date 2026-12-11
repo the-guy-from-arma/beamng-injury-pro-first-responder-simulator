@@ -1,23 +1,24 @@
-  <button type="button" class="injury-command-launch" ng-show="!sceneCommand.mode && !ems.open && !fullscreen &&
-          !injuryReplayPlayback && !injuryFatalityVisible() && !sceneCommand.gameMenu && injuryEffectsInGame !== false && !response.settings.racingMode"
-          ng-click="openDispatchDesk()"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png">Dispatch Center</button>
+  <div class="injury-dispatch-shade" ng-show="dispatchDeskVisible()" aria-hidden="true"></div>
   <div class="injury-gm-world" ng-show="sceneCommand.mode === 'scene' && !ems.open && !ems.historyOpen && !responseSettingsOpen &&
        !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false" aria-hidden="true">
     <span class="injury-gm-reticle" ng-show="sceneCommand.padActive && !sceneCommand.catalogOpen"></span>
   </div>
   <section class="injury-command" ng-class="{'injury-command-desk': sceneCommand.mode === 'dispatch'}"
            ng-show="sceneCommand.mode && !ems.open && !ems.historyOpen && !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false"
-           aria-label="Incident command">
+           ng-attr-role="{{ sceneCommand.mode === 'dispatch' ? 'dialog' : 'region' }}"
+           ng-attr-aria-modal="{{ sceneCommand.mode === 'dispatch' || undefined }}" aria-labelledby="injury-command-title">
     <header class="injury-command-header">
       <img class="injury-brand-mark" alt="" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png">
       <div>
-        <h2 class="injury-command-title" tabindex="-1">{{ sceneCommand.mode === 'dispatch' ? 'Dispatch Center' : (response.scene.view === 'ground' ? 'On-scene response' : 'Game Master') }}</h2>
+        <h2 class="injury-command-title" id="injury-command-title" tabindex="-1">{{ sceneCommand.mode === 'dispatch' ? 'Dispatch Center' : (response.scene.view === 'ground' ? 'On-scene response' : 'Game Master') }}</h2>
         <p ng-if="response.location">{{ response.location }}</p>
       </div>
       <time ng-if="response.active" aria-label="Incident elapsed time">{{ emsTime(response.elapsed) }}</time>
       <button type="button" class="injury-ems-button"
-              ng-click="response.scene && response.scene.view !== 'driver' ? toggleGameMasterView() : closeSceneCommand()"
-              ng-disabled="sceneCommand.pending">{{ injuryFatalityLocked() ? (sceneCommand.mode === 'scene' ? 'Back to dispatch' : 'Back to fatality') : 'Return to driver' }}</button>
+              ng-click="closeSceneCommand()" ng-disabled="sceneCommand.pending">{{ sceneCommand.mode === 'dispatch' ?
+                (sceneCommand.dispatchFrom === 'treatment' ? 'Back to treatment' : (sceneCommand.dispatchFrom === 'scene' ? 'Back to Game Master' :
+                (injuryFatalityLocked() ? 'Back to fatality' : 'Close dispatch'))) :
+                (injuryFatalityLocked() ? 'Back to dispatch' : 'Return to driver') }}</button>
     </header>
     <p class="injury-command-keys injury-command-pad-keys" ng-if="sceneCommand.padActive">
       <b>D-pad</b> Focus · <b>A</b> Select · <b>B</b> Back · <b>Y</b> {{ sceneCommand.mode === 'scene' ? 'Dispatch Center' : 'Game Master' }}
@@ -64,31 +65,36 @@
       </section>
 
       <section class="injury-dispatch-assignment" ng-if="dispatchAvailableUnits().length" aria-labelledby="injury-dispatch-assignment-title">
-        <h3 id="injury-dispatch-assignment-title">{{ response.dispatched ? 'Send another unit' : 'Choose units to send' }}</h3>
-        <div class="injury-dispatch-units">
-          <button type="button" class="injury-ems-button injury-dispatch-unit" ng-repeat="key in dispatchAvailableUnits('local') track by key"
-                  ng-attr-aria-pressed="{{ !!sceneCommand.selectedUnits[key] || dispatchUnitRequired(key) }}"
-                  ng-disabled="sceneCommand.dispatching || dispatchUnitRequired(key)" ng-click="toggleDispatchUnit(key)">
-            <span class="injury-dispatch-check" aria-hidden="true"></span>
-            <span><b>{{ dispatchUnit(key).label }}</b><small>{{ sceneCommand.unitDuties[dispatchUnit(key).role] }}</small></span>
-          </button>
+        <h3 id="injury-dispatch-assignment-title">{{ response.dispatched ? 'Request additional units' : 'Assign responders' }}</h3>
+        <div class="injury-dispatch-groups" role="group" aria-label="Response coverage">
+          <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ sceneCommand.dispatchGroup === 'local' }}"
+                  ng-click="sceneCommand.dispatchGroup = 'local'">City response <small>{{ dispatchAvailableUnits('local').length }} available</small></button>
+          <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ sceneCommand.dispatchGroup === 'mutual' }}"
+                  ng-click="sceneCommand.dispatchGroup = 'mutual'">Mutual aid <small>{{ dispatchAvailableUnits('mutual').length }} available</small></button>
         </div>
-        <details class="injury-dispatch-mutual" ng-if="dispatchAvailableUnits('mutual').length">
-          <summary>Mutual aid</summary>
+        <section class="injury-dispatch-department" ng-repeat="department in dispatchDepartments(sceneCommand.dispatchGroup) track by department">
+          <header>
+            <h4>{{ department }}</h4>
+            <button type="button" class="injury-ems-button" ng-disabled="sceneCommand.dispatching"
+                    ng-click="selectDispatchDepartment(department)" ng-attr-aria-label="{{ 'Toggle all available units in ' + department }}">Toggle all</button>
+          </header>
           <div class="injury-dispatch-units">
-            <button type="button" class="injury-ems-button injury-dispatch-unit" ng-repeat="key in dispatchAvailableUnits('mutual') track by key"
+            <button type="button" class="injury-ems-button injury-dispatch-unit" ng-repeat="key in dispatchAvailableUnits(sceneCommand.dispatchGroup, department) track by key"
                     ng-attr-aria-pressed="{{ !!sceneCommand.selectedUnits[key] || dispatchUnitRequired(key) }}"
                     ng-disabled="sceneCommand.dispatching || dispatchUnitRequired(key)" ng-click="toggleDispatchUnit(key)">
               <span class="injury-dispatch-check" aria-hidden="true"></span>
-              <span><b>{{ dispatchUnit(key).label }}</b><small>{{ dispatchUnit(key).department }} · {{ emsTime(dispatchUnit(key).travel) }} travel</small></span>
+              <span><b>{{ dispatchUnit(key).label }}</b><small>{{ sceneCommand.unitDuties[dispatchUnit(key).role] }}<span ng-if="dispatchUnit(key).travel"> · {{ emsTime(dispatchUnit(key).travel) }}</span></small></span>
             </button>
           </div>
-        </details>
+        </section>
+        <p class="injury-ems-muted" ng-if="!dispatchAvailableUnits(sceneCommand.dispatchGroup).length">All units in this group have been assigned.</p>
+      </section>
+      <footer class="injury-dispatch-submit" ng-if="dispatchAvailableUnits().length">
         <button type="button" class="injury-ems-button injury-dispatch-send" ng-click="dispatchSceneUnits()"
                 ng-disabled="sceneCommand.dispatching || !pendingDispatchUnits().length">
           {{ sceneCommand.dispatching ? 'Sending units…' : (pendingDispatchUnits().length ? 'Dispatch ' + pendingDispatchUnits().length + (pendingDispatchUnits().length === 1 ? ' unit' : ' units') : 'No units selected') }}
         </button>
-      </section>
+      </footer>
 
       <p class="injury-command-error" ng-if="sceneCommand.error" role="status">{{ sceneCommand.error }}</p>
       <div class="injury-dispatch-tools" role="group" aria-label="Incident tools">

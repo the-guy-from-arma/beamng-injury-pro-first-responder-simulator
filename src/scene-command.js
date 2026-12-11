@@ -10,7 +10,7 @@
         unitNames: {police: 'Police 1', engine: 'Engine 1', ladder: 'Ladder 1', ems: 'Medic 1', tow: 'Tow 1', coroner: 'Coroner 1'},
         unitDuties: {police: 'Secure the scene', engine: 'Vehicle stabilization and extrication',
           ladder: 'Fire and rescue support', ems: 'Assess and treat occupants', coroner: 'Document and receive the deceased'},
-        unitRoster: {},
+        unitRoster: {}, dispatchGroup: 'local',
         selectedUnits: {police: true, engine: true, ladder: true, ems: true}
       };
       var commandCanvasFrame;
@@ -87,8 +87,16 @@
         });
       }
 
+      scope.dispatchDeskAvailable = function () {
+        return !scope.injuryReplayPlayback && !scope.fullscreen && !command.gameMenu &&
+          scope.injuryEffectsInGame !== false && !scope.response.settings.racingMode;
+      };
+      scope.dispatchDeskVisible = function () {
+        return command.mode === 'dispatch' && scope.dispatchDeskAvailable() && !ems.open && !ems.historyOpen;
+      };
       scope.openDispatchDesk = function () {
-        if (scope.injuryReplayPlayback || scope.fullscreen || scope.response.settings.racingMode) return;
+        if (!scope.dispatchDeskAvailable() || command.mode === 'dispatch') return;
+        command.dispatchFrom = ems.open ? 'treatment' : (command.mode === 'scene' ? 'scene' : '');
         scope.emsClose();
         commandMode('dispatch');
       };
@@ -123,12 +131,29 @@
         return command.unitRoster[key] || {label: command.unitNames[key], role: key};
       };
 
-      scope.dispatchAvailableUnits = function (group) {
+      scope.dispatchDepartment = function (key) {
+        var unit = scope.dispatchUnit(key);
+        return unit.department || ({ems: 'City EMS', police: 'City Police', engine: 'City Fire and Rescue',
+          ladder: 'City Fire and Rescue', coroner: 'Coroner'})[unit.role];
+      };
+      scope.dispatchAvailableUnits = function (group, department) {
         var units = scope.response.units || {};
         return command.unitKeys.filter(function (key) {
           var unit = scope.dispatchUnit(key);
           if (key === 'tow' || (group === 'mutual' && !unit.department) || (group === 'local' && unit.department)) return false;
+          if (department && scope.dispatchDepartment(key) !== department) return false;
           return units[key] ? units[key].status === 'available' : key !== 'coroner';
+        });
+      };
+      scope.dispatchDepartments = function (group) {
+        return Array.from(new Set(scope.dispatchAvailableUnits(group).map(scope.dispatchDepartment)));
+      };
+      scope.selectDispatchDepartment = function (department) {
+        if (dispatchRequest) return;
+        var keys = scope.dispatchAvailableUnits(null, department);
+        var add = keys.some(function (key) { return !command.selectedUnits[key]; });
+        keys.forEach(function (key) {
+          if (!scope.dispatchUnitRequired(key)) command.selectedUnits[key] = add;
         });
       };
 
@@ -210,6 +235,16 @@
       };
 
       scope.closeSceneCommand = function () {
+        if (command.mode === 'dispatch') {
+          var from = command.dispatchFrom;
+          command.dispatchFrom = '';
+          if (from === 'scene' && scope.response.scene && scope.response.scene.view !== 'driver') commandMode('scene');
+          else {
+            commandMode('');
+            if (from === 'treatment') scope.emsOpen();
+          }
+          return;
+        }
         if (command.mode === 'scene' && typeof scope.injuryFatalityLocked === 'function' && scope.injuryFatalityLocked()) {
           scope.openDispatchDesk();
         } else if (scope.response.scene && scope.response.scene.view !== 'driver') scope.setSceneView('driver');

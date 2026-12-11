@@ -1631,27 +1631,13 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
 }
 .injury-brand-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .cip-death-text .injury-brand-mark { justify-self: center; width: 52px; height: 52px; }
-.cip-portal-root > .injury-command-launch {
+.cip-portal-root > .injury-dispatch-shade {
   position: fixed;
   z-index: 2147482999;
-  top: max(18px, env(safe-area-inset-top));
-  left: max(18px, env(safe-area-inset-left));
-  min-height: 34px;
-  padding: 5px 10px;
-  border: 1px solid #5d8a8b;
-  border-radius: 6px;
-  background: #14232df0;
-  color: #e5f8f6;
-  font: 700 13px system-ui, sans-serif;
+  inset: 0;
+  background: #0711199e;
   pointer-events: auto;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
-.injury-command-launch .injury-brand-mark { width: 22px; height: 22px; border-radius: 4px; }
-.cip-portal-root > .injury-command-launch:hover,
-.cip-portal-root > .injury-command-launch:focus-visible { border-color: #adf0d9; background: #1c3942; }
 .cip-app.injury-command-open > :is(.injury-replay-toggle, .injury-replay-mini, .cip-damage-toggle, .cip-audio-shortcut) {
   display: none;
 }
@@ -1687,7 +1673,11 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   --ems-muted: #acb8c4;
   --ems-line: #33414e;
   --ems-accent: #ffc17f;
-  width: min(548px, calc(100vw - 28px));
+  inset: 0;
+  margin: auto;
+  width: min(880px, calc(100vw - 32px));
+  height: max-content;
+  max-height: calc(100vh - 40px);
   border-top-color: #dd9659;
   background: #101820f7;
   color-scheme: dark;
@@ -1877,7 +1867,14 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   transform: rotate(-18deg);
 }
 .injury-command-keys { color: var(--ems-muted); margin: 4px 0 7px; font-size: 11px; }
-.injury-command-desk .injury-command-header { padding: 14px 16px; gap: 10px; }
+.injury-command-desk .injury-command-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 16px;
+  gap: 10px;
+  background: #101820;
+}
 .injury-command-desk .injury-command-header .injury-brand-mark { width: 35px; height: 35px; }
 .injury-command-desk .injury-command-pad-keys { padding: 3px 16px 0; }
 .injury-command-desk .injury-command-dispatch { padding: 0 16px 14px; }
@@ -1907,9 +1904,21 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
 .injury-dispatch-counts dd { margin: 0; font-size: 19px; line-height: 1.06; font-weight: 700; font-variant-numeric: tabular-nums; }
 .injury-dispatch-assignment, .injury-dispatch-assigned { padding: 12px 0; border-bottom: 1px solid var(--ems-line); }
 .injury-command-desk :is(.injury-dispatch-assignment, .injury-dispatch-assigned) h3 { margin-bottom: 7px; }
-.injury-dispatch-units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.injury-dispatch-mutual { margin-top: 7px; border-top: 1px solid var(--ems-line); }
-.injury-dispatch-mutual summary { padding: 8px 2px; color: var(--ems-accent); cursor: pointer; font-weight: 650; }
+.injury-dispatch-groups, .injury-dispatch-department header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.injury-dispatch-groups button { flex: 1; min-width: min(200px, 100%); text-align: left; }
+.injury-dispatch-groups button[aria-pressed="true"] { color: var(--ems-accent); border-color: var(--ems-accent); }
+.injury-dispatch-groups small { float: right; margin-left: 8px; color: var(--ems-muted); }
+.injury-dispatch-department { margin-top: 12px; }
+.injury-dispatch-department header { margin-bottom: 5px; }
+.injury-dispatch-department h4 { margin: 0; font-size: 13px; }
+.injury-dispatch-department header button { padding: 2px 8px; min-height: 26px; font-size: 11px; }
+.injury-dispatch-units { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr)); gap: 6px; }
 .injury-dispatch-unit:only-child { grid-column: 1 / -1; }
 .injury-command-desk .injury-dispatch-unit {
   display: grid;
@@ -1945,6 +1954,7 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   color: #221609;
   font-weight: 800;
 }
+.injury-dispatch-submit { position: sticky; bottom: 0; z-index: 1; padding: 2px 0 8px; background: #101820; }
 .injury-command-desk .injury-dispatch-send:hover:not(:disabled) { background: #ffce9a; }
 .injury-command-desk .injury-dispatch-send:disabled {
   background: #202d39;

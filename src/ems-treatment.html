@@ -12,6 +12,7 @@
           <time>{{ emsTime(response.elapsed) }}</time>
         </div>
         <div class="injury-ems-header-actions">
+          <button type="button" class="injury-ems-button" ng-if="dispatchDeskAvailable()" ng-click="openDispatchDesk()">Dispatch Center</button>
           <button type="button" class="injury-ems-button" ng-click="toggleResponseSettings()">Audio settings</button>
           <button type="button" class="injury-ems-button" ng-click="emsClearTraffic()" ng-disabled="response.clearingTraffic">{{ response.clearingTraffic ? 'Clearing traffic…' : 'Clear nearby traffic' }}</button>
           <button type="button" class="injury-ems-button" ng-if="response.atScene" ng-click="ems.concludePrompt = !ems.concludePrompt">Conclude scene</button>

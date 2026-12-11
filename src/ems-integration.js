@@ -208,7 +208,9 @@
         portalRoot.classList.toggle('injury-treatment-open', hidden);
         emsCommand('setTreatmentMapHidden', hidden);
       }
-      scope.$watch(scope.emsTreatmentVisible, setTreatmentMapHidden);
+      scope.$watch(function () {
+        return scope.emsTreatmentVisible() || !!(scope.dispatchDeskVisible && scope.dispatchDeskVisible());
+      }, setTreatmentMapHidden);
       var menuCursorActive = false;
       function setInjuryMenuCursor(active) {
         if (active === menuCursorActive) return;
@@ -397,9 +399,9 @@
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
-          "local oldFleet = fleet and fleet.version ~= 6",
+          "local oldFleet = fleet and fleet.version ~= 7",
           "local oldScene = scene and scene.version ~= 8",
-          "if response and (response.version ~= 33 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 34 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",
