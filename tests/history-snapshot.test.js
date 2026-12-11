@@ -44,10 +44,12 @@ test('the archive updates one crash across dispatch and retains the stored vital
   const impact = { injuryHistoryKey: 'capture-1', t: [0, 1], preImpactGroundSpeedMs: 30, peakResultantG: 14 };
   const scope = {
     $on() {},
+    $watch() {},
     $watchGroup() {},
     $evalAsync(fn) { fn(); },
     refreshInjuryReplays() {},
     emsClose() {},
+    finishSceneReset() { this.resetFinished = true; },
     reportSeats: [{ key: 'driver', label: 'Driver', patientElapsedS: 5, injuries: [{ title: 'Bruised arm', aisSeverity: 1 }] }],
     injuryVitals: { bySeat: { driver: { pulse: 125, oxygen: 98, lostMl: 5, bleed: 1, status: 'watch' } } },
     injuryReport: { reconstruction: {}, region: 'us', labor: 'market', lossRule: 'threshold' },
@@ -62,6 +64,7 @@ test('the archive updates one crash across dispatch and retains the stored vital
     sessionCrashPeakG: 14, sessionImpactDvXMs: 14, sessionImpactDvYMs: 0, sessionImpactDvZMs: 0, sessionCrush: {},
     reportVehicle: { id: 10, key: 'civic', name: 'Civic', gameValue: 20000 }, reportVehicleId: () => 10,
     vehicleYear: () => 1996, requestReportVehicle() {}, requestTotalLossTow() {}, $interval() {},
+    $timeout: Object.assign(() => ({}), { cancel() {} }),
     saveSceneReplay: callback => callback(''),
     emsCommand: (name, fields, callback) => { recoveryRequest = { name, ...fields }; callback(recoveryResult); },
     rotateOccupantIdentities() {},
@@ -105,4 +108,22 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.equal(disk[0].occupants[0].chart.entries[0].before.oxygen, 69);
   assert.equal(disk[0].occupants[0].coroner.reference, 'ME-dispatch-1-driver');
   assert.equal(disk[1].key, 'legacy');
+
+  impact.injuryHistoryKey = 'capture-reset';
+  scope.response = { active: true, incidentId: 43, vehicleId: 10, atScene: false };
+  scope.offerEmsSceneReset();
+  scope.cancelEmsSceneReset();
+  scope.resetEmsScene();
+  assert.equal(recoveryRequest.name, 'conclude', 'Cancel never contacts the engine');
+  scope.offerEmsSceneReset();
+  recoveryResult = 'Recovery failed.';
+  scope.resetEmsScene();
+  assert.equal(ems.resetError, 'Recovery failed.');
+  assert.equal(ems.resetPrompt, true);
+  recoveryResult = true;
+  scope.resetEmsScene();
+  assert.deepEqual(recoveryRequest, { name: 'resetScene', incidentId: 43, vehicleId: 10 });
+  assert.equal(disk.find(record => record.key === 'capture-reset').status, 'Reset');
+  assert.equal(scope.resetFinished, true);
+  assert.equal(ems.resetPrompt, false);
 });

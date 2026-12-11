@@ -3,7 +3,7 @@
        !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false" aria-hidden="true">
     <span class="injury-gm-reticle" ng-show="sceneCommand.padActive && !sceneCommand.catalogOpen"></span>
   </div>
-  <section class="injury-command" ng-class="{'injury-command-desk': sceneCommand.mode === 'dispatch'}"
+  <section class="injury-command" ng-class="{'injury-command-desk': sceneCommand.mode === 'dispatch', 'injury-command-scene': sceneCommand.mode === 'scene'}"
            ng-show="sceneCommand.mode && !ems.open && !ems.historyOpen && !fullscreen && !sceneCommand.gameMenu && !injuryReplayPlayback && injuryEffectsInGame !== false"
            ng-attr-role="{{ sceneCommand.mode === 'dispatch' ? 'dialog' : 'region' }}"
            ng-attr-aria-modal="{{ sceneCommand.mode === 'dispatch' || undefined }}" aria-labelledby="injury-command-title">
@@ -14,30 +14,26 @@
         <p ng-if="response.location">{{ response.location }}</p>
       </div>
       <time ng-if="response.active" aria-label="Incident elapsed time">{{ emsTime(response.elapsed) }}</time>
+      <button type="button" class="injury-ems-button injury-scene-reset" ng-if="canResetEmsScene() && !ems.resetPrompt"
+              ng-click="offerEmsSceneReset()" ng-disabled="sceneCommand.pending || ems.resetting || ems.concluding">Reset scene</button>
       <button type="button" class="injury-ems-button"
               ng-click="closeSceneCommand()" ng-disabled="sceneCommand.pending">{{ sceneCommand.mode === 'dispatch' ?
                 (sceneCommand.dispatchFrom === 'treatment' ? 'Back to treatment' : (sceneCommand.dispatchFrom === 'scene' ? 'Back to Game Master' :
                 (injuryFatalityLocked() ? 'Back to fatality' : 'Close dispatch'))) :
                 (injuryFatalityLocked() ? 'Back to dispatch' : 'Return to driver') }}</button>
     </header>
-    <p class="injury-command-keys injury-command-pad-keys" ng-if="sceneCommand.padActive">
-      <b>D-pad</b> Focus · <b>A</b> Select · <b>B</b> Back · <b>Y</b> {{ sceneCommand.mode === 'scene' ? 'Dispatch Center' : 'Game Master' }}
+    <div class="injury-scene-reset-prompt" ng-if="ems.resetPrompt">
+      <p>Clear the scene and repair your vehicle?</p>
+      <button type="button" class="injury-ems-button" ng-disabled="ems.resetting" ng-click="cancelEmsSceneReset()">Cancel</button>
+      <button type="button" class="injury-ems-button injury-scene-reset" ng-disabled="ems.resetting"
+              ng-click="resetEmsScene()">{{ ems.resetting ? 'Resetting…' : 'Clear and reset' }}</button>
+      <small ng-if="ems.resetError" role="status">{{ ems.resetError }}</small>
+    </div>
+    <p class="injury-command-keys injury-command-pad-keys" ng-if="sceneCommand.padActive && sceneCommand.mode === 'dispatch'">
+      <b>D-pad</b> Focus · <b>A</b> Select · <b>B</b> Back · <b>Y</b> Game Master
     </p>
 
-    <div class="injury-command-units" ng-if="response.active && sceneCommand.mode === 'scene'" aria-label="Responding units">
-      <div ng-repeat="key in sceneCommand.unitKeys track by key" ng-if="response.units[key]"
-           ng-class="{'injury-command-arrived': response.units[key].status === 'on_scene'}">
-        <b>{{ response.units[key].label }}</b><small>{{ emsUnitText(response.units[key]) }}</small>
-      </div>
-    </div>
-    <div class="injury-command-ai" ng-if="sceneCommand.mode === 'scene' && emsAiCare().length" aria-label="AI patient care">
-      <p ng-repeat="task in emsAiCare() track by task.provider">
-        <b>{{ task.medicName }} · {{ response.patients[task.key].label }}</b>
-        {{ task.steps[task.step - 1].label }}
-      </p>
-    </div>
-
-    <div class="injury-command-dispatch" ng-if="sceneCommand.mode === 'dispatch'">
+    <div class="injury-command-dispatch" ng-if="sceneCommand.mode === 'dispatch' && !ems.resetPrompt">
       <section class="injury-dispatch-summary" aria-label="Incident overview">
         <div>
           <span class="injury-dispatch-phase" role="status" ng-class="{'is-active': response.dispatched}">
@@ -113,7 +109,7 @@
       </ol>
     </div>
 
-    <div class="injury-command-active" ng-if="sceneCommand.mode === 'scene' && response.scene">
+    <div class="injury-command-active" ng-if="sceneCommand.mode === 'scene' && response.scene && !ems.resetPrompt">
       <div class="injury-command-views" role="group" aria-label="Scene camera">
         <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ response.scene.view === 'overhead' }}"
                 ng-click="sceneTopDown()" ng-disabled="sceneCommand.pending">Top down</button>
@@ -122,6 +118,11 @@
         <button type="button" class="injury-ems-button is-primary" ng-click="openDispatchDesk()">Dispatch Center</button>
         <button type="button" class="injury-ems-button" ng-attr-aria-expanded="{{ sceneCommand.catalogOpen }}"
                 ng-click="toggleSceneCatalog()" ng-disabled="!sceneCommand.catalog.length">Entities</button>
+      </div>
+      <div class="injury-scene-unit-summary" ng-if="response.dispatched" aria-label="Response status">
+        <span><b>{{ sceneCommand.arrivedCount }}</b> on scene</span>
+        <span><b>{{ sceneCommand.enRouteCount }}</b> en route</span>
+        <span ng-if="emsAiCare().length"><b>{{ emsAiCare().length }}</b> providing care</span>
       </div>
       <section class="injury-entity-browser" ng-if="sceneCommand.catalogOpen" aria-label="Traffic control entities">
         <header class="injury-entity-browser-header">
@@ -135,12 +136,13 @@
           <div class="injury-command-actions" role="group" aria-label="Entity category">
             <button type="button" class="injury-ems-button" ng-repeat="group in sceneCommand.catalogGroups track by group.key"
                     ng-attr-aria-pressed="{{ sceneCommand.catalogGroup === group.key }}"
-                    ng-click="sceneCommand.catalogGroup = group.key">{{ group.label }}</button>
+                    ng-click="sceneCommand.catalogGroup = group.key; sceneCommand.catalogPage = 0">{{ group.label }}</button>
           </div>
-          <input type="search" ng-model="sceneCommand.catalogQuery" aria-label="Search traffic control entities" placeholder="Search props">
+          <input type="search" ng-model="sceneCommand.catalogQuery" ng-change="sceneCommand.catalogPage = 0"
+                 aria-label="Search traffic control entities" placeholder="Search props">
         </div>
         <div class="injury-entity-grid" aria-label="Available props">
-          <button type="button" class="injury-entity-card" ng-repeat="entry in sceneCommand.catalog | filter:sceneCatalogMatches track by entry.key"
+          <button type="button" class="injury-entity-card" ng-repeat="entry in sceneCommand.catalog | filter:sceneCatalogMatches | limitTo:6:(sceneCommand.catalogPage * 6) track by entry.key"
                   ng-click="selectSceneEquipment(entry.key)">
             <span class="injury-entity-thumbnail" ng-class="{'injury-entity-flare': !entry.thumbnail}">
               <img ng-if="entry.thumbnail" ng-src="{{ entry.thumbnail }}" alt="" loading="lazy">
@@ -150,6 +152,13 @@
           </button>
           <p class="injury-command-keys" ng-if="!(sceneCommand.catalog | filter:sceneCatalogMatches).length">No matching props.</p>
         </div>
+        <div class="injury-entity-pages" ng-if="sceneCatalogPages() > 1" aria-label="Entity pages">
+          <button type="button" class="injury-ems-button" ng-disabled="sceneCommand.catalogPage === 0"
+                  ng-click="sceneCommand.catalogPage = sceneCommand.catalogPage - 1">Previous</button>
+          <span>{{ sceneCommand.catalogPage + 1 }} / {{ sceneCatalogPages() }}</span>
+          <button type="button" class="injury-ems-button" ng-disabled="sceneCommand.catalogPage + 1 >= sceneCatalogPages()"
+                  ng-click="sceneCommand.catalogPage = sceneCommand.catalogPage + 1">Next</button>
+        </div>
       </section>
       <p class="injury-command-keys" ng-if="!sceneCommand.catalogOpen && !sceneCommand.padActive">Right drag to turn and tilt · Middle drag to pan · Scroll to zoom · Q/E to rotate equipment</p>
       <p class="injury-command-keys" ng-if="!sceneCommand.catalogOpen && sceneCommand.padActive"><b>Left stick</b> Pan · <b>Right stick</b> Turn and tilt · <b>LT / RT</b> Zoom · <b>LB / RB</b> Rotate equipment</p>
@@ -157,10 +166,10 @@
         <div class="injury-command-placement">
           <canvas class="injury-command-map" width="416" height="416" tabindex="0" aria-label="Scene map. Click a placement point or use arrow keys and Enter."
                   ng-click="sceneMapClick($event)" ng-keydown="sceneMapKey($event)"></canvas>
-          <div class="injury-command-coordinate"><span>{{ sceneCommand.x }} m east · {{ sceneCommand.y }} m north</span><span>↑ N</span></div>
+          <div class="injury-command-coordinate">{{ sceneCommand.x }} m E · {{ sceneCommand.y }} m N</div>
           <div class="injury-command-actions">
-            <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('center')" ng-disabled="sceneCommand.pending">Center on cursor</button>
-            <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('recenter')" ng-disabled="sceneCommand.pending">Center on wreck</button>
+            <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('center')" ng-disabled="sceneCommand.pending">Center cursor</button>
+            <button type="button" class="injury-ems-button" ng-click="adjustSceneCamera('recenter')" ng-disabled="sceneCommand.pending">Center wreck</button>
           </div>
           <div class="injury-command-actions">
             <button type="button" class="injury-ems-button" aria-label="Zoom in" ng-click="adjustSceneCamera('zoom', .8)" ng-disabled="sceneCommand.pending">Zoom +</button>
@@ -172,6 +181,13 @@
           </div>
         </div>
         <div class="injury-command-controls">
+          <div class="injury-command-actions injury-scene-tools" ng-if="response.scene.view === 'ground'" role="group" aria-label="Scene tools">
+            <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ sceneCommand.sceneTools === 'traffic' }}"
+                    ng-click="sceneCommand.sceneTools = 'traffic'">Traffic</button>
+            <button type="button" class="injury-ems-button" ng-attr-aria-pressed="{{ sceneCommand.sceneTools === 'rescue' }}"
+                    ng-click="sceneCommand.sceneTools = 'rescue'">Rescue</button>
+          </div>
+          <div ng-if="sceneCommand.sceneTools === 'traffic'">
           <h3>Traffic control</h3>
           <div class="injury-command-traffic"><span><b>{{ response.scene.waiting }}</b> waiting</span><span><b>{{ response.scene.slowed }}</b> slowed</span></div>
           <div class="injury-command-actions" role="group" aria-label="Equipment type">
@@ -189,29 +205,30 @@
             <button type="button" class="injury-ems-button" ng-if="sceneCommand.item" ng-click="duplicateSceneEquipment()" ng-disabled="sceneCommand.pending">Duplicate</button>
             <button type="button" class="injury-ems-button" ng-if="sceneCommand.item" ng-click="removeSceneEquipment()" ng-disabled="sceneCommand.pending">Remove</button>
           </div>
-          <div class="injury-command-items" ng-if="response.scene.props.length" aria-label="Equipment on scene">
-            <button type="button" class="injury-ems-button" ng-repeat="item in response.scene.props track by item.id"
-                    ng-attr-aria-pressed="{{ sceneCommand.item === item.id }}"
-                    ng-click="selectSceneItem(item)">{{ item.label }} {{ item.id }}</button>
+          <div class="injury-entity-pages" ng-if="response.scene.props.length" aria-label="Equipment on scene">
+            <button type="button" class="injury-ems-button" aria-label="Previous placed item" ng-click="cycleSceneItem(-1)" ng-disabled="sceneCommand.pending">‹</button>
+            <span>{{ selectedSceneItemLabel() }}</span>
+            <button type="button" class="injury-ems-button" aria-label="Next placed item" ng-click="cycleSceneItem(1)" ng-disabled="sceneCommand.pending">›</button>
           </div>
           <div class="injury-command-actions">
             <button type="button" class="injury-ems-button" ng-click="emsClearTraffic()" ng-disabled="response.clearingTraffic">Clear nearby traffic</button>
             <button type="button" class="injury-ems-button" ng-if="ems.canRetryAccess" ng-click="emsRetryAccess()">Retry staging</button>
           </div>
-          <div class="injury-command-rescue" ng-if="response.scene.view === 'ground'">
+          </div>
+          <div class="injury-command-rescue" ng-if="response.scene.view === 'ground' && sceneCommand.sceneTools === 'rescue'">
             <h3>{{ response.scene.rescueUnit || 'Fire rescue' }} · Extrication</h3>
             <p ng-if="!response.scene.engineReady">Rescue tools unlock when a fire or rescue unit is parked.</p>
-            <div class="injury-command-actions" ng-if="response.scene.engineReady">
+            <div class="injury-command-actions" ng-if="response.scene.engineReady && !response.scene.tool">
               <button type="button" class="injury-ems-button" ng-click="runSceneTool('stabilize')"
                       ng-disabled="sceneCommand.pending || response.scene.tool || response.scene.stable">{{ response.scene.stable ? 'Vehicle stabilized' : 'Stabilize vehicle' }}</button>
             </div>
-            <div class="injury-command-actions" ng-if="response.scene.stable" role="group" aria-label="Extrication door">
+            <div class="injury-command-actions" ng-if="response.scene.stable && !response.scene.tool" role="group" aria-label="Extrication door">
               <button type="button" class="injury-ems-button" ng-repeat="door in sceneCommand.doors track by door.key"
                       ng-attr-aria-pressed="{{ sceneCommand.door === door.key }}" ng-click="sceneCommand.door = door.key"
                       ng-disabled="response.scene.tool || response.scene.openDoors[door.key]">{{ door.label }}{{ response.scene.openDoors[door.key] ? ' · Open' : '' }}</button>
-              <button type="button" class="injury-ems-button is-primary" ng-click="runSceneTool('extricate')"
-                      ng-disabled="sceneCommand.pending || response.scene.tool || response.scene.openDoors[sceneCommand.door]">Use Jaws of Life</button>
             </div>
+            <button type="button" class="injury-ems-button is-primary" ng-if="response.scene.stable && !response.scene.tool" ng-click="runSceneTool('extricate')"
+                    ng-disabled="sceneCommand.pending || response.scene.tool || response.scene.openDoors[sceneCommand.door]">Use Jaws of Life</button>
             <div class="injury-command-tool" ng-if="response.scene.tool" role="status">
               <b>{{ response.scene.tool.label }}</b>
               <progress max="100" ng-attr-value="{{ sceneToolProgress() }}"></progress>

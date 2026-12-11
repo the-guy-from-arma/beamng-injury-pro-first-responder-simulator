@@ -286,6 +286,17 @@ assert(ems.conclude(recovery) ~= true)
 ems.onUpdate(1, 1)
 assert(current().units.tow.status == 'on_scene' and #radios == callsBeforeTow)
 assert(ems.conclude({incidentId = current().incidentId}) == true and repaired and not current().active)
+repaired = false
+ems.noticeImpact(vehicleId)
+local resetScene = {incidentId = current().incidentId, vehicleId = vehicleId}
+local cleanedBeforeReset = cleaned
+assert(ems.resetScene({incidentId = resetScene.incidentId, vehicleId = vehicleId + 1}) ~= true)
+replayState = 'playback'
+assert(ems.resetScene(resetScene) ~= true and not repaired)
+replayState = 'inactive'
+assert(ems.resetScene(resetScene) == true and repaired and not current().active)
+assert(cleaned == cleanedBeforeReset + 1)
+assert(ems.resetScene(resetScene) ~= true and cleaned == cleanedBeforeReset + 1)
 ems.setSettings({racingMode = true})
 ems.dispatch()
 assert(not current().active)

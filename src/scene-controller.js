@@ -85,6 +85,7 @@
       function padPanel() {
         var selector = fatalityControlsActive() ? '.cip-death-overlay' : scope.responseSettingsOpen ? '.injury-audio-dialog' :
           ems.historyOpen ? '.injury-history-dialog' : ems.open ? '.injury-ems-dialog' :
+          ems.resetPrompt ? '.injury-command .injury-scene-reset-prompt' :
           command.catalogOpen ? '.injury-entity-browser' : '.injury-command';
         return portalRoot.querySelector(selector);
       }
@@ -137,6 +138,7 @@
         if (scope.responseSettingsOpen) scope.toggleResponseSettings();
         else if (ems.historyOpen) scope.closeCrashHistory();
         else if (ems.open) scope.emsClose();
+        else if (ems.resetPrompt) scope.cancelEmsSceneReset();
         else if (command.mode === 'scene' && scope.cancelScenePlacement()) return;
         else scope.closeSceneCommand();
       }

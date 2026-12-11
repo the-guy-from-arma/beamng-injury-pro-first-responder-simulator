@@ -1,4 +1,4 @@
-local M = {version = 35, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 36, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -1089,16 +1089,7 @@ function M.resetForVehicle(id)
   if (incident and incident.vehicleId == id) or (latest and latest.vehicleId == id) then clear(); emit() end
 end
 
-function M.conclude(value)
-  local data = object(value)
-  local vehicle = getPlayerVehicle(0)
-  if inReplay() or not onScene() or data.incidentId ~= incident.id or
-      not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The scene is no longer available.' end
-  local blocked = sceneClosureBlock()
-  if blocked then return blocked end
-  if data.disposition and data.disposition ~= vehicleDisposition() then
-    return 'The vehicle disposition changed. Review the updated outcome.'
-  end
+local function recoverSceneVehicle(vehicle)
   if not spawn or not spawn.safeTeleport or (career_career and career_career.isActive()) then
     return 'Vehicle recovery from this panel is available in Freeroam.'
   end
@@ -1109,6 +1100,29 @@ function M.conclude(value)
   if not ok or recovered == false then return 'The vehicle could not be recovered.' end
   if incident then clear(); emit() end
   return true
+end
+
+function M.resetScene(value)
+  local data = object(value)
+  local vehicle = getPlayerVehicle(0)
+  if inReplay() or not incident or not vehicle or vehicle:getId() ~= incident.vehicleId or
+      data.vehicleId ~= incident.vehicleId or data.incidentId ~= incident.id then
+    return 'The scene is no longer available.'
+  end
+  return recoverSceneVehicle(vehicle)
+end
+
+function M.conclude(value)
+  local data = object(value)
+  local vehicle = getPlayerVehicle(0)
+  if inReplay() or not onScene() or data.incidentId ~= incident.id or
+      not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The scene is no longer available.' end
+  local blocked = sceneClosureBlock()
+  if blocked then return blocked end
+  if data.disposition and data.disposition ~= vehicleDisposition() then
+    return 'The vehicle disposition changed. Review the updated outcome.'
+  end
+  return recoverSceneVehicle(vehicle)
 end
 
 function M.onClientEndMission()

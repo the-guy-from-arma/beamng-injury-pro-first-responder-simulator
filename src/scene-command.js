@@ -1,7 +1,8 @@
       var command = scope.sceneCommand = {
         mode: '', x: 0, y: 0, zoom: 72, heading: 0, tilt: 0, angle: 0, kind: 'cone', tool: 'grab',
         kinds: [{ key: 'cone', label: 'Cone' }, { key: 'barrier', label: 'Roadblock' }, { key: 'flare', label: 'Flare' }],
-        catalog: [], catalogGroup: 'all', catalogQuery: '',
+        catalog: [], catalogGroup: 'all', catalogQuery: '', catalogPage: 0,
+        sceneTools: 'traffic', arrivedCount: 0, enRouteCount: 0,
         catalogGroups: [{key: 'all', label: 'All'}, {key: 'markers', label: 'Markers'},
           {key: 'barriers', label: 'Barriers'}, {key: 'signs', label: 'Signs'}],
         doors: [{ key: 'FL', label: 'Front left' }, { key: 'FR', label: 'Front right' },
@@ -60,6 +61,7 @@
       });
 
       function commandMode(mode) {
+        if (command.mode !== mode && scope.cancelEmsSceneReset) scope.cancelEmsSceneReset();
         if (command.mode === 'scene' && mode !== 'scene') {
           sceneGesture = null;
           command.catalogOpen = false;
@@ -76,6 +78,8 @@
         }
         refreshCommandMap();
       }
+
+      scope.finishSceneReset = function () { commandMode(''); };
 
       function loadCommandMap() {
         if (commandMap) return;
@@ -283,6 +287,7 @@
 
       scope.toggleSceneCatalog = function () {
         command.catalogOpen = !command.catalogOpen;
+        command.catalogPage = 0;
         worldPreview(null);
         refreshCommandMap();
       };
@@ -291,6 +296,9 @@
         var query = (command.catalogQuery || '').trim().toLowerCase();
         return (command.catalogGroup === 'all' || entry.group === command.catalogGroup) &&
           (!query || entry.label.toLowerCase().indexOf(query) >= 0);
+      };
+      scope.sceneCatalogPages = function () {
+        return Math.ceil(command.catalog.filter(scope.sceneCatalogMatches).length / 6);
       };
 
       scope.scenePlacementName = function () {
@@ -307,6 +315,20 @@
         command.x = item.x;
         command.y = item.y;
         refreshCommandMap();
+      };
+
+      scope.cycleSceneItem = function (step) {
+        var props = scope.response.scene && scope.response.scene.props;
+        if (!props || !props.length || command.pending) return;
+        var index = props.findIndex(function (item) { return item.id === command.item; });
+        var next = index < 0 ? (step > 0 ? 0 : props.length - 1) : (index + step + props.length) % props.length;
+        scope.selectSceneItem(props[next]);
+      };
+
+      scope.selectedSceneItemLabel = function () {
+        var props = scope.response.scene && scope.response.scene.props || [];
+        var item = props.find(function (prop) { return prop.id === command.item; });
+        return item ? item.label + ' ' + item.id : props.length + (props.length === 1 ? ' item placed' : ' items placed');
       };
 
       scope.selectSceneGrab = function () {
@@ -580,6 +602,7 @@
           command.item = null;
           command.catalog = [];
           command.catalogOpen = false;
+          command.catalogPage = 0;
           command.dispatchLogOpen = false;
           releaseCommandRequest();
           command.panX = command.panY = 0;
@@ -587,6 +610,14 @@
           command.zoom = 72;
           command.x = command.y = 0;
         }
+        var view = data.scene && data.scene.view;
+        if (view !== command.sceneView) {
+          command.sceneView = view;
+          command.sceneTools = view === 'ground' ? 'rescue' : 'traffic';
+        }
+        var units = Object.values(data.units || {});
+        command.arrivedCount = units.filter(function (unit) { return unit.status === 'on_scene'; }).length;
+        command.enRouteCount = units.filter(function (unit) { return unit.status === 'dispatching' || unit.status === 'responding'; }).length;
         command.patientCount = Object.keys(data.patients || {}).length;
         command.deceasedCount = Object.keys(data.patients || {}).filter(function (key) {
           return data.patients[key].dead;
@@ -628,7 +659,8 @@
             scope.injuryEffectsInGame !== false) {
           event.preventDefault();
           scope.$evalAsync(function () {
-            if (command.mode !== 'scene' || !scope.cancelScenePlacement()) scope.closeSceneCommand();
+            if (ems.resetPrompt) scope.cancelEmsSceneReset();
+            else if (command.mode !== 'scene' || !scope.cancelScenePlacement()) scope.closeSceneCommand();
           });
         }
       }
