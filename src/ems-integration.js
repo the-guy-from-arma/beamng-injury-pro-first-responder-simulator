@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.3.1';
+      ems.uiVersion = '0.3.2';
       ems.theme = 'dark';
       try { ems.theme = localStorage.getItem('cipClinicalTheme') === 'light' ? 'light' : 'dark'; } catch (e) {}
       scope.setEmsTheme = function (theme) {
@@ -20,7 +20,7 @@
         c.patient=patient;c.owner=owner;c.locked=owner.locked;
         c.readings=!!(patient.assessed && (patient.monitor || owner.kind==='crew'));
         c.next=careWorkspace.suggestion(patient,owner,state);
-        c.task=state.task || owner.task || null;c.automated=!!(c.task && c.task!==state.task);
+        c.task=state.task || owner.task || null;if(c.task)c.optionsOpen=false;c.automated=!!(c.task && c.task!==state.task);
         c.step=c.task && (c.task.steps||[])[c.task.step-1] || {};
         c.taskProgress=careWorkspace.progress(c.task,state.clock);
         c.actions=careWorkspace.actions(patient);
@@ -37,9 +37,9 @@
         c.identity=patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
         c.region=c.region||'all';c.zones=clinicalVisuals.body(patient);
         var region=c.zones.find(function(z){return z.key===c.region;});
-        c.regionLabel=region?region.label:'Complete injury survey';
+        c.regionLabel=region?region.label:'Injuries found';
         var findings=patient.assessed?(region?region.findings:Array.isArray(patient.findings)?patient.findings:[]):[];
-        var findingCount=height<=700?1:height<=850?2:3;
+        var findingCount=height<=700?1:2;
         c.findingPages=Math.max(1,Math.ceil(findings.length/findingCount));c.findingPage=Math.max(0,Math.min(c.findingPage||0,c.findingPages-1));
         c.bodyFindings=findings.slice(c.findingPage*findingCount,(c.findingPage+1)*findingCount);
         var kitCount=width<=1250?4:6;c.kitPages=Math.max(1,Math.ceil(c.actions.length/kitCount));c.kitPage=Math.max(0,Math.min(c.kitPage||0,c.kitPages-1));
@@ -249,7 +249,7 @@
         return scope.emsAiCare().find(function (task) { return task.key === key; });
       };
 
-      scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; ems.care.tab='patient'; ems.care.page=0; ems.care.noteOpen=false; ems.care.region='all'; ems.care.chartIndex=0; ems.care.kitPage=0; refreshCareWorkspace(); };
+      scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; ems.care.tab='patient'; ems.care.page=0; ems.care.noteOpen=false; ems.care.region='all'; ems.care.chartIndex=0; ems.care.kitPage=0; ems.care.optionsOpen=false; refreshCareWorkspace(); };
       scope.emsPatientMonitor = function (action, key) {
         if (ems.patientAssignments[key] && ems.patientAssignments[key].locked) return;
         emsInteraction('patientMonitor', { action: action, key: key });

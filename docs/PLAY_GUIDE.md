@@ -138,3 +138,10 @@ Both clinical boards include a shared **Dark / Light** theme controls. Dark is t
 The workstation is bounded rather than stretched across a large display. The assessment schematic is a visual pending-examination indicator; it does not reveal unassessed injuries. Procedure animation and the dial follow actual task state. System reduced-motion preferences disable decorative animation.
 
 Use the separate **Dark** and **Light** buttons in either board’s header. The highlighted button is the current theme. Both boards update together and retain your choice after reloading.
+
+
+## v0.3.2 simplified care
+
+Start with an available patient in the left roster. **Care** shows one recommended action at the top, with a short reason. Complete that action or open **Other treatments** for alternative equipment and reassessment. During a procedure, the banner explains whether to wait, choose an option or hold the contact control on the right.
+
+**Patient record**, **Crew reports** and **Scene radio** keep detailed information separate from care. Scene administration lives in **Scene tools**. Available patients and crew-owned patients are labelled separately; another crew’s patient stays read only. Dark mode uses neutral surfaces and clearer text contrast. Both theme controls remain available.

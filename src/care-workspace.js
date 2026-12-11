@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   function list(value){return Array.isArray(value)?value:[];}
-  var tabs=[{key:'patient',label:'Patient assessment'},{key:'chart',label:'Clinical record'},{key:'team',label:'Response team'},{key:'radio',label:'Scene radio'}];
+  var tabs=[{key:'patient',label:'Care'},{key:'chart',label:'Patient record'},{key:'team',label:'Crew reports'},{key:'radio',label:'Scene radio'}];
   function progress(task,clock){
     if(!task||!(task.endsAt>task.startedAt))return 0;
     var elapsed=task.awaitingChoice&&task.steps&&task.steps[task.step-1]?task.steps[task.step-1].at:clock-task.startedAt;

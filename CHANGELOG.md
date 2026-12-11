@@ -1,5 +1,14 @@
 # Releases
 
+## 0.3.2 — 2026-12-11
+
+- Simplify the medic board around one contextual next action, a plain-language care view and explicit active-treatment instructions. Alternative treatments open on demand and reset when changing patients.
+- Replace muddy blue-green dark surfaces with neutral charcoal panels, brighter text and consistent blue actions, amber prompts, red urgency and green minor-priority labels.
+- Move dispatch, audio, traffic and scene closure into a Scene tools menu. Remove repeated scene shortcuts and the duplicate assessment checklist.
+- Clarify available versus crew-owned patients, rename clinical tabs to Care, Patient record and Crew reports, and reveal the monitor after connection.
+- Validation: 81 JavaScript tests, stock installer and duplicate-load checks, 216 care layout cases and 8 additional dense-injury layouts. Key dark text/action color pairs exceed 4.5:1 contrast.
+
+
 ## 0.3.1 — 2026-12-11
 
 - Prevent duplicate Angular app registration when BeamNG requests the companion script more than once. This avoids competing controller instances during UI loading.
