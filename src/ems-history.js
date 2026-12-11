@@ -6,6 +6,8 @@
       ems.sceneRecords = sceneRecords;
       ems.history = { key: '', query: '', tab: 'brief', seat: '', page: 0, indexPage: 0, filter: 'All' };
       var historyViewer = window.BeamNGHistoryViewer;
+      var caseVisuals=window.BeamNGClinicalVisuals;
+      var caseNarrative=window.BeamNGCaseReconstruction;
       ems.historySections = historyViewer.sections;
       var latestHistoryGauges = null;
       var lastHistorySample = 0;
@@ -73,6 +75,7 @@
           var vital = lastVitals || window.BeamNGInjuryVitals.vitalSigns(seat, profile, null, seat.patientElapsedS);
           var saved = historyModel.patientSnapshot(seat, profile, vital, enrich);
           var previous = old && (old.occupants || []).find(function (patient) { return patient.key === seat.key; });
+          saved.assignment = ems.patientAssignments && ems.patientAssignments[seat.key] ? {provider:ems.patientAssignments[seat.key].provider,action:ems.patientAssignments[seat.key].action,stage:ems.patientAssignments[seat.key].stage,status:ems.patientAssignments[seat.key].status} : previous && previous.assignment || null;
           saved.identity = previous && previous.identity || occupantIdentity(seat.key);
           saved.chart = saved.chart || previous && previous.chart || null;
           saved.coroner = saved.coroner || previous && previous.coroner || null;
@@ -103,7 +106,7 @@
         scene.firstArrival = arrivalTimes.length ? Math.min.apply(null,arrivalTimes) : null;
         scene.lastArrival = arrivalTimes.length ? Math.max.apply(null,arrivalTimes) : null;
         var record = {
-          version: 4, release: '0.2.1',
+          version: 4, release: '0.3.0',
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),
@@ -144,9 +147,10 @@
         ems.history.key = record ? record.key : '';
         ems.history.seat = record && record.occupants && record.occupants.length ? record.occupants[0].key || record.occupants[0].label : '';
         ems.history.page = 0;
+        ems.history.pulse=0;ems.history.reportPage=0;ems.history.detail=false;
         refreshHistoryBrowser();
       };
-      function historyViewport() { return {width:window.innerWidth || 1440,height:window.innerHeight || 900}; }
+      function historyViewport() { var h=window.innerHeight||900; return {width:Math.min(window.innerWidth||1440,1560),height:h>800?Math.min(h-32,912):h}; }
       function refreshHistoryBrowser() {
         var v=historyViewport(), count=Math.max(2,Math.floor((v.height-270)/86));
         var filtered=sceneRecords.filter(function(r){return scope.historyMatches(r) && (ems.history.filter==='All' || ems.history.filter==='Fatal' && r.deaths>0 || ems.history.filter==='Open' && r.status==='Open');});
@@ -157,11 +161,39 @@
         var model=historyViewer.build(ems.historyRecord,ems.history.tab,ems.history.seat,v);
         ems.historyPages=model.pages;ems.history.page=Math.max(0,Math.min(Math.floor(ems.history.page),model.pages.length-1));
         ems.historyPage=model.pages[ems.history.page];ems.historyJump=ems.history.page+1;
+        refreshCaseVisual();
       }
+      function refreshCaseVisual(){
+        var record=ems.historyRecord||{},h=ems.history,v=historyViewport();
+        var visual=caseVisuals.vehicle(record,h.pulse||0);
+        h.pulse=Math.max(0,Math.min(h.pulse||0,Math.max(0,visual.events.length-1)));
+        visual.windowStart=Math.floor(h.pulse/10)*10;visual.pulses=visual.events.slice(visual.windowStart,visual.windowStart+10).map(function(e,i){return Object.assign({},e,{index:visual.windowStart+i,height:Number.isFinite(e.peakG)?Math.max(2,e.peakG/visual.maxG*62):2});});
+        visual.zone=visual.marks.find(function(z){return z.key===h.zone;})||visual.marks[0]||null;
+        var narrative=caseNarrative.summary(record);visual.reportTitle=narrative.title;
+        visual.reportPages=caseVisuals.textPages(narrative.text,200);
+        h.reportPage=Math.max(0,Math.min(h.reportPage||0,visual.reportPages.length-1));visual.reportText=visual.reportPages[h.reportPage];
+        var patients=record.occupants||[];visual.patient=patients.find(function(p){return (p.key||p.label)===h.seat;})||patients[0]||{};
+        visual.zones=caseVisuals.body({assessed:true,findings:visual.patient.findings||[]});
+        var readings=visual.patient.readings||[],current=visual.patient.vitals||{};if(!readings.length&&Object.keys(current).some(function(k){return Number.isFinite(current[k]);}))readings=[current];visual.sampleCount=readings.length;
+        visual.trends=[['pulse','Pulse','bpm'],['oxygen','Oxygen','%']].map(function(pair){return {label:pair[1],unit:pair[2],plot:caseVisuals.plot(readings,pair[0],420,100)};});
+        visual.careEntries=(Array.isArray(visual.patient.chart&&visual.patient.chart.entries)?visual.patient.chart.entries:[]).slice(-5);
+        var costs=record.estimate||{};visual.costs=[['Billed',costs.billed],['Plan allowed',costs.allowed],['Insurer',costs.insurer],['Patient',costs.patient]];var max=Math.max(1,...visual.costs.map(function(c){return Number.isFinite(c[1])?c[1]:0;}));
+        visual.costLines=visual.costs.map(function(c){return {label:c[0],value:c[1],width:Number.isFinite(c[1])?c[1]/max*100:0};});
+        var family=ems.history.patientRegion||'all';visual.patientRegionLabel=family==='all'?'Reported injuries':(visual.zones.find(function(z){return z.key===family;})||{}).label||'Reported injuries';
+        visual.patientFindings=(visual.patient.findings||[]).filter(function(f){return family==='all'||caseVisuals.family(f)===family;}).slice(0,2);
+        ems.historyVisual=visual;
+      }
+      scope.historyPatientRegion=function(region){ems.history.patientRegion=region;refreshCaseVisual();};
+      scope.historySelectPulse=function(index){ems.history.pulse=index;refreshCaseVisual();};
+      scope.historyPulseStep=function(step){ems.history.pulse=Math.max(0,(ems.history.pulse||0)+step*10);refreshCaseVisual();};
+      scope.historySelectZone=function(key){ems.history.zone=key;refreshCaseVisual();};
+      scope.historyReportStep=function(step){ems.history.reportPage=(ems.history.reportPage||0)+step;refreshCaseVisual();};
+      scope.historyToggleDetail=function(){ems.history.detail=!ems.history.detail;ems.history.page=0;refreshHistoryBrowser();};
+      scope.historyOpenPatient=function(seat){ems.history.tab='occupants';ems.history.detail=false;scope.historySelectSeat(seat);};
       scope.historySearchChanged=function(){ems.history.indexPage=0;refreshHistoryBrowser();};
       scope.setHistoryFilter=function(filter){ems.history.filter=filter;scope.historySearchChanged();};
       scope.historyIndexStep=function(step){ems.history.indexPage+=step;refreshHistoryBrowser();};
-      scope.historySelectSection=function(key){ems.history.tab=key;ems.history.page=0;refreshHistoryBrowser();};
+      scope.historySelectSection=function(key){ems.history.tab=key;ems.history.page=0;ems.history.detail=false;refreshHistoryBrowser();};
       scope.historySelectSeat=function(seat){ems.history.seat=seat.key||seat.label;ems.history.page=0;refreshHistoryBrowser();};
       scope.historyPageStep=function(step){ems.history.page+=step;refreshHistoryBrowser();};
       scope.historyJumpPage=function(){if(Number.isFinite(ems.historyJump)){ems.history.page=ems.historyJump-1;refreshHistoryBrowser();}};

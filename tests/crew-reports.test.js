@@ -10,5 +10,5 @@ test('arriving crews automatically receive saved reports and updates replace ear
  const response={active:true,elapsed:30,units:{ladder:{status:'on_scene',role:'ladder'},police:{status:'responding',role:'police'}},patients:{driver:{key:'driver',label:'Driver',priority:'Immediate',assessed:true,summary:'Chest trauma'}}};
  context.updateCrewReports(response);assert.ok(ems.unitForms.ladder.saved.automated);assert.equal(ems.unitForms.police,undefined);
  response.units.police.status='on_scene';context.updateCrewReports(response);assert.match(ems.unitForms.police.saved.notes,/Taylor Reed/);
- response.patients.driver.dead=true;response.elapsed=90;context.updateCrewReports(response);assert.match(ems.unitForms.police.saved.notes,/died during response/);assert.equal(ems.unitForms.police.saved.time,90);
+ response.patients.driver.dead=true;response.elapsed=90;context.updateCrewReports(response);assert.match(ems.unitForms.police.saved.notes,/died during the response/);assert.equal(ems.unitForms.police.saved.time,90);
 });

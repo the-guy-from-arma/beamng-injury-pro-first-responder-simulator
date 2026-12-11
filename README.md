@@ -2,7 +2,7 @@
 
 # Injury Pro & First Responder Simulator
 
-Current release: **v0.2.1**. A paged case workspace for Crash History, expanded archived evidence, interactive equipment and autonomous supporting crews. [Changes](CHANGELOG.md)
+Current release: **v0.3.0**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
 
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 
@@ -69,3 +69,5 @@ Open **Audio settings** from the EMS panel or **Injury settings**. Select **Thun
 Run `.\Install.ps1 -Uninstall` from the same checkout, using the same `-UserFolder` if you supplied one. It restores the previous UI overrides from `injury-effects-backup`, or removes the overrides it created for a stock ZIP install. Restart BeamNG afterward to unload the repair listener. The script checks for later edits before restoring the backup.
 
 Mod credits, asset terms, and gameplay references are listed in [Credits](CREDITS.md).
+
+Both clinical boards include a shared **Light / Dark** theme switch. Dark is the default; the selected theme is saved locally and applies to both boards.

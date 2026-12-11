@@ -1,5 +1,67 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
+      ems.theme = 'dark';
+      try { ems.theme = localStorage.getItem('cipClinicalTheme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      scope.toggleEmsTheme = function () {
+        ems.theme = ems.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('cipClinicalTheme', ems.theme); } catch (e) {}
+      };
+      var careWorkspace = window.BeamNGCareWorkspace;
+      var clinicalVisuals = window.BeamNGClinicalVisuals;
+      ems.care = {tab:'patient',page:0,noteOpen:false};
+      ems.careTabs = careWorkspace.tabs;
+      ems.patientAssignments = {};
+      function refreshCareWorkspace() {
+        var state=scope.response||{},patient=(state.patients||{})[ems.seat]||{};
+        ems.patientAssignments=careWorkspace.assignments(state);
+        var c=ems.care,owner=ems.patientAssignments[ems.seat]||{provider:'Medic 1',status:'Select a patient',locked:false};
+        c.patient=patient;c.owner=owner;c.locked=owner.locked;
+        c.readings=!!(patient.assessed && (patient.monitor || owner.kind==='crew'));
+        c.next=careWorkspace.suggestion(patient,owner,state);
+        c.task=state.task || owner.task || null;c.automated=!!(c.task && c.task!==state.task);
+        c.step=c.task && (c.task.steps||[])[c.task.step-1] || {};
+        c.taskProgress=careWorkspace.progress(c.task,state.clock);
+        c.actions=careWorkspace.actions(patient);
+        var viewportHeight=window.innerHeight||900;var height=viewportHeight>800?Math.min(viewportHeight-32,892):viewportHeight,width=Math.min(window.innerWidth||1440,1520);
+        var model=careWorkspace.build(state,ems.seat,c.tab,{height:height-((c.tab==='patient' || c.locked && c.tab!=='team' && c.tab!=='radio')?70:0),width:width},ems.unitForms,ems.unit);
+        var perPage=Math.max(2,Math.min(6,Math.floor((height-370)/100)));
+        var radioPerPage=Math.max(1,Math.min(5,Math.floor((height-350)/110)));
+        var radio=careWorkspace.radioMessages(c.radioSnapshot || state.log,width,height,radioPerPage);
+        c.actionCount=c.actions.length;
+        c.pageCount=c.tab==='care'?Math.max(1,Math.ceil(c.actions.length/perPage)):c.tab==='radio'?Math.max(1,Math.ceil(radio.length/radioPerPage)):model.pages.length;
+        c.page=Math.max(0,Math.min(Math.floor(c.page||0),c.pageCount-1));
+        c.pageData=model.pages[Math.min(c.page,model.pages.length-1)];
+        c.visibleActions=c.actions.slice(c.page*perPage,(c.page+1)*perPage);
+        c.identity=patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
+        c.region=c.region||'all';c.zones=clinicalVisuals.body(patient);
+        var region=c.zones.find(function(z){return z.key===c.region;});
+        c.regionLabel=region?region.label:'Complete injury survey';
+        var findings=patient.assessed?(region?region.findings:Array.isArray(patient.findings)?patient.findings:[]):[];
+        var findingCount=height<=700?1:height<=850?2:3;
+        c.findingPages=Math.max(1,Math.ceil(findings.length/findingCount));c.findingPage=Math.max(0,Math.min(c.findingPage||0,c.findingPages-1));
+        c.bodyFindings=findings.slice(c.findingPage*findingCount,(c.findingPage+1)*findingCount);
+        var kitCount=width<=1250?4:6;c.kitPages=Math.max(1,Math.ceil(c.actions.length/kitCount));c.kitPage=Math.max(0,Math.min(c.kitPage||0,c.kitPages-1));
+        c.kitActions=c.actions.slice(c.kitPage*kitCount,(c.kitPage+1)*kitCount).map(function(a){return Object.assign({},a,{icon:clinicalVisuals.kitPaths[a.id]||clinicalVisuals.kitPaths.assess});});
+        c.taskIcon=clinicalVisuals.kitPaths[c.task&&c.task.id]||clinicalVisuals.kitPaths.assess;
+        var entries=(Array.isArray(patient.chart&&patient.chart.entries)?patient.chart.entries:[]).slice().reverse();c.chartCount=entries.length;c.chartIndex=Math.max(0,Math.min(c.chartIndex||0,Math.max(0,entries.length-1)));c.chartEntry=entries[c.chartIndex];
+        c.chartWindow=entries.slice(Math.floor(c.chartIndex/5)*5,Math.floor(c.chartIndex/5)*5+5);
+        c.chartTexts=clinicalVisuals.textPages(c.chartEntry&&c.chartEntry.text||'',height<=640?85:Math.max(100,Math.floor((width-620)/7)*Math.max(2,Math.floor((height-540)/20))));c.chartTextPage=Math.max(0,Math.min(c.chartTextPage||0,c.chartTexts.length-1));c.chartText=c.chartTexts[c.chartTextPage];
+        c.chartMetrics=[['pulse','Pulse'],['oxygen','Oxygen'],['systolic','Systolic'],['bleed','Blood loss']].map(function(pair){var before=c.chartEntry&&c.chartEntry.before||{},after=c.chartEntry&&c.chartEntry.after||{};return {label:pair[1],before:before[pair[0]],after:after[pair[0]],plot:clinicalVisuals.plot([before,after],pair[0],140,48)};});
+        c.radioEntries=radio.slice(c.page*radioPerPage,(c.page+1)*radioPerPage);
+      }
+      scope.careSelectRegion=function(region){ems.care.region=region;ems.care.findingPage=0;refreshCareWorkspace();};
+      scope.careFindingStep=function(step){ems.care.findingPage=(ems.care.findingPage||0)+step;refreshCareWorkspace();};
+      scope.careKitStep=function(step){ems.care.kitPage=(ems.care.kitPage||0)+step;refreshCareWorkspace();};
+      scope.careSelectChart=function(id){var entries=(Array.isArray(ems.care.patient.chart&&ems.care.patient.chart.entries)?ems.care.patient.chart.entries:[]).slice().reverse();ems.care.chartIndex=Math.max(0,entries.findIndex(function(e){return e.id===id;}));ems.care.chartTextPage=0;refreshCareWorkspace();};
+      scope.careChartStep=function(step){ems.care.chartIndex=(ems.care.chartIndex||0)+step;ems.care.chartTextPage=0;refreshCareWorkspace();};
+      scope.careChartTextStep=function(step){ems.care.chartTextPage=(ems.care.chartTextPage||0)+step;refreshCareWorkspace();};
+      scope.careSelectTab=function(tab){ems.care.tab=tab;ems.care.page=0;ems.care.radioSnapshot=null;if(tab!=='team')ems.unit=null;refreshCareWorkspace();};
+      scope.carePageStep=function(step){var c=ems.care;if(c.tab==='radio'){if(c.page+step>0&&!c.radioSnapshot)c.radioSnapshot=JSON.parse(JSON.stringify(scope.response.log||[]));if(c.page+step<=0)c.radioSnapshot=null;}c.page+=step;refreshCareWorkspace();};
+      scope.careSuggestedAction=function(){var c=ems.care;if(c.locked)return;if(c.next.monitor)scope.emsPatientMonitor('attach',ems.seat);else if(c.next.action)scope.emsAction(c.next.action,ems.seat);};
+      function resizeCare(){if(ems.open)scope.$evalAsync(refreshCareWorkspace);}
+      window.addEventListener('resize',resizeCare);
+      scope.$watchGroup(['ems.seat','ems.unit','ems.open'],function(){if(ems.unit)ems.care.tab='team';refreshCareWorkspace();});
+      scope.$on('$destroy',function(){window.removeEventListener('resize',resizeCare);});
       var emsOptionsKey = 'cipResponseSettings';
       var emsConfigured = false;
       var emsSpeed = 0;
@@ -185,8 +247,9 @@
         return scope.emsAiCare().find(function (task) { return task.key === key; });
       };
 
-      scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; };
+      scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; ems.care.tab='patient'; ems.care.page=0; ems.care.noteOpen=false; ems.care.region='all'; ems.care.chartIndex=0; ems.care.kitPage=0; refreshCareWorkspace(); };
       scope.emsPatientMonitor = function (action, key) {
+        if (ems.patientAssignments[key] && ems.patientAssignments[key].locked) return;
         emsInteraction('patientMonitor', { action: action, key: key });
       };
       scope.emsCompress = function () {
@@ -268,6 +331,7 @@
         });
       }
       scope.emsAction = function (action, key) {
+        if (ems.patientAssignments[key] && ems.patientAssignments[key].locked) return;
         emsInteraction('startAction', { action: action, key: key, interactive: true });
       };
       scope.emsChooseCare = function (choice) {
@@ -306,7 +370,7 @@
         emsInteraction('coronerCase', { action: action, key: key, identification: identification, notes: ems.coronerNotes[key] });
       };
       scope.emsWriteCareNote = function (key) {
-        emsInteraction('writeCareNote', { key: key, notes: ems.careNotes[key] }, function () { ems.careNotes[key] = ''; });
+        emsInteraction('writeCareNote', { key: key, notes: ems.careNotes[key] }, function () { ems.careNotes[key] = ''; ems.care.noteOpen=false; });
       };
 
       function offerEmsArrival() {
@@ -342,6 +406,7 @@
         if (!ems.roster.some(function (patient) { return patient.key === ems.seat; })) {
           ems.seat = ems.roster[0] && ems.roster[0].key;
         }
+        refreshCareWorkspace();
         offerEmsArrival();
       });
 

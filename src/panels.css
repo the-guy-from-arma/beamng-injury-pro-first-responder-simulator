@@ -2196,3 +2196,774 @@ body.cip-gm-active :is(.ui-app-host, .bngApp, .app-infobar-wrapper) { visibility
 @media(max-width:1150px) { .history-workspace-body{grid-template-columns:210px minmax(0,1fr)}.history-workspace-tabs{padding-inline:10px}.history-workspace-tabs button{padding-inline:8px;font-size:10px}.history-evidence-grid{gap:10px;padding-inline:14px}.history-evidence-heading{padding-inline:14px}.history-case-kpis,.history-case-banner{padding-inline:14px}.history-evidence-card{padding:14px}.history-evidence-card dl > div{gap:7px;font-size:10px}.history-evidence-copy{font-size:12px} }
 
 @media(max-height:760px){.history-evidence-card dl > div{font-size:11px}.history-evidence-card h5{font-size:13px}}
+/* v0.3.0 fixed treatment station */
+.injury-ems-backdrop.care-backdrop { padding:16px; overflow:hidden; align-items:center; justify-content:center; }
+.injury-ems-dialog.care-workspace { position:relative; display:flex; flex-direction:column; width:calc(100vw - 32px); max-width:1880px; height:calc(100vh - 32px); max-height:none; overflow:hidden; background:#101e27; color:#e3eef3; border:1px solid #3a5260; border-radius:15px; padding:0; }
+.care-workspace * { box-sizing:border-box; }
+.care-workspace button,.care-workspace textarea { font:inherit; }
+.care-workspace button { cursor:pointer; }
+.care-workspace button:disabled { opacity:.38; cursor:default; }
+.care-workspace button:focus-visible,.care-workspace textarea:focus-visible { outline:2px solid #8dd8e5; outline-offset:-2px; }
+.care-workspace-header { height:70px; flex:none; display:flex; align-items:center; padding:0 22px; gap:10px; background:#152832; border-bottom:1px solid #354c58; }
+.care-workspace-header .injury-brand-title { flex:1; min-width:0; gap:12px; }
+.care-workspace-header small { color:#94b5c1; font:9px monospace; letter-spacing:.11em; }
+.care-workspace-header h2 { margin:4px 0 0; font-size:25px; line-height:1.1; white-space:nowrap; }
+.care-workspace-header h2 span { font-size:13px; color:#9db5c0; font-weight:500; margin-left:9px; }
+.care-workspace-header .injury-ems-button { font-size:11px; padding:9px 12px; }
+.care-scene-clock { margin-right:14px; display:flex; flex-direction:column; gap:4px; }
+.care-scene-clock b { font:22px monospace; color:#c6edf6; }
+.care-scene-strip { display:flex; align-items:center; gap:20px; height:40px; flex:none; padding:0 22px; font-size:11px; background:#0c1a22; border-bottom:1px solid #2b424e; color:#8eacba; }
+.care-scene-strip i { display:inline-block; width:5px; height:5px; border-radius:50%; background:#82ceba; margin-right:8px; }
+.care-scene-strip b { color:#cee4ed; font-weight:500; }
+.care-scene-strip button { border:0; background:transparent; color:#9ad9e8; font-size:11px; }
+.care-scene-strip button:first-of-type { margin-left:auto; }
+.care-workspace-body { flex:1; min-height:0; display:grid; grid-template-columns:215px minmax(0,1fr) 350px; overflow:hidden; }
+.care-patient-roster { padding:18px 12px; display:flex; flex-direction:column; gap:8px; border-right:1px solid #334b58; background:#0c1922; min-height:0; }
+.care-patient-roster > header { display:flex; flex-direction:column; gap:5px; padding:0 5px 8px; color:#c5e4ee; font-size:11px; }
+.care-patient-roster > header small { font:8px monospace; color:#678d9f; letter-spacing:.1em; }
+.care-patient-entry { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:5px; width:100%; min-height:117px; text-align:left; padding:12px 10px 11px 14px; border-radius:7px; border:1px solid #314c5b; background:#152731; color:#b0c9d5; flex:none; }
+.care-patient-entry.is-selected { border-color:#92d4e0; background:linear-gradient(125deg,#244650,#152a36); box-shadow:inset 3px 0 #8fd7e4; }
+.care-patient-entry.is-assigned { background:#14212b; border-style:dashed; }
+.care-patient-entry.is-assigned.is-selected { background:#20313c; border-style:solid; }
+.care-seat-code { position:absolute; right:10px; top:12px; font:10px monospace; color:#5f8597; }
+.care-patient-entry > b { font-size:14px; color:#e1f0f5; }
+.care-patient-entry .care-priority { color:#e6bd86; font-size:10px; }
+.care-patient-entry.is-immediate .care-priority { color:#ffb3a0; }
+.care-patient-entry strong { font-size:10px; font-weight:500; color:#86d7cf; margin-top:3px; }
+.care-patient-entry strong em { font:8px monospace; color:#92a7b2; }
+.care-patient-entry > span:not(.care-seat-code) { font-size:11px; line-height:1.3; }
+.care-crew-stage { font-size:9px; color:#7d9dab; display:flex; gap:8px; width:100%; }
+.care-crew-stage b { margin-left:auto; color:#bfdfeb; }
+.care-patient-roster > footer { margin-top:auto; font-size:10px; line-height:1.65; color:#6f92a3; padding:8px 5px 0; }
+.care-patient-roster footer i { display:inline-block; width:5px; height:5px; background:#a8d7dd; border-radius:50%; margin-right:5px; }
+.care-patient-main { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.care-selected-heading { height:76px; flex:none; display:flex; justify-content:space-between; align-items:center; padding:12px 20px; gap:12px; background:linear-gradient(110deg,#1d3d49,#11232d); }
+.care-selected-heading small { color:#e3b78b; font:9px monospace; letter-spacing:.12em; }
+.care-selected-heading h3 { margin:5px 0 0; font-size:26px; }
+.care-selected-heading > div:last-child { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
+.care-selected-heading > div > span { font-size:10px; color:#9ec6d2; }
+.care-selected-heading .injury-ems-button { font-size:10px; padding:6px 9px; }
+.care-vital-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:9px 20px 12px; gap:9px; border-bottom:1px solid #2c424d; }
+.care-vital-strip > div { padding:8px; background:#0b1a23; border-bottom:2px solid #416c7b; }
+.care-vital-strip small { display:block; font:8px monospace; color:#7ca2b4; letter-spacing:.07em; }
+.care-vital-strip b { display:block; color:#cceff4; font-size:22px; margin-top:4px; font-variant-numeric:tabular-nums; }
+.care-vital-strip em { margin-left:4px; font-size:9px; color:#789cab; font-style:normal; }
+.care-quick-guidance { display:flex; align-items:center; justify-content:space-between; flex:none; gap:15px; padding:11px 20px; min-height:68px; background:#1a313a; border-bottom:1px solid #345361; }
+.care-quick-guidance > div { display:flex; flex-direction:column; gap:3px; }
+.care-quick-guidance small { font:8px monospace; letter-spacing:.12em; color:#b9b895; }
+.care-quick-guidance b { font-size:13px; color:#d6edf2; }
+.care-quick-guidance span { font-size:10px; color:#9ab5c2; }
+.care-quick-guidance button { font-size:11px; padding:8px 13px; flex:none; }
+.care-section-tabs { display:flex; gap:1px; height:40px; flex:none; padding:0 12px; border-bottom:1px solid #35505f; background:#142832; }
+.care-section-tabs button { padding:0 9px; border:0; border-bottom:2px solid transparent; background:transparent; color:#8daab9; font-size:11px; white-space:nowrap; }
+.care-section-tabs button.is-selected { color:#bceef7; border-bottom-color:#7fcfdf; background:#1d3a47; }
+.care-ownership-note { display:flex; flex-direction:column; gap:4px; padding:11px 20px; background:#26333d; border-bottom:1px solid #405560; min-height:61px; flex:none; }
+.care-ownership-note b { color:#d4e4ed; font-size:12px; }
+.care-ownership-note span { color:#95aebb; font-size:10px; }
+.care-page-area { flex:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px 20px; min-height:0; overflow:hidden; }
+.care-data-card { border:1px solid #304e5b; border-radius:8px; padding:18px; background:linear-gradient(135deg,#192f3a,#12242e); min-width:0; min-height:0; overflow:hidden; }
+.care-data-card h4 { font-size:13px; color:#d7eaf1; margin:0 0 13px; }
+.care-data-card > p { color:#a8c2ce; line-height:1.6; font-size:13px; margin:0; overflow-wrap:anywhere; }
+.care-data-card dl { margin:0; }
+.care-data-card dl > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:9px; border-top:1px solid #2d4855; min-height:38px; padding:7px 0; font-size:11px; align-items:center; }
+.care-data-card dt { color:#8faebd; }
+.care-data-card dd { margin:0; text-align:right; color:#d6e9f1; overflow-wrap:anywhere; }
+.care-evidence-footer { height:45px; flex:none; display:flex; align-items:center; gap:10px; padding:7px 20px; border-top:1px solid #304b59; background:#10232d; font-size:10px; color:#7c9eaf; }
+.care-evidence-footer > div { margin-left:auto; display:flex; gap:11px; align-items:center; }
+.care-evidence-footer button { color:#b6dfeb; border:1px solid #3d5c6b; background:#19303e; padding:6px 10px; border-radius:4px; font-size:10px; }
+.care-intervention-view { flex:1; min-height:0; display:flex; flex-direction:column; padding:15px 20px; gap:14px; overflow:hidden; }
+.care-guidance { padding:15px; background:#1e3c46; border:1px solid #416574; border-radius:7px; flex:none; }
+.care-guidance small { font:8px monospace; letter-spacing:.1em; color:#bfbc90; }
+.care-guidance h4 { margin:5px 0; font-size:17px; }
+.care-guidance p { margin:5px 0 12px; color:#a5c0cb; font-size:11px; line-height:1.4; }
+.care-guidance button { font-size:11px; padding:8px 12px; }
+.care-action-grid { min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.care-action-grid button { text-align:left; border:1px solid #355562; border-radius:6px; background:#182f3a; padding:12px; color:#c5e7ee; min-height:76px; }
+.care-action-grid b { display:block; font-size:12px; }
+.care-action-grid small { display:block; color:#8cabb9; font-size:10px; line-height:1.4; margin-top:5px; }
+.care-monitor-view { flex:1; min-height:0; padding:18px 20px; display:flex; flex-direction:column; gap:16px; overflow:hidden; }
+.care-monitor-view > header { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.care-monitor-view h4 { margin:0; font-size:14px; }
+.care-monitor-view p { color:#81a4b5; font-size:10px; line-height:1.4; margin:5px 0 0; }
+.care-monitor-view .injury-ems-waveforms { width:100%; height:140px; min-height:0; background:#08171f; border:1px solid #2b4d5b; border-radius:7px; }
+.care-monitor-detail { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.care-monitor-detail > div { padding:16px; background:#112a34; border:1px solid #2a4b59; border-radius:6px; }
+.care-monitor-detail small { font:8px monospace; color:#749cab; display:block; }
+.care-monitor-detail b { font-size:19px; display:block; margin-top:7px; color:#c7eaf1; }
+.care-monitor-controls { display:flex; gap:9px; }
+.care-monitor-view button { font-size:11px; }
+.care-radio-view { flex:1; min-height:0; overflow:hidden; padding:16px 20px; display:flex; flex-direction:column; gap:9px; }
+.care-radio-view > header { display:flex; flex-direction:column; gap:5px; color:#a1ceda; font:10px monospace; padding-bottom:10px; }
+.care-radio-view > header small { font:10px sans-serif; color:#779bad; }
+.care-radio-view > header i { display:inline-block; width:5px; height:5px; background:#7dc8b6; border-radius:50%; margin-right:8px; }
+.care-radio-view article { padding:13px 15px; background:#1b313d; border:1px solid #32515f; border-left:2px solid #82cdb8; border-radius:6px; }
+.care-radio-view article > div { display:flex; justify-content:space-between; gap:10px; font-size:11px; }
+.care-radio-view time { color:#7599aa; font:10px monospace; }
+.care-radio-view article p { font-size:12px; color:#b8d0db; line-height:1.5; margin:6px 0 0; }
+.care-on-air { padding:9px; background:#213f45; color:#a5dbd9; font-size:11px; line-height:1.4; }
+.care-on-air b { font:8px monospace; margin-right:8px; }
+.care-procedure-dock { min-width:0; min-height:0; display:flex; flex-direction:column; padding:20px; background:linear-gradient(155deg,#172f3c,#0d202a); border-left:1px solid #3a5664; overflow:hidden; gap:14px; }
+.care-procedure-dock > header small { font:8px monospace; letter-spacing:.1em; color:#77a9bf; }
+.care-procedure-dock > header h3 { margin:8px 0 6px; font-size:21px; color:#d5edf3; }
+.care-procedure-dock > header > span { font-size:11px; color:#8cafbf; }
+.care-stage-ring { position:relative; width:158px; height:158px; margin:0 auto; flex:none; }
+.care-stage-ring svg { width:100%; height:100%; }
+.care-stage-ring > div { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; }
+.care-stage-ring strong { font:37px monospace; color:#d1edf4; }
+.care-stage-ring strong small { font:15px monospace; color:#628b9d; }
+.care-stage-ring div > span { font:8px monospace; letter-spacing:.05em; color:#94c9d6; }
+.care-step-description { border-left:2px solid #7ec7d6; padding-left:12px; }
+.care-step-description b { font-size:13px; color:#cbe8f1; }
+.care-step-description p { font-size:11px; line-height:1.5; color:#91b0bf; margin:5px 0; }
+.care-step-description small { color:#b0a27e; font:10px monospace; }
+.care-decision-panel h4 { font-size:13px; color:#d4e9f1; margin:0 0 6px; }
+.care-decision-panel p,.care-contact-panel p { color:#9dbbc7; font-size:11px; line-height:1.45; margin:5px 0 10px; }
+.care-decision-panel button { display:flex; justify-content:space-between; gap:10px; text-align:left; width:100%; margin-top:7px; border:1px solid #c8a77b; color:#15212a; background:#efbb78; padding:14px; border-radius:6px; font-size:12px; font-weight:700; }
+.care-contact-panel > button { border:1px solid #c3b18b; border-radius:8px; width:100%; min-height:75px; background:#d5bb82; color:#17262a; font-weight:700; }
+.care-contact-panel button:active { background:#a6d9ce; border-color:#8de3d4; }
+.care-contact-panel small { font:10px monospace; display:block; margin-top:6px; }
+.care-procedure-stages { list-style:none; padding:0; margin:0; display:flex; gap:5px; flex:none; }
+.care-procedure-stages li { flex:1; min-width:0; padding:8px 5px; border-top:2px solid #355564; font-size:9px; color:#658d9f; }
+.care-procedure-stages i { display:block; font:10px monospace; font-style:normal; margin-bottom:6px; }
+.care-procedure-stages li.is-active { color:#c8eaf4; border-top-color:#84d4df; background:#1d3c49; }
+.care-procedure-stages li.is-complete { color:#83cbb6; border-top-color:#74bca7; }
+.care-procedure-result { color:#a3c6d4; font-size:10px; line-height:1.45; }
+.care-procedure-dock > footer { margin-top:auto; display:flex; flex-wrap:wrap; gap:7px; align-items:center; flex:none; }
+.care-procedure-dock footer > span { font-size:10px; color:#89a7b7; }
+.care-procedure-dock footer button,.care-station-idle button { background:#173543; border:1px solid #436575; border-radius:5px; color:#badce8; padding:8px 11px; font-size:10px; }
+.care-station-idle { display:flex; flex-direction:column; gap:12px; margin-top:15px; }
+.care-station-idle > span { border-bottom:1px solid #2b4857; padding:10px 0; font:11px monospace; color:#739cac; letter-spacing:.09em; }
+.care-station-idle p { font-size:11px; line-height:1.65; color:#809fac; }
+.care-cpr-panel { display:flex; flex-direction:column; gap:7px; }
+.care-cpr-panel b { color:#abd8e4; font:14px monospace; }
+.care-cpr-panel small { color:#83a8ba; font-size:10px; }
+.care-cpr-panel button { padding:11px; background:#e2a88e; color:#242128; border:1px solid #edc2ad; border-radius:5px; font-size:12px; font-weight:700; }
+.care-compression-pacer { color:#809aa8; font:9px monospace; border-left:4px solid #34596b; padding:7px 10px; background:#102431; }
+.care-compression-pacer.is-running { animation:care-pacer .56s infinite; }
+@keyframes care-pacer { 0%,100%{border-color:#3a6273;background:#102431}25%{border-color:#a5e1dc;background:#244c55} }
+.care-workspace-error { color:#ffccb1; padding:6px 20px; background:#462c26; font-size:11px; flex:none; }
+.care-dialog-overlay { position:absolute; inset:0; z-index:5; background:#06141cd9; display:flex; align-items:center; justify-content:center; padding:25px; }
+.care-dialog-overlay > section { width:min(540px,90%); padding:26px; border-radius:10px; border:1px solid #547382; background:#172d39; }
+.care-dialog-overlay h3 { margin:10px 0; color:#d0e6ee; font-size:23px; }
+.care-dialog-overlay small { color:#90b4c2; font:9px monospace; }
+.care-dialog-overlay p { color:#abc1cc; font-size:13px; line-height:1.6; }
+.care-dialog-overlay textarea { width:100%; resize:none; background:#0d202d; color:#d3e5ec; border:1px solid #476574; border-radius:5px; margin:8px 0 16px; padding:11px; }
+@media(max-width:1250px) { .care-workspace-body{grid-template-columns:185px minmax(0,1fr) 300px}.care-selected-heading,.care-quick-guidance{padding-inline:14px}.care-page-area,.care-monitor-view,.care-intervention-view,.care-radio-view{padding-inline:12px}.care-section-tabs{padding-inline:4px}.care-section-tabs button{font-size:10px;padding-inline:6px}.care-data-card{padding:13px}.care-data-card dl > div{font-size:10px}.care-data-card > p{font-size:12px}.care-procedure-dock{padding:15px}.care-workspace-header h2 span{display:none}.care-vital-strip{padding-inline:12px;gap:5px}.care-vital-strip b{font-size:19px}.care-quick-guidance span{max-width:320px}.care-scene-strip{gap:12px} }
+@media(max-height:780px) { .care-workspace-header{height:58px}.care-workspace-header h2{font-size:22px}.care-scene-strip{height:34px}.care-patient-roster{padding-top:12px}.care-patient-entry{min-height:87px;padding:9px 10px;gap:4px}.care-patient-entry>b{font-size:12px}.care-patient-entry strong{margin-top:1px;font-size:9px}.care-patient-entry>span:not(.care-seat-code){font-size:10px}.care-patient-roster>footer{font-size:9px}.care-selected-heading{height:61px;padding-block:8px}.care-selected-heading h3{font-size:21px}.care-vital-strip{padding-top:6px;padding-bottom:8px}.care-vital-strip > div{padding:6px}.care-vital-strip b{font-size:19px;margin-top:3px}.care-quick-guidance{padding-block:8px;min-height:57px}.care-quick-guidance span{font-size:9px}.care-section-tabs{height:34px}.care-page-area{padding-block:12px;gap:8px}.care-data-card{padding:12px}.care-data-card h4{font-size:12px;margin-bottom:9px}.care-data-card>p{font-size:11px;line-height:1.5}.care-data-card dl > div{min-height:31px;font-size:10px;padding-block:5px}.care-procedure-dock{gap:9px;padding:13px}.care-procedure-dock>header h3{font-size:17px;margin:5px 0}.care-procedure-dock>header>span{font-size:10px}.care-stage-ring{width:104px;height:104px}.care-stage-ring strong{font-size:26px}.care-stage-ring div>span{font-size:7px}.care-decision-panel button{padding:10px;font-size:11px;min-height:39px}.care-decision-panel p{font-size:10px}.care-step-description p{font-size:10px}.care-procedure-stages li{padding:5px 4px;font-size:8px}.care-procedure-stages i{margin-bottom:4px}.care-procedure-dock.is-input .care-step-description p{display:none}.care-procedure-dock.is-input .care-stage-ring{width:76px;height:76px}.care-procedure-dock.is-input .care-stage-ring strong{font-size:21px}.care-procedure-dock.is-input .care-stage-ring div>span{font-size:6px;max-width:48px;text-align:center}.care-procedure-dock.is-cpr .care-stage-ring{display:none}.care-procedure-result{font-size:9px}.care-evidence-footer{height:38px}.care-monitor-view{gap:10px;padding-block:12px}.care-monitor-view .injury-ems-waveforms{height:100px}.care-monitor-detail>div{padding:10px}.care-monitor-detail b{font-size:16px}.care-action-grid button{padding:9px;min-height:64px}.care-guidance{padding:11px}.care-guidance h4{font-size:14px}.care-guidance p{font-size:10px;margin-bottom:8px}.care-radio-view article{padding:10px 12px}.care-radio-view article p{font-size:11px} }
+@media(max-height:640px) { .care-patient-entry{min-height:74px;gap:3px;padding:7px 9px}.care-patient-roster{gap:6px}.care-patient-entry strong{font-size:8px}.care-patient-entry .care-priority{font-size:9px}.care-crew-stage{font-size:8px}.care-patient-roster>footer{font-size:8px}.care-procedure-dock{gap:7px}.care-procedure-dock>header h3{font-size:15px}.care-procedure-dock .care-stage-ring{width:86px;height:86px}.care-procedure-dock.is-input .care-stage-ring{width:66px;height:66px}.care-step-description b{font-size:11px}.care-step-description p{margin:3px 0}.care-contact-panel>button{min-height:55px}.care-procedure-dock.is-input .care-step-description{display:none}.care-procedure-stages i{margin-bottom:3px}.care-ownership-note{padding:8px 12px;min-height:48px}.care-ownership-note b{font-size:10px}.care-ownership-note span{font-size:9px}.care-quick-guidance span{display:none}.care-quick-guidance{min-height:48px}.care-station-idle{gap:5px}.care-station-idle>span{padding:7px 0}.care-scene-clock b{font-size:18px} }
+/* Clinical work surface, anatomical examination and instrument monitor. */
+.care-workspace.professional-clinical { background:#eef2f4; color:#283c48; font-family:Arial,Helvetica,sans-serif; border-color:#61737e; border-radius:9px; }
+.professional-clinical .care-workspace-body { grid-template-columns:205px minmax(0,1fr) 350px; grid-template-rows:minmax(0,1fr); }
+.professional-clinical .care-workspace-header { background:#183340; border-color:#45606e; height:62px; }
+.professional-clinical .care-workspace-header h2 { font-size:23px; color:#f3f7f9; }
+.professional-clinical .care-workspace-header h2 span { color:#b3c8d1; }
+.professional-clinical .care-workspace-header small { color:#87acbd; }
+.professional-clinical .care-scene-strip { background:#e1e9ed; color:#607884; border-color:#c4d0d6; height:34px; }
+.professional-clinical .care-scene-strip b { color:#304e5e; }
+.professional-clinical .care-scene-strip button { color:#226887; }
+.professional-clinical .care-patient-roster { background:#f4f6f7; border-color:#c6d2d8; padding:18px 10px; gap:0; }
+.professional-clinical .care-patient-roster > header { color:#355564; border-bottom:1px solid #c6d2d8; padding-bottom:13px; }
+.professional-clinical .care-patient-roster > header small { color:#8a9ba5; }
+.professional-clinical .care-patient-entry { color:#607985; border:0; border-bottom:1px solid #d0dbe0; border-radius:0; background:transparent; min-height:119px; padding:15px 11px; gap:6px; }
+.professional-clinical .care-patient-entry > b { color:#263f4d; font-size:14px; }
+.professional-clinical .care-patient-entry .care-priority { color:#8d763c; }
+.professional-clinical .care-patient-entry.is-immediate .care-priority { color:#b23e39; font-weight:700; }
+.professional-clinical .care-patient-entry.is-selected { background:#dfeaf0; box-shadow:inset 3px 0 #2c789d; }
+.professional-clinical .care-patient-entry.is-assigned { background:repeating-linear-gradient(135deg,#edf1f3,#edf1f3 5px,#e9eef1 5px,#e9eef1 6px); }
+.professional-clinical .care-patient-entry.is-assigned.is-selected { background:#e1e8ec; }
+.professional-clinical .care-patient-entry strong { color:#2a7486; font-size:10px; }
+.professional-clinical .care-patient-entry strong em { color:#7b8790; }
+.professional-clinical .care-crew-stage { color:#688391; }
+.professional-clinical .care-crew-stage b { color:#456b7c; }
+.professional-clinical .care-patient-roster > footer { color:#7f949f; }
+.clinical-patient-header { display:flex; align-items:center; justify-content:space-between; padding:17px 24px; background:white; border-bottom:1px solid #cbd6dc; min-height:85px; flex:none; gap:14px; }
+.clinical-patient-header > div:first-child { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:5px 11px; }
+.clinical-patient-header h3 { font-size:27px; margin:0; font-weight:600; color:#213c4b; letter-spacing:-.03em; }
+.clinical-patient-header small { grid-column:2; color:#7c929d; font-size:11px; }
+.clinical-triage { display:inline-block; padding:5px 8px; border-radius:3px; background:#e9e9d5; color:#8d7c48; text-transform:uppercase; font-size:9px; font-weight:bold; letter-spacing:.04em; }
+.clinical-triage.is-critical { background:#f5deda; color:#a43b35; }
+.clinical-patient-header > div:last-child { display:flex; align-items:flex-end; flex-direction:column; gap:5px; font-size:11px; }
+.clinical-patient-header > div:last-child b { color:#3e687b; }
+.clinical-patient-header > div:last-child span { color:#8a9aa3; font-size:10px; }
+.clinical-patient-header button { border:0; color:#337894; font-size:10px; background:transparent; padding:2px 0; }
+.clinical-view-tabs { display:flex; background:#f9fbfc; border-bottom:1px solid #c9d6dd; height:40px; padding:0 20px; flex:none; gap:5px; }
+.clinical-view-tabs button { background:transparent; border:0; border-bottom:3px solid transparent; color:#6a8492; padding:0 14px; font-size:12px; }
+.clinical-view-tabs button.is-selected { color:#246480; border-bottom-color:#387c9d; font-weight:600; }
+.clinical-body-workspace { display:grid; grid-template-columns:minmax(220px,46%) minmax(0,1fr); flex:1; min-height:0; background:white; }
+.clinical-anatomy { min-height:0; display:flex; flex-direction:column; padding:18px 20px 12px; border-right:1px solid #d7e1e5; background:#f0f4f6; }
+.clinical-anatomy > header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none; font:9px monospace; letter-spacing:.06em; color:#728b99; }
+.clinical-anatomy > header button { border:0; font:10px Arial,sans-serif; background:transparent; color:#287397; padding:4px; }
+.clinical-body-figure { min-height:0; flex:1; display:flex; align-items:center; justify-content:center; position:relative; padding:6px 0 20px; }
+.clinical-body-figure > svg { height:100%; max-height:530px; width:auto; max-width:100%; }
+.clinical-body-zone path { fill:#dce3e7; stroke:#8fa5b0; stroke-width:1; cursor:pointer; transition:fill .15s,stroke .15s; }
+.clinical-body-zone path:hover { fill:#c4dbe7; stroke:#397b9d; stroke-width:2; }
+.clinical-body-zone.severity-1 path { fill:#f3dbad; stroke:#bf9754; }
+.clinical-body-zone.severity-2 path { fill:#e5b39d; stroke:#a76d52; }
+.clinical-body-zone.severity-3 path { fill:#da9995; stroke:#a44c4c; }
+.clinical-body-zone.is-selected path { stroke:#267399; stroke-width:3; filter:drop-shadow(0 0 2px #518ba277); }
+.clinical-body-orientation { position:absolute; bottom:0; font:8px monospace; letter-spacing:.08em; color:#8fa1aa; }
+.clinical-anatomy > footer { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 12px; font-size:9px; color:#7d929e; margin-top:10px; flex:none; }
+.clinical-anatomy footer i { width:7px; height:7px; display:inline-block; margin-right:4px; border-radius:2px; }
+.mark-minor { background:#e4c58f; }.mark-severe { background:#c77d77; }
+.clinical-anatomy footer small { display:block; flex-basis:100%; font-size:9px; text-align:center; }
+.clinical-injury-detail { display:flex; flex-direction:column; min-height:0; padding:23px 24px; overflow:hidden; }
+.clinical-injury-detail > header { margin-bottom:15px; flex:none; }
+.clinical-injury-detail > header small { font:9px monospace; color:#8b9ba4; letter-spacing:.07em; }
+.clinical-injury-detail h4 { margin:6px 0 0; font-size:21px; font-weight:500; color:#344e5b; }
+.clinical-assessment-alert { display:flex; gap:10px; align-items:center; padding:10px 0; color:#ae6b2c; border-top:1px solid #eedac2; border-bottom:1px solid #eedac2; margin-bottom:9px; font-size:11px; line-height:1.5; flex:none; }
+.clinical-assessment-alert i { width:20px; height:20px; display:flex; align-items:center; justify-content:center; border:1px solid #c9915f; border-radius:50%; font:12px serif; font-style:normal; }
+.clinical-assessment-alert b { font-size:10px; font-weight:400; color:#a28b74; }
+.clinical-injury-detail > article { padding:15px 0; border-bottom:1px solid #dbe3e7; flex:none; }
+.clinical-injury-detail article span { display:block; font-size:9px; text-transform:uppercase; letter-spacing:.05em; color:#b96d5e; margin-bottom:6px; }
+.clinical-injury-detail article b { font-size:14px; font-weight:500; color:#365362; line-height:1.45; }
+.clinical-injury-detail article > small { display:block; color:#8b9da6; margin-top:7px; font-size:10px; }
+.clinical-survey-empty { margin:auto 0; color:#899fa9; padding:18px 0; }
+.clinical-survey-empty svg { width:32px; height:32px; margin-bottom:13px; fill:none; stroke:#98afb9; stroke-width:1; }
+.clinical-survey-empty h5 { font-size:17px; font-weight:400; color:#5c7785; margin:5px 0 10px; }
+.clinical-survey-empty p { color:#91a3ad; font-size:12px; line-height:1.7; margin:0; }
+.clinical-finding-pages { display:flex; gap:10px; align-items:center; padding:8px 0; font:10px monospace; color:#8d9fa8; }
+.clinical-finding-pages button { color:#44788d; background:transparent; border:1px solid #cbd7dd; border-radius:3px; padding:4px 9px; }
+.clinical-next-step { margin-top:auto; padding-top:17px; border-top:1px solid #d4dfe4; flex:none; }
+.clinical-next-step > small { font:8px monospace; letter-spacing:.09em; color:#8299a5; display:block; }
+.clinical-next-step > b { display:block; font-size:14px; color:#2f687f; margin-top:6px; font-weight:500; }
+.clinical-next-step p { font-size:11px; line-height:1.6; color:#8b9fa8; margin:6px 0 10px; }
+.clinical-next-step button { border:0; border-radius:4px; background:#337b9c; color:white; padding:9px 14px; font-size:11px; }
+.clinical-treatment-kit { flex:none; padding:12px 20px; border-top:1px solid #bdcdd5; background:#e5edf1; }
+.clinical-treatment-kit header { display:flex; align-items:center; gap:13px; margin-bottom:11px; font-size:10px; }
+.clinical-treatment-kit header b { font:9px monospace; letter-spacing:.08em; color:#4f7181; }
+.clinical-treatment-kit header span { color:#7e949f; font-size:10px; }
+.clinical-treatment-kit header > div { margin-left:auto; display:flex; gap:4px; }
+.clinical-treatment-kit header button { padding:3px 8px; border:1px solid #c2d1d8; background:#f3f7f9; color:#567b8d; border-radius:2px; }
+.clinical-kit-tools { display:flex; gap:8px; }
+.clinical-kit-tools > button { flex:1; min-width:0; max-width:190px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:7px; height:83px; border:1px solid #b9cdd7; border-radius:4px; background:#f7fafb; box-shadow:0 2px 0 #c5d3db; color:#466b7f; }
+.clinical-kit-tools > button:hover { background:white; border-color:#5b96b3; color:#236a8e; }
+.clinical-kit-tools svg { width:29px; height:29px; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+.clinical-kit-tools span { font-size:10px; text-align:center; padding:0 4px; }
+.clinical-record-footer { background:#f8fafb; border-color:#ccd8df; color:#8aa0ac; }
+.clinical-record-footer button { background:#eef3f6; color:#4b788e; border-color:#c6d5de; }
+.clinical-procedure-station.care-procedure-dock { background:#e3e9ec; color:#36515f; border-color:#b6c8d2; gap:16px; padding:13px; }
+.clinical-live-monitor { background:#111b21; border:3px solid #2c3c46; border-radius:8px; box-shadow:0 3px 5px #1b2f3f22; padding:11px; flex:none; color:#a7b7c0; }
+.clinical-live-monitor > header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding-bottom:8px; font-size:10px; color:#a6c1cb; border-bottom:1px solid #283942; }
+.clinical-live-monitor header span { font:6px monospace; letter-spacing:.07em; color:#5a7b88; }
+.clinical-monitor-readouts { display:grid; grid-template-columns:1fr 1fr 1.1fr; gap:8px; padding:11px 0 5px; }
+.clinical-monitor-readouts > div { position:relative; }
+.clinical-monitor-readouts small { display:block; font:8px monospace; margin-bottom:3px; }
+.clinical-monitor-readouts b { display:block; font:37px monospace; letter-spacing:-.05em; line-height:1.1; }
+.clinical-monitor-readouts em { display:block; font:7px monospace; margin-top:4px; opacity:.65; font-style:normal; }
+.reading-pulse { color:#91d988; }.reading-oxygen { color:#72cae4; }.reading-pressure { color:#e6cf7d; }
+.clinical-monitor-readouts .reading-pressure b { font-size:24px; line-height:1.6; }
+.clinical-live-monitor .injury-ems-waveforms { display:block; width:100%; height:105px; min-height:0; border:0; margin:0; border-radius:0; background:#111b21; }
+.clinical-monitor-offline { height:83px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:#33555e; }
+.clinical-monitor-offline > span { font:28px monospace; letter-spacing:.15em; }
+.clinical-monitor-offline small { color:#466571; font-size:8px; }
+.clinical-live-monitor footer { display:flex; align-items:center; justify-content:flex-start; gap:7px; border-top:1px solid #283b45; padding-top:8px; font:8px monospace; }
+.clinical-live-monitor footer span { color:#c3b5d9; margin-right:auto; }
+.clinical-live-monitor footer b { font-size:15px; margin-left:4px; font-weight:400; }
+.clinical-live-monitor button { border:1px solid #3c535f; background:#253943; border-radius:3px; color:#9bb9c7; font-size:8px; padding:5px 7px; }
+.clinical-active-procedure { padding:2px 4px; min-height:0; display:flex; flex-direction:column; gap:12px; }
+.clinical-active-procedure > header { display:flex; align-items:center; gap:10px; flex:none; }
+.clinical-active-procedure header > svg { width:34px; height:34px; flex:none; fill:none; stroke:#5d8da4; stroke-width:1.2; }
+.clinical-active-procedure header small { font:7px monospace; letter-spacing:.05em; color:#8a9da7; }
+.clinical-active-procedure header h4 { font-size:17px; color:#335666; margin:5px 0 3px; font-weight:600; }
+.clinical-active-procedure header span { font-size:10px; color:#879ba5; }
+.clinical-active-procedure header time { margin-left:auto; color:#5489a0; font:12px monospace; }
+.clinical-active-procedure > ol { padding:0; list-style:none; margin:0; display:flex; gap:5px; flex:none; }
+.clinical-active-procedure > ol li { display:flex; align-items:center; gap:6px; flex:1; color:#98a9b2; font-size:8px; padding:8px 0; border-bottom:2px solid #c5d2da; }
+.clinical-active-procedure > ol i { font:9px monospace; font-style:normal; color:#9aadb7; }
+.clinical-active-procedure > ol .is-active { color:#39718d; border-color:#4884a2; }
+.clinical-active-procedure > ol .is-complete { color:#6b9c89; border-color:#93bba9; }
+.clinical-procedure-step { flex:none; }
+.clinical-procedure-step b { font-size:12px; color:#4d7182; }
+.clinical-procedure-step p { font-size:10px; line-height:1.5; color:#8a9da6; margin:5px 0 0; }
+.professional-clinical .care-decision-panel p { color:#7c929e; font-size:11px; }
+.professional-clinical .care-decision-panel button { background:#fff; border:1px solid #a9c3d2; color:#397a97; border-radius:4px; box-shadow:0 2px 0 #c3d2da; font-size:11px; padding:12px; }
+.professional-clinical .care-decision-panel button:hover { background:#eaf5fb; border-color:#4c94b5; }
+.professional-clinical .care-contact-panel > button { background:#eaf5fa; border:1px solid #7fa9bd; min-height:90px; color:#3a7d9b; box-shadow:inset 0 0 0 3px #f8fcfe; }
+.professional-clinical .care-contact-panel > button svg { width:30px; height:30px; display:block; margin:0 auto 7px; fill:none; stroke:currentColor; stroke-width:1.5; }
+.professional-clinical .care-contact-panel > button:active { background:#c9e5df; color:#3f8175; }
+.professional-clinical .care-cpr-panel b { color:#5d8ca3; }.professional-clinical .care-cpr-panel small { color:#849ba8; }
+.professional-clinical .care-cpr-panel button { background:#cbddd4; border-color:#9cb9ad; color:#3b6f5e; font-size:11px; }
+.professional-clinical .care-compression-pacer { background:#d9e6e6; color:#5b8e92; border-color:#a2bec0; }
+.clinical-procedure-result { font-size:10px; color:#788f9a; line-height:1.5; margin:0; }
+.clinical-procedure-footer { margin-top:auto; display:flex; gap:5px; flex-wrap:wrap; align-items:center; flex:none; }
+.clinical-procedure-footer > span { font-size:9px; color:#8d9fa8; }
+.clinical-procedure-station .clinical-procedure-footer button { background:#f2f6f8; color:#7d929e; border:1px solid #c0d0d8; padding:7px 10px; border-radius:3px; font-size:10px; }
+.clinical-station-ready { margin-top:auto; padding:5px 9px 30px; color:#8da2ad; }
+.clinical-station-ready svg { width:35px; height:35px; fill:none; stroke:#a1b6c1; stroke-width:1; margin-bottom:12px; }
+.clinical-station-ready h4 { color:#6d8c9c; font-size:18px; font-weight:400; margin:5px 0 10px; }
+.clinical-station-ready p { font-size:13px; color:#7296a8; }
+.clinical-station-ready > span { font-size:11px; line-height:1.6; }
+.clinical-chart-workspace { flex:1; min-height:0; padding:24px; background:white; display:flex; flex-direction:column; gap:24px; overflow:hidden; }
+.clinical-chart-workspace > header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex:none; }
+.clinical-chart-workspace h4 { margin:0; color:#3e5b6b; font-size:19px; font-weight:500; }
+.clinical-chart-workspace button { background:transparent; border:1px solid #c6d7df; color:#467a93; border-radius:3px; padding:6px 9px; font-size:10px; }
+.clinical-chart-workspace > nav { display:flex; gap:0; flex:none; min-height:74px; border-bottom:1px solid #d6e1e6; }
+.clinical-chart-workspace > nav button { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; text-align:left; border:0; border-top:1px solid #b9cdd7; border-radius:0; color:#8b9fa9; padding:10px; }
+.clinical-chart-workspace > nav button.is-selected { background:#e7f1f6; color:#2f7495; border-top:2px solid #3e86a8; }
+.clinical-chart-workspace > nav span { font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.clinical-chart-workspace > nav time { font:9px monospace; }
+.clinical-chart-workspace > article { flex:1; min-height:0; overflow:hidden; }
+.clinical-chart-workspace article > header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.clinical-chart-workspace article small { font-size:10px; color:#8c9fa9; }
+.clinical-chart-workspace article h4 { margin-top:7px; font-size:22px; }
+.clinical-chart-workspace article > p { color:#7b939f; font-size:13px; line-height:1.7; max-width:720px; margin:20px 0; }
+.clinical-response-measures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px; padding-top:20px; border-top:1px solid #d6e2e8; }
+.clinical-response-measures b { font:19px monospace; color:#4b7b93; display:block; margin-top:7px; }
+.clinical-response-measures em { color:#afc1ca; font-style:normal; font-size:11px; }
+.clinical-response-measures svg { display:block; width:100%; height:60px; margin-top:14px; }
+.professional-clinical .clinical-team-paper { background:#fff; gap:0; padding:25px; }
+.professional-clinical .clinical-team-paper .care-data-card { border:0; border-radius:0; box-shadow:none; background:transparent; padding:0 20px 0 0; }
+.professional-clinical .clinical-team-paper h4 { color:#3a5667; font-size:16px; border-bottom:1px solid #cad9e1; padding-bottom:12px; }
+.professional-clinical .clinical-team-paper p { color:#7d939e; font-size:13px; line-height:1.75; }
+.professional-clinical .clinical-team-paper dt { color:#8fa3ad; }.professional-clinical .clinical-team-paper dd { color:#54788c; }
+.professional-clinical .clinical-team-paper dl > div { border-color:#d8e2e7; }
+.professional-clinical .clinical-radio { background:white; padding:25px; gap:0; }
+.professional-clinical .clinical-radio > header { color:#4d7c93; border-bottom:1px solid #c9d9e1; margin-bottom:5px; padding-bottom:18px; }
+.professional-clinical .clinical-radio article { background:transparent; border:0; border-bottom:1px solid #dae4e9; border-radius:0; padding:15px 0 15px 18px; position:relative; }
+.professional-clinical .clinical-radio article:before { content:''; width:5px; height:5px; background:#75a9a6; border-radius:50%; position:absolute; left:0; top:20px; }
+.professional-clinical .clinical-radio article b { color:#4c778e; }
+.professional-clinical .clinical-radio article p { color:#7b929e; font-size:13px; line-height:1.6; }
+.professional-clinical .clinical-radio time { color:#9eafb7; }
+.professional-clinical .care-on-air { background:#e4f0ed; color:#578e80; }
+.professional-clinical .care-dialog-overlay { background:#c6d3dce0; }
+.professional-clinical .care-dialog-overlay > section { background:white; border-color:#9bb6c5; border-radius:6px; box-shadow:0 20px 60px #28445233; }
+.professional-clinical .care-dialog-overlay h3 { color:#3c6173; }.professional-clinical .care-dialog-overlay p { color:#7e97a4; }
+.professional-clinical .care-dialog-overlay textarea { background:#f3f7f9; color:#3c6072; border-color:#bdcfd9; }
+@media(max-width:1250px) { .professional-clinical .care-workspace-body{grid-template-columns:180px minmax(0,1fr) 300px}.clinical-body-workspace{grid-template-columns:minmax(170px,42%) minmax(0,1fr)}.clinical-injury-detail{padding:17px}.clinical-anatomy{padding:15px 12px 10px}.clinical-patient-header{padding-inline:17px}.clinical-patient-header h3{font-size:24px}.clinical-treatment-kit{padding-inline:14px}.clinical-treatment-kit header>span{display:none}.clinical-next-step p{font-size:10px}.clinical-response-measures{gap:9px}.clinical-response-measures b{font-size:15px} }
+@media(max-height:780px) { .professional-clinical .care-workspace-header{height:54px}.professional-clinical .care-workspace-header h2{font-size:21px}.professional-clinical .care-patient-entry{min-height:91px;padding:10px;gap:4px}.professional-clinical .care-patient-entry>b{font-size:12px}.clinical-patient-header{min-height:65px;padding-block:10px}.clinical-patient-header h3{font-size:22px}.clinical-view-tabs{height:35px}.clinical-treatment-kit{padding-block:9px}.clinical-treatment-kit header{margin-bottom:8px}.clinical-kit-tools>button{height:67px;gap:5px}.clinical-kit-tools svg{width:25px;height:25px}.clinical-kit-tools span{font-size:9px}.clinical-injury-detail{padding:14px 17px}.clinical-injury-detail>header{margin-bottom:9px}.clinical-injury-detail h4{font-size:17px}.clinical-assessment-alert{font-size:10px;padding-block:7px}.clinical-injury-detail>article{padding:9px 0}.clinical-injury-detail article b{font-size:12px}.clinical-next-step{padding-top:10px}.clinical-next-step>b{font-size:12px}.clinical-next-step p{font-size:10px;margin:5px 0 7px}.clinical-anatomy footer small{display:none}.clinical-anatomy>footer{font-size:8px;margin-top:5px}.clinical-body-orientation{font-size:6px}.clinical-procedure-station.care-procedure-dock{gap:11px;padding:10px}.clinical-live-monitor{padding:8px;border-width:2px}.clinical-monitor-readouts{padding:7px 0 4px}.clinical-monitor-readouts b{font-size:29px}.clinical-monitor-readouts .reading-pressure b{font-size:20px}.clinical-live-monitor .injury-ems-waveforms{height:70px}.clinical-monitor-offline{height:60px}.clinical-live-monitor footer{padding-top:6px}.clinical-active-procedure{gap:9px}.clinical-active-procedure header h4{font-size:15px}.clinical-active-procedure header>svg{width:27px;height:27px}.clinical-active-procedure header span{font-size:9px}.clinical-active-procedure header time{font-size:10px}.clinical-active-procedure>ol li{font-size:7px;padding:6px 0;gap:4px}.clinical-procedure-step p{font-size:9px}.professional-clinical .care-decision-panel button{padding:9px;font-size:10px}.professional-clinical .care-decision-panel p{font-size:10px;margin:0 0 7px}.professional-clinical .care-contact-panel>button{min-height:72px}.professional-clinical .care-contact-panel>button svg{width:24px;height:24px;margin-bottom:4px}.clinical-chart-workspace{padding:16px;gap:14px}.clinical-chart-workspace article>p{font-size:11px;line-height:1.6;margin:13px 0}.clinical-chart-workspace>nav{min-height:60px}.clinical-chart-workspace article h4{font-size:19px}.clinical-response-measures{padding-top:12px}.clinical-response-measures svg{height:45px;margin-top:9px}.professional-clinical .clinical-radio{padding:18px}.professional-clinical .clinical-radio article{padding-block:12px}.professional-clinical .clinical-radio article p{font-size:11px} }
+@media(max-height:640px) { .professional-clinical .care-patient-entry{min-height:76px;padding:8px;gap:3px}.professional-clinical .care-patient-roster{padding-top:12px}.clinical-patient-header{min-height:58px}.clinical-patient-header h3{font-size:20px}.clinical-view-tabs{height:32px}.clinical-view-tabs button{font-size:10px;padding-inline:10px}.clinical-body-workspace{grid-template-columns:minmax(155px,42%) minmax(0,1fr)}.clinical-anatomy{padding:10px}.clinical-anatomy>header{font-size:7px}.clinical-anatomy>header button{font-size:8px}.clinical-anatomy>footer{display:none}.clinical-injury-detail{padding:11px 13px}.clinical-injury-detail h4{font-size:15px}.clinical-injury-detail>header small{font-size:7px}.clinical-next-step p{display:none}.clinical-next-step>b{font-size:11px}.clinical-next-step button{padding:7px 10px;font-size:10px;margin-top:8px}.clinical-assessment-alert{font-size:9px;padding:6px 0;margin-bottom:4px}.clinical-assessment-alert b{font-size:8px}.clinical-injury-detail article b{font-size:11px}.clinical-injury-detail article>small{font-size:8px;margin-top:4px}.clinical-injury-detail article span{font-size:8px;margin-bottom:3px}.clinical-treatment-kit header{margin-bottom:6px}.clinical-treatment-kit header b{font-size:8px}.clinical-kit-tools>button{height:58px;gap:4px}.clinical-kit-tools svg{width:21px;height:21px}.clinical-kit-tools span{font-size:8px}.clinical-treatment-kit{padding-block:7px}.clinical-live-monitor .injury-ems-waveforms{height:52px}.clinical-monitor-readouts b{font-size:25px}.clinical-monitor-readouts .reading-pressure b{font-size:17px}.clinical-live-monitor header{padding-bottom:5px;font-size:9px}.clinical-live-monitor header span{font-size:5px}.clinical-monitor-offline{height:42px}.clinical-monitor-offline>span{font-size:20px}.clinical-monitor-offline small{font-size:6px}.clinical-live-monitor footer{font-size:7px;padding-top:5px}.clinical-live-monitor footer button{font-size:7px;padding:4px}.clinical-active-procedure{gap:7px}.clinical-procedure-station.care-procedure-dock{gap:9px;padding:8px}.clinical-procedure-step{display:none}.clinical-active-procedure header small{font-size:6px}.clinical-active-procedure header h4{font-size:13px}.clinical-active-procedure header span{font-size:8px}.clinical-active-procedure header>svg{width:23px;height:23px}.clinical-active-procedure>ol li{font-size:6px;padding:5px 0}.professional-clinical .care-decision-panel button{min-height:34px;padding:8px}.professional-clinical .care-decision-panel p{font-size:9px}.professional-clinical .care-cpr-panel button{padding:8px;font-size:10px}.professional-clinical .care-contact-panel>button{min-height:65px}.clinical-procedure-result{font-size:8px;line-height:1.3}.clinical-procedure-footer{gap:4px}.clinical-procedure-station .clinical-procedure-footer button{padding:5px 8px;font-size:9px}.clinical-chart-workspace>nav{min-height:52px}.clinical-chart-workspace>nav button{padding:6px;font-size:9px}.clinical-chart-workspace>nav span{font-size:8px}.clinical-chart-workspace article>p{margin-block:10px;font-size:10px}.clinical-response-measures svg{height:35px}.clinical-response-measures b{font-size:13px}.clinical-chart-workspace{gap:11px} }
+
+/* Visual case file — reconstruction, patient trajectory and evidence ledger. */
+.history-workspace.professional-casefile { background:#f3f6f8; color:#304d5e; border-color:#7a929f; border-radius:9px; }
+.professional-casefile .history-workspace-header { background:#183440; border-color:#456371; height:65px; }
+.professional-casefile .history-workspace-header h2 { color:#f0f5f7; font-size:22px; }
+.professional-casefile .history-workspace-body { grid-template-rows:minmax(0,1fr); }
+.professional-casefile .history-case-index { background:#eef3f6; border-color:#c3d2db; }
+.professional-casefile .history-search { color:#688998; }
+.professional-casefile .history-search input { background:#fff; border-color:#c1d3dd; color:#3c6176; }
+.professional-casefile .history-case-filters button { color:#63737d; }
+.professional-casefile .history-case-filters button.is-selected { background:#d9e8ef; border-color:#a7c5d5; color:#37738e; }
+.professional-casefile .history-case-filters span { color:#5d6d77; }
+.professional-casefile .history-case-list { gap:0; }
+.professional-casefile .history-case-entry { background:transparent; border:0; border-bottom:1px solid #cad9e2; border-radius:0; min-height:82px; padding:13px 10px; }
+.professional-casefile .history-case-entry.is-selected { background:#dfeaf0; box-shadow:inset 3px 0 #4b8eae; }
+.professional-casefile .history-case-entry b { color:#385969; font-size:13px; }
+.professional-casefile .history-case-entry small { color:#596d79; }
+.professional-casefile .history-case-entry > span:last-child { color:#64727b; }
+.professional-casefile .history-case-entry em { color:#668b9e; }
+.professional-casefile .history-case-number { color:#6d7c84; }
+.professional-casefile .history-index-pager button { border-color:#bfd2dd; background:#f5f9fb; color:#516c7a; }
+.professional-casefile .history-index-pager { color:#5d707d; }
+.professional-casefile .history-case-banner { min-height:86px; padding:15px 24px; background:#fff; border-bottom:1px solid #cbdbe4; }
+.professional-casefile .history-case-banner h3 { color:#315468; font-size:26px; font-weight:600; }
+.professional-casefile .history-case-banner small { color:#52707f; }
+.professional-casefile .history-case-banner small span { color:#6d7c84; }
+.professional-casefile .history-case-banner p { color:#697882; }
+.professional-casefile .history-case-banner button { background:#edf5f8; color:#57849c; border-color:#c3d8e3; }
+.professional-casefile .history-workspace-tabs { background:#f9fbfc; border-color:#c9dbe5; }
+.professional-casefile .history-workspace-tabs button { color:#5a707c; font-size:11px; }
+.professional-casefile .history-workspace-tabs button.is-selected { color:#377b9a; background:#edf4f7; border-color:#4a95b5; }
+.professional-casefile .history-case-kpis { padding-top:12px; background:#f2f7fa; }
+.professional-casefile .history-case-kpis > div { background:transparent; border-color:#b4cddc; }
+.professional-casefile .history-case-kpis b { color:#5288a3; }
+.professional-casefile .history-case-kpis small { color:#647a85; }
+.professional-casefile .history-evidence-heading { min-height:57px; background:#fff; }
+.professional-casefile .history-evidence-heading small { color:#727f87; }
+.professional-casefile .history-evidence-heading h4 { color:#5a8198; font-size:14px; }
+.professional-casefile .history-evidence-grid { padding-top:8px; gap:25px; background:#fff; }
+.professional-casefile .history-evidence-card { background:transparent; border:0; border-radius:0; padding:12px 0; box-shadow:none; }
+.professional-casefile .history-evidence-card h5 { color:#4b768e; font-size:15px; font-weight:500; }
+.professional-casefile .history-evidence-card header i { background:#a5c5d5; border-radius:50%; width:4px; height:4px; }
+.professional-casefile .history-evidence-card dl > div { border-color:#dae5eb; font-size:12px; }
+.professional-casefile .history-evidence-card dt { color:#6d7c84; }
+.professional-casefile .history-evidence-card dd { color:#5b8198; }
+.professional-casefile .history-evidence-copy { color:#5a6e7a; font-size:13px; line-height:1.8; }
+.professional-casefile .history-evidence-pager { background:#f7fafc; border-color:#ccdde6; color:#707f87; min-height:46px; }
+.professional-casefile .history-evidence-pager button { background:#edf5f8; border-color:#c2d9e4; color:#506e7f; }
+.professional-casefile .history-evidence-pager input { color:#5c91ad; background:white; border-color:#c4dae6; }
+.professional-casefile .history-evidence-pager > p { margin-left:auto; font-size:10px; color:#6b7e8a; }
+.professional-casefile .history-evidence-pager .case-detail-toggle { margin-left:auto; font-size:10px; padding:7px 10px; }
+.case-reconstruction-workspace { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) 140px; gap:0; overflow:hidden; }
+.case-impact-canvas { min-height:0; min-width:0; display:flex; flex-direction:column; background:#eef4f7; border-right:1px solid #c5d9e3; }
+.case-impact-canvas > header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:18px 23px 9px; flex:none; }
+.case-impact-canvas header small { font:8px monospace; letter-spacing:.1em; color:#707f87; }
+.case-impact-canvas h4 { font-size:17px; font-weight:500; color:#64899f; margin:5px 0 0; }
+.case-impact-canvas > header > span { color:#78858e; font-size:9px; }
+.case-reconstruction-stage { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px 18px; }
+.case-reconstruction-stage > svg { height:100%; max-height:460px; width:auto; max-width:60%; }
+.case-evidence-reading { position:absolute; }
+.case-evidence-reading > small { display:block; font:8px monospace; letter-spacing:.06em; color:#78868f; }
+.case-evidence-reading > b { display:block; font:29px monospace; letter-spacing:-.04em; color:#6192ab; margin-top:6px; }
+.case-evidence-reading em { font:10px Arial,sans-serif; color:#758691; margin-left:5px; font-style:normal; }
+.reading-approach { left:24px; top:23px; }.reading-load { right:24px; top:23px; text-align:right; }.reading-delta { left:24px; bottom:28px; }
+.case-selected-crush { position:absolute; right:24px; bottom:28px; text-align:right; max-width:130px; }
+.case-selected-crush small { font:7px monospace; color:#78838a; display:block; }
+.case-selected-crush b { display:block; color:#566b75; font-size:11px; font-weight:500; margin-top:6px; }
+.case-selected-crush > span { display:block; color:#7e6553; font:24px monospace; margin-top:4px; }
+.case-crush-marker { cursor:pointer; }
+.case-crush-marker circle { fill:#d8b0a3; stroke:#b88473; stroke-width:1; }
+.case-crush-marker text { font:8px Arial,sans-serif; fill:#fff; }
+.case-crush-marker.is-selected circle { fill:#a66e5f; stroke:#6c9db7; stroke-width:3; }
+.case-impact-canvas > footer { flex:none; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:12px 23px; border-top:1px solid #ccdde5; background:#e6eff4; }
+.case-impact-canvas footer small { display:block; font:7px monospace; color:#72828c; letter-spacing:.05em; }
+.case-impact-canvas footer b { display:block; font-size:12px; font-weight:500; color:#506b7a; margin-top:5px; }
+.case-report-paper { grid-row:1 / 3; grid-column:2; min-height:0; min-width:0; display:flex; flex-direction:column; padding:25px 25px 15px; background:#fff; overflow:hidden; }
+.case-report-paper > header { padding-bottom:17px; border-bottom:1px solid #d6e2e8; flex:none; }
+.case-report-paper header small { font:8px monospace; letter-spacing:.12em; color:#74838c; }
+.case-report-paper h4 { color:#5d8095; font-size:19px; font-weight:500; margin:8px 0; }
+.case-report-paper header > span { color:#78858f; font-size:10px; }
+.case-report-narrative { font:14px/1.9 Georgia,'Times New Roman',serif; color:#5c6d79; margin:20px 0; white-space:pre-line; min-height:0; }
+.case-report-paper > nav { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 0 14px; margin-top:auto; border-bottom:1px solid #d9e4ea; flex:none; font-size:9px; color:#74848d; }
+.case-report-paper button { background:transparent; border:1px solid #d1e1ea; color:#687e8b; border-radius:3px; padding:4px 8px; }
+.case-patient-manifest { flex:none; padding-top:14px; }
+.case-patient-manifest h5 { font:9px monospace; color:#758690; letter-spacing:.04em; margin:0 0 10px; }
+.case-patient-manifest > button { display:flex; justify-content:space-between; gap:10px; align-items:center; border:0; border-bottom:1px solid #e0e9ee; border-radius:0; width:100%; padding:10px 0; text-align:left; }
+.case-patient-manifest b { display:block; color:#596f7d; font-size:11px; font-weight:500; }
+.case-patient-manifest small { display:block; color:#808b91; font-size:9px; margin-top:4px; }
+.case-patient-manifest em { color:#647c78; font-size:9px; font-style:normal; text-align:right; }
+.case-patient-manifest .is-fatal { color:#8e716b; }
+.case-impact-sequence { grid-column:1; grid-row:2; min-height:0; padding:13px 23px 12px; background:white; border-top:1px solid #cbdce5; border-right:1px solid #cbdce5; }
+.case-impact-sequence > header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.case-impact-sequence header small { display:block; color:#6e818c; font:8px monospace; letter-spacing:.07em; }
+.case-impact-sequence header b { display:block; font-size:10px; font-weight:400; color:#828e95; margin-top:4px; }
+.case-impact-sequence header > div:last-child { display:flex; align-items:center; gap:8px; font:8px monospace; color:#7b8b95; }
+.case-impact-sequence header button { border:1px solid #d3e3ec; color:#728996; background:#f7fbfd; padding:4px 7px; border-radius:3px; }
+.case-pulse-bars { display:flex; align-items:flex-end; gap:8px; height:82px; margin-top:5px; }
+.case-pulse-bars > button { flex:1; height:82px; border:0; border-bottom:1px solid #cbdfe9; display:flex; align-items:center; justify-content:flex-end; flex-direction:column; background:transparent; gap:4px; min-width:0; color:#738791; padding:0 0 5px; }
+.case-pulse-bars button span { font:8px monospace; }.case-pulse-bars button small { font:7px monospace; color:#7f8f96; }
+.case-pulse-bars button i { display:block; width:65%; max-width:45px; background:#b4cfdd; border-top:2px solid #8db6cb; min-height:2px; }
+.case-pulse-bars .is-selected { background:#edf5f9; border-color:#6daccb; color:#4e7284; }
+.case-pulse-bars .is-selected i { background:#6fa6c0; border-color:#4a8dad; }
+.case-pulse-bars > p { font-size:11px; color:#7d8c94; }
+.case-clinical-workspace { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr); grid-template-rows:40px minmax(0,1fr); overflow:hidden; background:white; }
+.case-clinical-workspace > nav { grid-column:1/3; display:flex; align-items:stretch; gap:5px; padding:0 22px; border-bottom:1px solid #d1e0e8; background:#f7fafc; }
+.case-clinical-workspace > nav button { background:transparent; border:0; color:#70838f; padding:0 15px; border-bottom:2px solid transparent; font-size:11px; }
+.case-clinical-workspace > nav .is-selected { color:#517284; border-color:#8bbcd4; }
+.case-patient-anatomy { min-height:0; display:flex; flex-direction:column; align-items:center; padding:22px; border-right:1px solid #d1e0e9; background:#f2f6f9; }
+.case-patient-anatomy > header { align-self:stretch; flex:none; }
+.case-patient-anatomy header small { font:8px monospace; letter-spacing:.07em; color:#7a8b95; }
+.case-patient-anatomy h4 { font-size:20px; font-weight:400; color:#526c7d; margin:7px 0; }
+.case-patient-anatomy header span { color:#7f8c95; font-size:10px; }
+.case-patient-anatomy > svg { min-height:0; flex:1; max-height:480px; width:auto; max-width:90%; margin:15px 0; }
+.case-patient-anatomy > footer { flex:none; width:100%; text-align:center; color:#7d8a91; font-size:10px; }
+.case-patient-anatomy footer b { display:block; color:#a4837a; font-size:12px; font-weight:500; margin-top:6px; }
+.case-patient-trajectory { min-height:0; display:flex; flex-direction:column; overflow:hidden; padding:23px; gap:18px; }
+.case-patient-trajectory > header { display:flex; justify-content:space-between; align-items:center; flex:none; gap:10px; }
+.case-patient-trajectory > header small { font:8px monospace; color:#798993; letter-spacing:.07em; }
+.case-patient-trajectory > header h4 { color:#53707f; font-size:20px; font-weight:400; margin:5px 0 0; }
+.case-patient-trajectory > header > span { color:#7f8f97; font-size:9px; }
+.case-patient-trajectory > article { flex:none; }
+.case-patient-trajectory article > header { display:flex; justify-content:space-between; gap:10px; font-size:11px; color:#778a94; margin-bottom:8px; }
+.case-patient-trajectory article b { font-weight:500; color:#5b7887; }
+.case-plot { position:relative; padding-left:25px; }
+.case-plot svg { display:block; width:100%; height:100px; }
+.case-plot > small { position:absolute; left:0; top:0; bottom:0; color:#82919a; font:8px monospace; display:flex; flex-direction:column; justify-content:space-between; }
+.case-patient-trajectory article footer { color:#85939b; font-size:8px; padding-top:5px; text-align:right; }
+.case-patient-injury-notes { min-height:0; margin-top:auto; border-top:1px solid #d5e4ed; padding-top:12px; }
+.case-patient-injury-notes > header { display:flex; justify-content:space-between; gap:9px; align-items:center; }
+.case-patient-injury-notes h5 { margin:0; color:#607988; font-size:12px; font-weight:400; }
+.case-patient-injury-notes p { margin:12px 0; color:#6f8491; font-size:11px; line-height:1.5; }
+.case-patient-injury-notes p b { display:block; font-weight:400; }.case-patient-injury-notes p span { display:block; font-size:9px; color:#88949b; margin-top:4px; }
+.case-patient-injury-notes button { background:transparent; border:0; color:#638191; font-size:10px; padding:0; }
+.case-financial-workspace { flex:1; min-height:0; display:grid; grid-template-columns:1.2fr 1fr; gap:0; background:white; overflow:hidden; }
+.case-financial-workspace > section { padding:30px; min-height:0; }
+.case-financial-workspace > section:first-child { border-right:1px solid #d4e3ec; }
+.case-financial-workspace header small { font:8px monospace; color:#7f8f99; letter-spacing:.08em; }
+.case-financial-workspace h4 { margin:7px 0 30px; color:#5e7989; font-size:23px; font-weight:400; }
+.case-cost-line { margin:0 0 25px; }
+.case-cost-line > div { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#778c98; padding-bottom:10px; }
+.case-cost-line b { font-weight:400; }.case-cost-line i { display:block; height:8px; background:#b5d3e2; border-right:3px solid #82b5cf; }
+.case-financial-workspace p { color:#81919c; font-size:11px; line-height:1.7; }
+.case-financial-workspace button { background:#f4f9fc; color:#738c99; border:1px solid #d4e6f0; border-radius:3px; padding:10px 12px; font-size:11px; }
+.case-claim-paper > strong { display:block; font:37px monospace; color:#5e7b8b; }
+.case-claim-paper > span { display:block; color:#819199; font-size:11px; margin:10px 0 25px; }
+.case-claim-paper dl { margin:0 0 24px; }.case-claim-paper dl > div { display:flex; justify-content:space-between; padding:13px 0; border-bottom:1px solid #deebf2; font-size:12px; gap:10px; }.case-claim-paper dt { color:#7f919c; }.case-claim-paper dd { margin:0; color:#688393; }
+@media(max-width:1250px) { .case-reconstruction-workspace{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.case-impact-canvas>header{padding-inline:16px}.case-impact-canvas h4{font-size:14px}.case-impact-canvas>header>span{display:none}.case-report-paper{padding:18px}.case-report-paper h4{font-size:16px}.case-report-narrative{font-size:12px;line-height:1.8}.case-evidence-reading>b{font-size:24px}.reading-approach,.reading-delta{left:15px}.reading-load,.case-selected-crush{right:15px}.case-evidence-reading>small{font-size:6px}.case-impact-canvas>footer{padding-inline:15px;gap:8px}.case-impact-canvas footer b{font-size:10px}.case-selected-crush{max-width:100px}.case-selected-crush b{font-size:10px}.case-selected-crush>span{font-size:19px}.case-financial-workspace>section{padding:22px}.case-financial-workspace h4{font-size:19px}.case-clinical-workspace{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr)}.case-patient-trajectory{padding:17px;gap:13px}.case-patient-anatomy{padding:18px} }
+@media(max-height:780px) { .professional-casefile .history-workspace-header{height:56px}.professional-casefile .history-case-banner{min-height:72px;padding-block:10px}.professional-casefile .history-case-banner h3{font-size:23px}.professional-casefile .history-workspace-tabs{height:36px}.professional-casefile .history-workspace-tabs button{font-size:10px}.case-reconstruction-workspace{grid-template-rows:minmax(0,1fr) 119px}.case-impact-canvas>header{padding-top:12px}.case-impact-canvas h4{font-size:14px}.case-reconstruction-stage{padding-block:4px}.case-evidence-reading>b{font-size:23px}.case-evidence-reading>small{font-size:6px}.reading-approach,.reading-load{top:13px}.reading-delta,.case-selected-crush{bottom:16px}.case-impact-canvas>footer{padding-block:9px}.case-impact-canvas footer small{font-size:6px}.case-impact-canvas footer b{font-size:10px;margin-top:4px}.case-report-paper{padding:17px}.case-report-paper>header{padding-bottom:11px}.case-report-paper h4{font-size:16px;margin-block:6px}.case-report-narrative{font-size:12px;line-height:1.8;margin-block:14px}.case-patient-manifest{display:none}.case-report-paper>nav{padding-block:9px}.case-impact-sequence{padding-block:10px}.case-impact-sequence header b{font-size:8px}.case-pulse-bars{height:68px;margin-top:3px}.case-pulse-bars>button{height:68px}.case-clinical-workspace{grid-template-rows:34px minmax(0,1fr)}.case-patient-trajectory{gap:12px;padding:17px}.case-patient-trajectory>header h4{font-size:17px}.case-patient-trajectory>header small{font-size:7px}.case-plot svg{height:67px}.case-patient-trajectory article>header{font-size:10px;margin-bottom:6px}.case-patient-trajectory article footer{font-size:7px}.case-patient-anatomy h4{font-size:18px}.case-patient-injury-notes p{font-size:10px;margin-block:9px}.case-financial-workspace h4{font-size:18px;margin-bottom:20px}.case-financial-workspace>section{padding:22px}.case-cost-line{margin-bottom:17px}.case-cost-line>div{font-size:11px;padding-bottom:7px}.case-claim-paper>strong{font-size:29px}.case-claim-paper dl>div{padding-block:10px;font-size:11px}.professional-casefile .history-evidence-card dl>div{font-size:11px}.professional-casefile .history-evidence-copy{font-size:12px;line-height:1.65} }
+@media(max-height:640px) { .professional-casefile .history-case-banner{min-height:64px}.professional-casefile .history-case-banner h3{font-size:21px}.professional-casefile .history-workspace-tabs{height:34px}.professional-casefile .history-evidence-pager{min-height:38px}.case-reconstruction-workspace{grid-template-rows:minmax(0,1fr) 105px}.case-impact-canvas>header{padding-top:9px}.case-impact-canvas h4{font-size:12px}.case-impact-canvas header small{font-size:6px}.case-evidence-reading>b{font-size:18px}.case-evidence-reading em{font-size:8px}.case-selected-crush small{font-size:5px}.case-selected-crush b{font-size:9px}.case-selected-crush>span{font-size:16px}.case-impact-canvas>footer{padding-block:7px}.case-impact-canvas footer b{font-size:8px}.case-impact-canvas footer small{font-size:5px}.case-report-paper{padding:13px}.case-report-paper h4{font-size:14px}.case-report-paper>header small{font-size:6px}.case-report-paper header>span{font-size:8px}.case-report-narrative{font-size:11px;line-height:1.65;margin-block:12px}.case-report-paper>nav{font-size:7px}.case-impact-sequence{padding:9px 15px}.case-impact-sequence header b{display:none}.case-impact-sequence header small{font-size:7px}.case-pulse-bars{height:67px}.case-pulse-bars>button{height:67px}.case-pulse-bars button span{font-size:6px}.case-pulse-bars button small{font-size:6px}.case-pulse-bars button i{max-height:44px}.case-plot svg{height:44px}.case-patient-trajectory{padding:13px;gap:9px}.case-patient-trajectory>header h4{font-size:15px}.case-patient-trajectory>header>span{font-size:7px}.case-patient-trajectory article footer{display:none}.case-patient-anatomy{padding:14px}.case-patient-anatomy h4{font-size:16px}.case-patient-anatomy header small{font-size:6px}.case-patient-anatomy header span{font-size:8px}.case-patient-anatomy>svg{margin-block:8px}.case-patient-anatomy footer{font-size:8px}.case-patient-anatomy footer b{font-size:10px}.case-patient-injury-notes h5{font-size:10px}.case-patient-injury-notes p{font-size:9px;line-height:1.4;margin-block:7px}.case-patient-injury-notes p span{font-size:7px}.case-patient-injury-notes>header button{font-size:8px}.case-patient-injury-notes>button{font-size:8px}.case-patient-injury-notes{padding-top:8px}.case-financial-workspace>section{padding:18px}.case-financial-workspace h4{font-size:16px;margin-bottom:15px}.case-cost-line{margin-bottom:14px}.case-cost-line>div{font-size:10px;padding-bottom:6px}.case-cost-line i{height:6px}.case-financial-workspace p{font-size:9px;line-height:1.5}.case-financial-workspace button{padding:8px 10px;font-size:9px}.case-claim-paper>strong{font-size:24px}.case-claim-paper>span{font-size:9px;margin-block:7px 15px}.case-claim-paper dl>div{font-size:10px;padding-block:8px}.case-claim-paper dl{margin-bottom:15px} }
+
+.clinical-note-pages{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:#8fa6b4;font-size:9px}
+@media(max-height:950px){.case-patient-trajectory{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);align-content:start;gap:14px}.case-patient-trajectory>header,.case-patient-injury-notes{grid-column:1/3}.case-patient-trajectory>article{min-width:0}.case-patient-injury-notes{align-self:start}.case-plot svg{height:90px}}
+@media(max-height:780px){.case-patient-trajectory{gap:10px}.case-plot svg{height:75px}}
+@media(max-height:640px){.case-patient-trajectory{gap:8px}.case-plot svg{height:52px}}
+@media(max-height:640px){.clinical-injury-detail{padding:8px 10px}.clinical-injury-detail>header{margin-bottom:5px}.clinical-injury-detail>article{padding:5px 0}.clinical-assessment-alert{padding:3px 0}.clinical-next-step{padding-top:5px}.clinical-next-step>b{margin-top:3px}.clinical-next-step button{margin-top:5px;padding:6px 8px}.clinical-survey-empty{padding:5px 0}.clinical-survey-empty svg{display:none}.clinical-survey-empty h5{font-size:12px;margin:3px 0 5px}.clinical-survey-empty p{font-size:9px;line-height:1.4}.clinical-chart-workspace{padding:12px;gap:8px}.clinical-chart-workspace article h4{font-size:15px}.clinical-chart-workspace article>p{margin-block:6px;font-size:10px;line-height:1.4}.clinical-response-measures{padding-top:7px}.clinical-response-measures svg{height:25px;margin-top:5px}.clinical-response-measures b{margin-top:4px;font-size:11px}.clinical-note-pages{margin-block:3px}}
+
+/* Persistent dark clinical and case-file theme. */
+.care-workspace.professional-clinical.theme-dark{background:#142530;color:#d6e5ee;border-color:#61737e}
+.professional-clinical.theme-dark .care-workspace-header{background:#183340;border-color:#45606e}
+.professional-clinical.theme-dark .care-workspace-header h2{color:#f3f7f9}
+.professional-clinical.theme-dark .care-workspace-header h2 span{color:#a4bfce}
+.professional-clinical.theme-dark .care-workspace-header small{color:#a4bfce}
+.professional-clinical.theme-dark .care-scene-strip{background:#142530;color:#a4bfce;border-color:#34515f}
+.professional-clinical.theme-dark .care-scene-strip b{color:#d6e5ee}
+.professional-clinical.theme-dark .care-scene-strip button{color:#d6e5ee}
+.professional-clinical.theme-dark .care-patient-roster{background:#142530;border-color:#34515f}
+.professional-clinical.theme-dark .care-patient-roster > header{color:#d6e5ee;border-bottom:1px solid #34515f}
+.professional-clinical.theme-dark .care-patient-roster > header small{color:#a4bfce}
+.professional-clinical.theme-dark .care-patient-entry{color:#a4bfce;border-bottom:1px solid #34515f}
+.professional-clinical.theme-dark .care-patient-entry > b{color:#d6e5ee}
+.professional-clinical.theme-dark .care-patient-entry .care-priority{color:#efa78e}
+.professional-clinical.theme-dark .care-patient-entry.is-immediate .care-priority{color:#efa78e}
+.professional-clinical.theme-dark .care-patient-entry.is-selected{background:#142530;box-shadow:inset 3px 0 #2c789d}
+.professional-clinical.theme-dark .care-patient-entry.is-assigned{background:repeating-linear-gradient(135deg,#142530,#142530 5px,#142530 5px,#142530 6px)}
+.professional-clinical.theme-dark .care-patient-entry.is-assigned.is-selected{background:#142530}
+.professional-clinical.theme-dark .care-patient-entry strong{color:#d6e5ee}
+.professional-clinical.theme-dark .care-patient-entry strong em{color:#a4bfce}
+.professional-clinical.theme-dark .care-crew-stage{color:#a4bfce}
+.professional-clinical.theme-dark .care-crew-stage b{color:#d6e5ee}
+.professional-clinical.theme-dark .care-patient-roster > footer{color:#a4bfce}
+.theme-dark .clinical-patient-header{background:#142530;border-bottom:1px solid #34515f}
+.theme-dark .clinical-patient-header h3{color:#d6e5ee}
+.theme-dark .clinical-patient-header small{color:#a4bfce}
+.theme-dark .clinical-triage{background:#142530;color:#efa78e}
+.theme-dark .clinical-triage.is-critical{background:#142530;color:#efa78e}
+.theme-dark .clinical-patient-header > div:last-child b{color:#d6e5ee}
+.theme-dark .clinical-patient-header > div:last-child span{color:#a4bfce}
+.theme-dark .clinical-patient-header button{color:#d6e5ee}
+.theme-dark .clinical-view-tabs{background:#142530;border-bottom:1px solid #34515f}
+.theme-dark .clinical-view-tabs button{color:#a4bfce}
+.theme-dark .clinical-view-tabs button.is-selected{color:#d6e5ee;border-bottom-color:#387c9d}
+.theme-dark .clinical-body-workspace{background:#142530}
+.theme-dark .clinical-anatomy{border-right:1px solid #34515f;background:#142530}
+.theme-dark .clinical-anatomy > header{color:#a4bfce}
+.theme-dark .clinical-anatomy > header button{color:#d6e5ee}
+.theme-dark .clinical-body-zone path{fill:#294553;stroke:#34515f}
+.theme-dark .clinical-body-zone path:hover{fill:#294553;stroke:#397b9d}
+.theme-dark .clinical-body-zone.severity-1 path{fill:#713f3d;stroke:#b86b5d}
+.theme-dark .clinical-body-zone.severity-2 path{fill:#713f3d;stroke:#b86b5d}
+.theme-dark .clinical-body-zone.severity-3 path{fill:#713f3d;stroke:#b86b5d}
+.theme-dark .clinical-body-zone.is-selected path{stroke:#267399}
+.theme-dark .clinical-body-orientation{color:#a4bfce}
+.theme-dark .clinical-anatomy > footer{color:#a4bfce}
+.theme-dark .mark-minor{background:#412c2c}
+.theme-dark .mark-severe{background:#412c2c}
+.theme-dark .clinical-injury-detail > header small{color:#a4bfce}
+.theme-dark .clinical-injury-detail h4{color:#d6e5ee}
+.theme-dark .clinical-assessment-alert{color:#efa78e;border-top:1px solid #b86b5d;border-bottom:1px solid #b86b5d}
+.theme-dark .clinical-assessment-alert i{border:1px solid #b86b5d}
+.theme-dark .clinical-assessment-alert b{color:#efa78e}
+.theme-dark .clinical-injury-detail > article{border-bottom:1px solid #34515f}
+.theme-dark .clinical-injury-detail article span{color:#efa78e}
+.theme-dark .clinical-injury-detail article b{color:#d6e5ee}
+.theme-dark .clinical-injury-detail article > small{color:#a4bfce}
+.theme-dark .clinical-survey-empty{color:#a4bfce}
+.theme-dark .clinical-survey-empty svg{stroke:#34515f}
+.theme-dark .clinical-survey-empty h5{color:#a4bfce}
+.theme-dark .clinical-survey-empty p{color:#a4bfce}
+.theme-dark .clinical-finding-pages{color:#a4bfce}
+.theme-dark .clinical-finding-pages button{color:#a4bfce;border:1px solid #34515f}
+.theme-dark .clinical-next-step{border-top:1px solid #34515f}
+.theme-dark .clinical-next-step > small{color:#a4bfce}
+.theme-dark .clinical-next-step > b{color:#d6e5ee}
+.theme-dark .clinical-next-step p{color:#a4bfce}
+.theme-dark .clinical-next-step button{background:#337b9c;color:white}
+.theme-dark .clinical-treatment-kit{border-top:1px solid #34515f;background:#142530}
+.theme-dark .clinical-treatment-kit header b{color:#a4bfce}
+.theme-dark .clinical-treatment-kit header span{color:#a4bfce}
+.theme-dark .clinical-treatment-kit header button{border:1px solid #34515f;background:#142530;color:#a4bfce}
+.theme-dark .clinical-kit-tools > button{border:1px solid #34515f;background:#142530;box-shadow:0 2px 0 #34515f;color:#d6e5ee}
+.theme-dark .clinical-kit-tools > button:hover{background:#142530;border-color:#34515f;color:#d6e5ee}
+.theme-dark .clinical-record-footer{background:#142530;border-color:#34515f;color:#a4bfce}
+.theme-dark .clinical-record-footer button{background:#142530;color:#a4bfce;border-color:#34515f}
+.theme-dark .reading-pulse{color:#a4bfce}
+.theme-dark .reading-oxygen{color:#a4bfce}
+.theme-dark .reading-pressure{color:#efa78e}
+.professional-clinical.theme-dark .care-compression-pacer{background:#142530;color:#a4bfce;border-color:#34515f}
+.theme-dark .clinical-station-ready{color:#a4bfce}
+.theme-dark .clinical-station-ready svg{stroke:#34515f}
+.theme-dark .clinical-station-ready h4{color:#a4bfce}
+.theme-dark .clinical-station-ready p{color:#a4bfce}
+.theme-dark .clinical-chart-workspace{background:#142530}
+.theme-dark .clinical-chart-workspace h4{color:#d6e5ee}
+.theme-dark .clinical-chart-workspace button{border:1px solid #34515f;color:#a4bfce}
+.theme-dark .clinical-chart-workspace > nav{border-bottom:1px solid #34515f}
+.theme-dark .clinical-chart-workspace > nav button{border-top:1px solid #34515f;color:#a4bfce}
+.theme-dark .clinical-chart-workspace > nav button.is-selected{background:#142530;color:#d6e5ee;border-top:2px solid #34515f}
+.theme-dark .clinical-chart-workspace article small{color:#a4bfce}
+.theme-dark .clinical-chart-workspace article > p{color:#a4bfce}
+.theme-dark .clinical-response-measures{border-top:1px solid #34515f}
+.theme-dark .clinical-response-measures b{color:#a4bfce}
+.theme-dark .clinical-response-measures em{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-team-paper{background:#142530}
+.professional-clinical.theme-dark .clinical-team-paper h4{color:#d6e5ee;border-bottom:1px solid #34515f}
+.professional-clinical.theme-dark .clinical-team-paper p{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-team-paper dt{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-team-paper dd{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-team-paper dl > div{border-color:#34515f}
+.professional-clinical.theme-dark .clinical-radio{background:#142530}
+.professional-clinical.theme-dark .clinical-radio > header{color:#a4bfce;border-bottom:1px solid #34515f}
+.professional-clinical.theme-dark .clinical-radio article{border-bottom:1px solid #34515f}
+.professional-clinical.theme-dark .clinical-radio article:before{background:#203b4b}
+.professional-clinical.theme-dark .clinical-radio article b{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-radio article p{color:#a4bfce}
+.professional-clinical.theme-dark .clinical-radio time{color:#a4bfce}
+.professional-clinical.theme-dark .care-on-air{background:#142530;color:#a4bfce}
+.professional-clinical.theme-dark .care-dialog-overlay > section{background:#142530;border-color:#34515f}
+.professional-clinical.theme-dark .care-dialog-overlay h3{color:#d6e5ee}
+.professional-clinical.theme-dark .care-dialog-overlay p{color:#a4bfce}
+.professional-clinical.theme-dark .care-dialog-overlay textarea{background:#142530;color:#d6e5ee;border-color:#34515f}
+.history-workspace.professional-casefile.theme-dark{background:#142530;color:#d6e5ee;border-color:#34515f}
+.professional-casefile.theme-dark .history-workspace-header{background:#183440;border-color:#456371}
+.professional-casefile.theme-dark .history-workspace-header h2{color:#f0f5f7}
+.professional-casefile.theme-dark .history-case-index{background:#142530;border-color:#34515f}
+.professional-casefile.theme-dark .history-search{color:#a4bfce}
+.professional-casefile.theme-dark .history-search input{background:#142530;border-color:#34515f;color:#d6e5ee}
+.professional-casefile.theme-dark .history-case-filters button{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-filters button.is-selected{background:#142530;border-color:#34515f;color:#d6e5ee}
+.professional-casefile.theme-dark .history-case-filters span{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-entry{border-bottom:1px solid #34515f}
+.professional-casefile.theme-dark .history-case-entry.is-selected{background:#142530;box-shadow:inset 3px 0 #34515f}
+.professional-casefile.theme-dark .history-case-entry b{color:#d6e5ee}
+.professional-casefile.theme-dark .history-case-entry small{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-entry > span:last-child{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-entry em{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-number{color:#a4bfce}
+.professional-casefile.theme-dark .history-index-pager button{border-color:#34515f;background:#142530;color:#d6e5ee}
+.professional-casefile.theme-dark .history-index-pager{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-banner{background:#142530;border-bottom:1px solid #34515f}
+.professional-casefile.theme-dark .history-case-banner h3{color:#d6e5ee}
+.professional-casefile.theme-dark .history-case-banner small{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-banner small span{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-banner p{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-banner button{background:#142530;color:#a4bfce;border-color:#34515f}
+.professional-casefile.theme-dark .history-workspace-tabs{background:#142530;border-color:#34515f}
+.professional-casefile.theme-dark .history-workspace-tabs button{color:#a4bfce}
+.professional-casefile.theme-dark .history-workspace-tabs button.is-selected{color:#a4bfce;background:#142530;border-color:#34515f}
+.professional-casefile.theme-dark .history-case-kpis{background:#142530}
+.professional-casefile.theme-dark .history-case-kpis > div{border-color:#34515f}
+.professional-casefile.theme-dark .history-case-kpis b{color:#a4bfce}
+.professional-casefile.theme-dark .history-case-kpis small{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-heading{background:#142530}
+.professional-casefile.theme-dark .history-evidence-heading small{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-heading h4{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-grid{background:#142530}
+.professional-casefile.theme-dark .history-evidence-card h5{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-card header i{background:#203b4b}
+.professional-casefile.theme-dark .history-evidence-card dl > div{border-color:#34515f}
+.professional-casefile.theme-dark .history-evidence-card dt{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-card dd{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-copy{color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-pager{background:#142530;border-color:#34515f;color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-pager button{background:#142530;border-color:#34515f;color:#a4bfce}
+.professional-casefile.theme-dark .history-evidence-pager input{color:#a4bfce;background:#142530;border-color:#34515f}
+.professional-casefile.theme-dark .history-evidence-pager > p{color:#a4bfce}
+.theme-dark .case-impact-canvas{background:#142530;border-right:1px solid #34515f}
+.theme-dark .case-impact-canvas header small{color:#a4bfce}
+.theme-dark .case-impact-canvas h4{color:#a4bfce}
+.theme-dark .case-impact-canvas > header > span{color:#a4bfce}
+.theme-dark .case-evidence-reading > small{color:#a4bfce}
+.theme-dark .case-evidence-reading > b{color:#a4bfce}
+.theme-dark .case-evidence-reading em{color:#a4bfce}
+.theme-dark .case-selected-crush small{color:#a4bfce}
+.theme-dark .case-selected-crush b{color:#d6e5ee}
+.theme-dark .case-selected-crush > span{color:#efa78e}
+.theme-dark .case-crush-marker circle{fill:#713f3d;stroke:#b86b5d}
+.theme-dark .case-crush-marker text{fill:#294553}
+.theme-dark .case-crush-marker.is-selected circle{fill:#713f3d;stroke:#34515f}
+.theme-dark .case-impact-canvas > footer{border-top:1px solid #34515f;background:#142530}
+.theme-dark .case-impact-canvas footer small{color:#a4bfce}
+.theme-dark .case-impact-canvas footer b{color:#d6e5ee}
+.theme-dark .case-report-paper{background:#142530}
+.theme-dark .case-report-paper > header{border-bottom:1px solid #34515f}
+.theme-dark .case-report-paper header small{color:#a4bfce}
+.theme-dark .case-report-paper h4{color:#a4bfce}
+.theme-dark .case-report-paper header > span{color:#a4bfce}
+.theme-dark .case-report-narrative{color:#a4bfce}
+.theme-dark .case-report-paper > nav{border-bottom:1px solid #34515f;color:#a4bfce}
+.theme-dark .case-report-paper button{border:1px solid #34515f;color:#a4bfce}
+.theme-dark .case-patient-manifest h5{color:#a4bfce}
+.theme-dark .case-patient-manifest > button{border-bottom:1px solid #34515f}
+.theme-dark .case-patient-manifest b{color:#a4bfce}
+.theme-dark .case-patient-manifest small{color:#a4bfce}
+.theme-dark .case-patient-manifest em{color:#a4bfce}
+.theme-dark .case-patient-manifest .is-fatal{color:#a4bfce}
+.theme-dark .case-impact-sequence{background:#142530;border-top:1px solid #34515f;border-right:1px solid #34515f}
+.theme-dark .case-impact-sequence header small{color:#a4bfce}
+.theme-dark .case-impact-sequence header b{color:#a4bfce}
+.theme-dark .case-impact-sequence header > div:last-child{color:#a4bfce}
+.theme-dark .case-impact-sequence header button{border:1px solid #34515f;color:#a4bfce;background:#142530}
+.theme-dark .case-pulse-bars > button{border-bottom:1px solid #34515f;color:#a4bfce}
+.theme-dark .case-pulse-bars button small{color:#a4bfce}
+.theme-dark .case-pulse-bars button i{background:#142530;border-top:2px solid #34515f}
+.theme-dark .case-pulse-bars .is-selected{background:#142530;border-color:#34515f;color:#a4bfce}
+.theme-dark .case-pulse-bars .is-selected i{background:#203b4b;border-color:#34515f}
+.theme-dark .case-pulse-bars > p{color:#a4bfce}
+.theme-dark .case-clinical-workspace{background:#142530}
+.theme-dark .case-clinical-workspace > nav{border-bottom:1px solid #34515f;background:#142530}
+.theme-dark .case-clinical-workspace > nav button{color:#a4bfce}
+.theme-dark .case-clinical-workspace > nav .is-selected{color:#a4bfce;border-color:#34515f}
+.theme-dark .case-patient-anatomy{border-right:1px solid #34515f;background:#142530}
+.theme-dark .case-patient-anatomy header small{color:#a4bfce}
+.theme-dark .case-patient-anatomy h4{color:#a4bfce}
+.theme-dark .case-patient-anatomy header span{color:#a4bfce}
+.theme-dark .case-patient-anatomy > footer{color:#a4bfce}
+.theme-dark .case-patient-anatomy footer b{color:#efa78e}
+.theme-dark .case-patient-trajectory > header small{color:#a4bfce}
+.theme-dark .case-patient-trajectory > header h4{color:#a4bfce}
+.theme-dark .case-patient-trajectory > header > span{color:#a4bfce}
+.theme-dark .case-patient-trajectory article > header{color:#a4bfce}
+.theme-dark .case-patient-trajectory article b{color:#a4bfce}
+.theme-dark .case-plot > small{color:#a4bfce}
+.theme-dark .case-patient-trajectory article footer{color:#a4bfce}
+.theme-dark .case-patient-injury-notes{border-top:1px solid #34515f}
+.theme-dark .case-patient-injury-notes h5{color:#a4bfce}
+.theme-dark .case-patient-injury-notes p{color:#a4bfce}
+.theme-dark .case-patient-injury-notes p span{color:#a4bfce}
+.theme-dark .case-patient-injury-notes button{color:#a4bfce}
+.theme-dark .case-financial-workspace{background:#142530}
+.theme-dark .case-financial-workspace > section:first-child{border-right:1px solid #34515f}
+.theme-dark .case-financial-workspace header small{color:#a4bfce}
+.theme-dark .case-financial-workspace h4{color:#a4bfce}
+.theme-dark .case-cost-line > div{color:#a4bfce}
+.theme-dark .case-cost-line i{background:#142530;border-right:3px solid #34515f}
+.theme-dark .case-financial-workspace p{color:#a4bfce}
+.theme-dark .case-financial-workspace button{background:#142530;color:#a4bfce;border:1px solid #34515f}
+.theme-dark .case-claim-paper > strong{color:#a4bfce}
+.theme-dark .case-claim-paper > span{color:#a4bfce}
+.theme-dark .case-claim-paper dl > div{border-bottom:1px solid #34515f}
+.theme-dark .case-claim-paper dt{color:#a4bfce}
+.theme-dark .case-claim-paper dd{color:#a4bfce}
+.theme-dark .clinical-body-zone.severity-severe path,.theme-dark .clinical-body-zone.severity-critical path{fill:#733e3b;stroke:#ef9a88}.theme-dark .clinical-body-zone.is-selected path{stroke:#80d4f4;stroke-width:2}.theme-dark .case-reconstruction-stage svg>rect{fill:#152a36}.theme-dark .case-reconstruction-stage svg>path{fill:#294553;stroke:#6a98ac}.theme-dark .case-crush-marker circle{fill:#b65c4b;stroke:#ffc1a0}.theme-dark .case-crush-marker text{fill:#fff}.theme-dark .case-report-narrative{color:#b9ceda}.clinical-theme-toggle{white-space:nowrap}
+
+/* Guided care: one starting action, details on demand. */
+.professional-clinical.care-guided-start .care-workspace-body{grid-template-columns:205px minmax(0,1fr)}
+.clinical-start-guide{flex:1;min-height:0;display:flex;flex-direction:column;padding:30px 42px;background:#f0f5f8;color:#345567;overflow:hidden}
+.clinical-care-path{display:flex;gap:20px;align-items:center;border-bottom:1px solid #cbdbe4;padding-bottom:22px;color:#728b99;font-size:14px}
+.clinical-care-path span{display:flex;align-items:center;gap:9px}.clinical-care-path b{display:inline-grid;place-items:center;width:28px;height:28px;border:1px solid #a9c3d0;border-radius:50%;font-size:12px}.clinical-care-path .is-current{color:#277997;font-weight:bold}.clinical-care-path .is-current b{background:#287f9d;color:white;border-color:#287f9d}.clinical-care-path i{font-style:normal;color:#9eb4bf}
+.clinical-start-action{margin:auto 0;max-width:650px;padding:26px 0}.clinical-start-number{font:54px monospace;color:#91adbc;display:block;margin-bottom:12px}.clinical-start-action>small{font-size:11px;letter-spacing:.12em;color:#5d8fa6}.clinical-start-action h4{font-size:30px;line-height:1.2;margin:12px 0 18px;color:#254e63}.clinical-start-action p{font-size:16px;line-height:1.7;color:#597c90;margin:0 0 25px}.clinical-start-action>button{background:#227d9e;color:white;border:0;border-radius:5px;font-size:17px;font-weight:bold;padding:17px 24px;min-width:250px;text-align:left;cursor:pointer}.clinical-start-action>button span{float:right;margin-left:30px}.clinical-start-hint{margin-top:22px;font-size:12px;line-height:1.5;color:#708c9c}
+.clinical-body-workspace.is-map-hidden{grid-template-columns:minmax(0,1fr)}.is-map-hidden .clinical-injury-detail{max-width:none}.clinical-injury-detail>.clinical-next-step{order:-1;margin:0 0 18px;padding:14px 16px;background:#e7f1f6;border:1px solid #bcd4e1;border-radius:5px}.clinical-next-step>b{font-size:17px}.clinical-next-step button{font-weight:bold;font-size:13px}.clinical-injury-detail article b{font-size:15px}.clinical-injury-detail h4{font-size:19px}.clinical-station-ready{display:none}
+.theme-dark .clinical-start-guide{background:#142530;color:#d6e5ee}.theme-dark .clinical-care-path{border-color:#34515f;color:#9eb9c8}.theme-dark .clinical-care-path .is-current{color:#7bd4f2}.theme-dark .clinical-start-number{color:#567f94}.theme-dark .clinical-start-action>small{color:#82b5cc}.theme-dark .clinical-start-action h4{color:#e0eef5}.theme-dark .clinical-start-action p{color:#adc7d6}.theme-dark .clinical-start-hint{color:#91b0c1}.theme-dark .clinical-injury-detail>.clinical-next-step{background:#203b4b;border-color:#3b6175}.theme-dark .clinical-next-step button{background:#278db0;color:white}.theme-dark .clinical-procedure-station{background:#182e3b}.theme-dark .clinical-active-procedure h4{color:#dcebf3}.theme-dark .clinical-procedure-step b{color:#b6d5e4}.theme-dark .clinical-active-procedure>ol .is-active{color:#8bd8f1}.theme-dark .care-decision-panel button{background:#234b60;color:#e4f3fa;border-color:#53849b;box-shadow:none}.theme-dark .care-contact-panel>button{background:#234b60;color:#b1ebff;box-shadow:none}
+@media(max-width:1250px){.professional-clinical.care-guided-start .care-workspace-body{grid-template-columns:180px minmax(0,1fr)}.clinical-start-guide{padding:22px 28px}.clinical-care-path{font-size:12px;gap:13px}}
+@media(max-height:780px){.clinical-start-guide{padding:18px 26px}.clinical-care-path{padding-bottom:14px}.clinical-start-number{font-size:36px;margin-bottom:7px}.clinical-start-action{padding:15px 0}.clinical-start-action h4{font-size:24px;margin:8px 0 12px}.clinical-start-action p{font-size:14px;margin-bottom:17px}.clinical-start-action>button{padding:13px 20px;font-size:15px}.clinical-start-hint{margin-top:15px}.clinical-injury-detail>.clinical-next-step{padding:9px 12px;margin-bottom:9px}.clinical-next-step>b{font-size:14px}}
+@media(max-height:640px){.clinical-start-guide{padding:13px 22px}.clinical-care-path{font-size:11px;gap:10px;padding-bottom:10px}.clinical-care-path b{width:23px;height:23px}.clinical-start-number{display:none}.clinical-start-action h4{font-size:22px}.clinical-start-action p{font-size:12px;line-height:1.5;margin-bottom:14px}.clinical-start-action>button{font-size:14px;padding:12px 18px}.clinical-start-hint{font-size:10px;margin-top:12px}.clinical-injury-detail>.clinical-next-step{padding:7px 9px;margin-bottom:6px}.clinical-next-step>b{font-size:12px}}
+
+.professional-clinical.care-workspace{max-width:1640px}.professional-casefile.history-workspace{max-width:1740px}.professional-clinical .care-patient-entry>span,.professional-clinical .care-patient-entry>strong{font-size:12px}.clinical-active-procedure .clinical-procedure-step p,.professional-clinical .care-decision-panel p{font-size:12px}.professional-clinical .care-decision-panel button{font-size:13px;padding:14px}.clinical-next-step p{font-size:13px}.clinical-injury-detail>.clinical-next-step>button{margin-top:6px}.theme-dark .clinical-live-monitor .reading-pulse{color:#91d988}.theme-dark .clinical-live-monitor .reading-oxygen{color:#72cae4}.theme-dark .clinical-procedure-footer button{background:#223f50;color:#c3deed;border-color:#476b7d}
+@media(max-height:950px){.clinical-injury-detail>.clinical-next-step p{display:none}.clinical-injury-detail>.clinical-next-step{padding:8px 10px;margin-bottom:8px}.clinical-injury-detail>.clinical-next-step>button{margin-top:4px}.clinical-injury-detail>header{margin-bottom:7px}}
+@media(max-height:640px){.clinical-injury-detail>.clinical-next-step{padding:5px 7px;margin-bottom:4px}.clinical-injury-detail>.clinical-next-step>button{padding:5px 8px;font-size:10px}.clinical-injury-detail h4{margin-top:3px;font-size:13px}.clinical-injury-detail>article{padding:4px 0}.clinical-injury-detail article b{font-size:11px}.clinical-active-procedure .clinical-procedure-step p,.professional-clinical .care-decision-panel p{font-size:9px}.professional-clinical .care-decision-panel button{font-size:10px;padding:8px}.professional-clinical .care-patient-entry>span,.professional-clinical .care-patient-entry>strong{font-size:9px}}
+
+/* Bounded EMS workstation with distinct operational surfaces. */
+.injury-ems-dialog.care-workspace.professional-clinical{width:calc(100vw - 80px);max-width:1440px;height:min(860px,calc(100vh - 64px));border-radius:14px;box-shadow:0 26px 100px #0009;border:1px solid #6e8d9e}
+.injury-ems-dialog.history-workspace.professional-casefile{width:calc(100vw - 80px);max-width:1480px;height:min(880px,calc(100vh - 64px));border-radius:14px;box-shadow:0 26px 100px #0009}
+.professional-clinical .care-workspace-header{height:64px}.professional-clinical .care-workspace-body{grid-template-columns:195px minmax(0,1fr) 330px}.professional-clinical.care-guided-start .care-workspace-body{grid-template-columns:195px minmax(0,1fr)}
+.professional-clinical .care-patient-entry{border:1px solid #cad9e2;border-radius:7px;min-height:105px;margin-bottom:8px;padding:12px;transition:background .2s,border-color .2s,transform .2s}.professional-clinical .care-patient-entry:hover{transform:translateX(2px)}.professional-clinical .care-patient-entry.is-selected{border-color:#398aa9;box-shadow:inset 3px 0 #398aa9;background:#e2eff5}.theme-dark.professional-clinical .care-patient-entry{background:#1a303e;border-color:#2b4859}.theme-dark.professional-clinical .care-patient-entry.is-selected{background:#22485b;border-color:#5eabc7}
+.clinical-start-guide{padding:22px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);grid-template-rows:auto minmax(0,1fr) auto;gap:18px;background:#e8f0f4}.clinical-care-path{grid-column:1/3;padding:0 0 14px;gap:16px;font-size:13px}.clinical-start-action{align-self:stretch;max-width:none;margin:0;padding:25px;border:1px solid #cadce6;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:center;box-shadow:0 5px 14px #18334009}.clinical-start-number{display:flex;align-items:center;gap:12px;margin-bottom:24px;color:#5c91a9;font:9px Arial,sans-serif;letter-spacing:.12em}.clinical-start-number svg{width:44px;height:44px;fill:none;stroke:#4e8eab;stroke-width:1.8}.clinical-start-action>small{font-size:10px}.clinical-start-action h4{font-size:27px;margin:10px 0 14px}.clinical-start-action p{font-size:14px;line-height:1.7;margin-bottom:21px}.clinical-start-action>button{align-self:flex-start;font-size:15px;min-width:230px;padding:15px 20px;box-shadow:0 4px 12px #1f779926;transition:background .2s,transform .15s}.clinical-start-action>button:hover{background:#299bbd;transform:translateY(-2px)}.clinical-start-hint{font-size:11px;line-height:1.5;margin-top:18px}
+.clinical-assessment-visual{display:flex;flex-direction:column;min-height:0;border:1px solid #bed1dd;border-radius:10px;background:radial-gradient(ellipse at center,#e6f1f7,#dbe8ef);overflow:hidden;position:relative}.clinical-assessment-visual>header{display:flex;align-items:center;gap:7px;padding:14px;font:8px monospace;color:#3a7a96;flex:none;z-index:1}.clinical-assessment-visual>header>span:last-child{margin-left:auto;color:#7594a5;font-size:8px}.clinical-live-dot{width:6px;height:6px;border-radius:50%;background:#51aab2;box-shadow:0 0 0 4px #51aab21c;animation:care-status-beacon 2.4s ease-in-out infinite}.clinical-scan-figure{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;margin:0 18px;background-image:linear-gradient(#87b5cb18 1px,transparent 1px),linear-gradient(90deg,#87b5cb18 1px,transparent 1px);background-size:22px 22px}.clinical-scan-figure>svg{height:100%;max-height:320px;max-width:100%;width:auto;overflow:visible}.clinical-scan-figure g path{fill:#b7d0de;stroke:#6e9bb2;stroke-width:1;transition:fill .3s}.clinical-scan-line{stroke:#3ea5bf;stroke-width:3;filter:drop-shadow(0 0 5px #3ea5bf);animation:care-assessment-sweep 4.5s ease-in-out infinite;opacity:.65}.clinical-scan-corner{position:absolute;width:25px;height:25px;border-color:#6aa9bf;border-style:solid}.corner-tl{top:5px;left:5px;border-width:1px 0 0 1px}.corner-br{bottom:5px;right:5px;border-width:0 1px 1px 0}.clinical-assessment-visual>footer{display:flex;flex-direction:column;gap:5px;text-align:center;padding:15px;color:#456c82;flex:none}.clinical-assessment-visual footer b{font-size:13px}.clinical-assessment-visual footer span{font-size:9px;color:#7292a4}
+.clinical-start-checklist{grid-column:1/3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.clinical-start-checklist article{display:flex;gap:10px;align-items:center;padding:15px 12px;background:#f7fafc;border:1px solid #cbdce5;border-radius:7px;min-width:0}.clinical-start-checklist article>span{font:18px monospace;color:#8ba9bb}.clinical-start-checklist article b{font-size:12px;color:#426a80;display:block}.clinical-start-checklist article small{display:block;font-size:9px;color:#7d99a8;line-height:1.4;margin-top:4px}.clinical-start-checklist article em{display:none}
+.theme-dark .clinical-start-guide{background:#10212d}.theme-dark .clinical-start-action{background:linear-gradient(135deg,#1c3647,#172e3d);border-color:#35576c;box-shadow:0 8px 20px #0002}.theme-dark .clinical-assessment-visual{background:radial-gradient(ellipse at center,#214457,#132b3b);border-color:#35576c}.theme-dark .clinical-scan-figure g path{fill:#2f5970;stroke:#6ba3be}.theme-dark .clinical-scan-line{stroke:#7edbf5;filter:drop-shadow(0 0 6px #5ed3f4)}.theme-dark .clinical-assessment-visual>header,.theme-dark .clinical-assessment-visual footer b{color:#a3cee0}.theme-dark .clinical-start-checklist article{background:#1a303f;border-color:#304e62}.theme-dark .clinical-start-checklist article b{color:#d1e4ef}.theme-dark .clinical-start-checklist article small{color:#99b6c7}
+.clinical-body-workspace{margin:14px 14px 0;border:1px solid #c4d7e2;border-radius:8px;overflow:hidden}.clinical-injury-detail{padding:18px}.clinical-treatment-kit{margin:12px 14px 14px;border:1px solid #bed3df;border-radius:8px;padding:12px;background:#e1edf4}.clinical-kit-tools>button{transition:transform .18s,border-color .18s,background .18s}.clinical-kit-tools>button:hover:not(:disabled){transform:translateY(-3px);border-color:#3e96b8}.theme-dark .clinical-body-workspace{border-color:#304e62}.theme-dark .clinical-treatment-kit{background:#1a3343;border-color:#35556a}.clinical-body-workspace,.clinical-chart-workspace,.clinical-radio,.clinical-team-paper,.case-report-paper,.case-clinical-workspace,.case-financial-workspace{animation:care-panel-enter .24s ease-out}
+.clinical-procedure-visual{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #bad1df;background:#e8f1f6;border-radius:7px;flex:none}.clinical-procedure-visual>svg{width:105px;height:70px;flex:none}.clinical-procedure-visual rect{fill:#d7e7ef;stroke:#a9c9d9}.clinical-procedure-visual g path{fill:none;stroke:#4d90ac;stroke-width:1.2}.clinical-procedure-visual circle{fill:none;stroke-width:3}.clinical-procedure-visual .dial-track{stroke:#b7d0df}.clinical-procedure-visual .dial-value{stroke:#3ca6c2;stroke-dasharray:126;transform:rotate(-90deg);transform-origin:89px 39px;transition:stroke-dashoffset .3s}.clinical-procedure-visual text{fill:#438099;font:9px monospace}.clinical-procedure-visual>div{display:flex;flex-direction:column;gap:5px}.clinical-procedure-visual b{font-size:11px;color:#3e7c97}.clinical-procedure-visual span{font-size:10px;color:#6e8e9f}.theme-dark .clinical-procedure-visual{background:#193a4c;border-color:#3a6075}.theme-dark .clinical-procedure-visual rect{fill:#1b3f53;stroke:#426d83}.theme-dark .clinical-procedure-visual .dial-track{stroke:#355e75}.theme-dark .clinical-procedure-visual g path{stroke:#86cee8}.theme-dark .clinical-procedure-visual text,.theme-dark .clinical-procedure-visual b{fill:#a7d9ef;color:#b4dff0}.theme-dark .clinical-procedure-visual span{color:#8cb4c8}.is-input .clinical-procedure-visual{border-color:#54a6bf;animation:care-choice-beacon 2s ease-in-out infinite}.case-pulse-bars button i{transition:height .25s,background .2s}.case-crush-marker circle{transition:fill .2s,r .2s}.case-crush-marker:hover circle{r:16}.history-case-entry{transition:background .2s}.clinical-body-zone path:hover{filter:brightness(1.25)}
+@keyframes care-assessment-sweep{0%,100%{transform:translateY(0);opacity:.3}50%{transform:translateY(290px);opacity:.9}}@keyframes care-status-beacon{0%,100%{box-shadow:0 0 0 3px #51aab21c}50%{box-shadow:0 0 0 6px #51aab208}}@keyframes care-panel-enter{from{opacity:.4;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}@keyframes care-choice-beacon{0%,100%{box-shadow:0 0 0 0 #60bada00}50%{box-shadow:0 0 0 3px #60bada15}}
+@media(max-width:1250px){.injury-ems-dialog.care-workspace.professional-clinical,.injury-ems-dialog.history-workspace.professional-casefile{width:calc(100vw - 32px)}.professional-clinical .care-workspace-body{grid-template-columns:170px minmax(0,1fr) 290px}.professional-clinical.care-guided-start .care-workspace-body{grid-template-columns:170px minmax(0,1fr)}.clinical-start-guide{padding:15px;gap:12px;grid-template-columns:minmax(0,1.2fr) minmax(190px,.8fr)}.clinical-start-action{padding:20px}.clinical-start-action h4{font-size:23px}.clinical-start-action p{font-size:12px}.clinical-start-action>button{min-width:200px;font-size:13px}.clinical-start-checklist article{padding:11px 9px;gap:7px}.clinical-start-checklist article small{font-size:8px}.clinical-procedure-visual>svg{width:85px;height:57px}}
+@media(max-height:800px){.injury-ems-dialog.care-workspace.professional-clinical,.injury-ems-dialog.history-workspace.professional-casefile{height:calc(100vh - 32px)}.professional-clinical .care-workspace-header{height:54px}.professional-clinical .care-patient-entry{min-height:86px;padding:9px;margin-bottom:6px}.clinical-start-guide{padding:15px;gap:12px}.clinical-care-path{padding-bottom:10px}.clinical-start-action{padding:18px}.clinical-start-number{margin-bottom:12px}.clinical-start-number svg{width:32px;height:32px}.clinical-start-action h4{font-size:22px}.clinical-start-action p{font-size:12px;line-height:1.5;margin-bottom:16px}.clinical-start-action>button{padding:12px 16px}.clinical-start-hint{font-size:10px;margin-top:13px}.clinical-start-checklist article{padding:11px}.clinical-scan-figure>svg{max-height:240px}.clinical-assessment-visual>header{padding:10px;font-size:7px}.clinical-assessment-visual>header>span:last-child{display:none}.clinical-assessment-visual>footer{padding:10px}.clinical-procedure-visual{display:none}.clinical-body-workspace{margin:9px 9px 0}.clinical-treatment-kit{margin:8px 9px 9px}.clinical-injury-detail{padding:12px}}
+@media(max-height:640px){.professional-clinical .care-patient-entry{min-height:72px;padding:7px;gap:3px}.clinical-start-guide{gap:10px;padding:12px}.clinical-start-number{display:none}.clinical-start-action{padding:15px}.clinical-start-action h4{font-size:20px;margin-block:8px}.clinical-start-action p{font-size:11px;margin-bottom:13px}.clinical-start-action>button{font-size:12px;min-width:190px;padding:11px 14px}.clinical-start-checklist article{padding:8px}.clinical-start-checklist article>span{font-size:14px}.clinical-start-checklist article b{font-size:10px}.clinical-start-checklist article small{font-size:7px}.clinical-assessment-visual footer span{font-size:7px}.clinical-care-path{font-size:10px;gap:10px}.clinical-injury-detail{padding:8px}.clinical-treatment-kit{padding:7px}}
+@media(prefers-reduced-motion:reduce){.clinical-scan-line,.clinical-live-dot,.is-input .clinical-procedure-visual,.clinical-body-workspace,.clinical-chart-workspace,.clinical-radio,.case-report-paper,.case-clinical-workspace{animation:none}.professional-clinical button,.case-pulse-bars button i{transition:none}}
+
+.clinical-injury-detail>header{margin-bottom:10px}.clinical-injury-detail>header small{display:none}.clinical-injury-detail h4{font-size:17px;line-height:1.2;margin:0}.clinical-injury-detail>.clinical-next-step p{display:none}.clinical-injury-detail>.clinical-next-step{padding:10px 12px;margin-bottom:12px}.clinical-injury-detail>article{padding:10px 0}.clinical-injury-detail article b{font-size:14px;line-height:1.4}.clinical-injury-detail article span{margin-bottom:4px}.clinical-injury-detail article>small{margin-top:4px}.clinical-assessment-alert{padding:8px 0;font-size:11px;line-height:1.4}.is-cpr .clinical-procedure-visual{display:none}
+@media(max-height:780px){.clinical-injury-detail>.clinical-next-step{padding:7px 9px;margin-bottom:7px}.clinical-injury-detail>.clinical-next-step button{font-size:11px;padding:7px 10px}.clinical-injury-detail>article{padding:6px 0}.clinical-injury-detail article b{font-size:12px}.clinical-assessment-alert{padding:5px 0;font-size:10px;line-height:1.3}.clinical-injury-detail h4{font-size:15px}.clinical-injury-detail>header{margin-bottom:7px}}
+@media(max-height:640px){.clinical-injury-detail>.clinical-next-step{padding:4px 7px;margin-bottom:5px}.clinical-injury-detail>.clinical-next-step>small{font-size:6px}.clinical-injury-detail>.clinical-next-step button{font-size:9px;padding:5px 7px;margin-top:3px}.clinical-injury-detail>header{margin-bottom:5px}.clinical-injury-detail h4{font-size:12px}.clinical-injury-detail>article{padding:4px 0}.clinical-injury-detail article b{font-size:10px}.clinical-injury-detail article span{font-size:7px;margin-bottom:2px}.clinical-injury-detail article>small{font-size:7px;margin-top:2px}.clinical-assessment-alert{font-size:8px;padding:3px 0;line-height:1.2}.clinical-assessment-alert b{font-size:7px}}
+
+@keyframes care-panel-enter{from{opacity:.4}to{opacity:1}}
+
+.case-report-paper{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:0;min-height:0}.case-report-narrative{min-height:0;overflow:hidden;align-self:start;font-size:13px;line-height:1.75;margin:15px 0}.case-patient-manifest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}.case-patient-manifest h5{grid-column:1/3}.case-patient-manifest>button{min-width:0;padding:10px 0;gap:5px}.case-patient-manifest button b{font-size:10px}.case-patient-manifest button small{font-size:8px}.case-patient-manifest button em{font-size:8px}.case-patient-manifest button>span{min-width:0}.case-report-paper>nav{flex:none}
+@media(max-height:780px){.case-patient-manifest{display:none}.case-report-paper{grid-template-rows:auto minmax(0,1fr) auto}.case-report-narrative{font-size:12px;line-height:1.7;margin:12px 0}}
+@media(max-height:640px){.case-report-narrative{font-size:11px;line-height:1.6;margin:10px 0}}

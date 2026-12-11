@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
-  var sections = [{key:'brief',label:'Case brief'},{key:'vehicle',label:'Vehicle'},{key:'impact',label:'Impact evidence'},
-    {key:'occupants',label:'Patients'},{key:'response',label:'Response'},{key:'costs',label:'Financials'},{key:'integrity',label:'Data record'}];
+  var sections = [{key:'brief',label:'Reconstruction'},{key:'vehicle',label:'Vehicle'},{key:'impact',label:'Evidence ledger'},
+    {key:'occupants',label:'Patients'},{key:'response',label:'Reports'},{key:'radio',label:'Scene radio'},{key:'costs',label:'Financials'},{key:'integrity',label:'Data record'}];
   function list(a){return Array.isArray(a)?a:[];}
   function value(v,unit){return v===null||v===undefined||v===''?'Not recorded':(typeof v==='number'?Math.round(v*10)/10:v)+(unit?' '+unit:'');}
   function time(v){return Number.isFinite(v)?Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0'):'Not recorded';}
@@ -44,7 +44,7 @@
       list(imp.events).forEach(function(e){rows('Pulse '+e.id+' · '+value(e.direction),[row('Capture',e.capture),row('Capture offset',e.offsetMs,'ms'),row('Bearing',e.bearing,'°'),row('Duration',e.durationMs,'ms'),row('Peak',e.peakG,'g'),row('Speed change',e.mph,'mph'),row('Longitudinal Δ',e.longitudinal,'mph'),row('Lateral Δ',e.lateral,'mph'),row('Vertical Δ',e.vertical,'mph')]);});
     }else if(section==='occupants'){
       var vital=seat.vitals||{},identity=seat.identity||{};
-      rows('Patient · '+(seat.label||'No occupant saved'),[row('Name',identity.name),row('Identity reference',identity.id),row('Birth date',identity.birthDate),row('Age',seat.age,'yr'),row('Mass',seat.mass,'kg'),row('Restraint',seat.restraint),row('Helmet',seat.helmet===true?'Equipped':'Not recorded'),row('Outcome',seat.outcome||seat.status),row('Triage',seat.priority),row('Injury severity score',seat.iss),row('Peak seat load',seat.force,'g'),row('Modeled survival',seat.survival,'%')]);
+      rows('Patient · '+(seat.label||'No occupant saved'),[row('Name',identity.name),row('Identity reference',identity.id),row('Birth date',identity.birthDate),row('Age',seat.age,'yr'),row('Mass',seat.mass,'kg'),row('Restraint',seat.restraint),row('Helmet',seat.helmet===true?'Equipped':'Not recorded'),row('Outcome',seat.outcome||seat.status),row('Care provider',(seat.assignment||{}).provider),row('Care activity',(seat.assignment||{}).action),row('Triage',seat.priority),row('Injury severity score',seat.iss),row('Peak seat load',seat.force,'g'),row('Modeled survival',seat.survival,'%')]);
       rows('Latest patient readings',[row('Time after impact',time(vital.time)),row('Pulse',vital.pulse,'bpm'),row('Oxygen',vital.oxygen,'%'),row('Respiration',vital.respiratory,'/min'),row('Systolic',vital.systolic,'mmHg'),row('Diastolic',vital.diastolic,'mmHg'),row('Blood remaining',vital.remaining,'mL'),row('Blood baseline',vital.baseline,'mL'),row('Blood lost',vital.lost,'mL'),row('Active blood loss',vital.bleed,'mL/min')]);
       var readings=list(seat.readings).concat([vital]),numeric=function(k){return readings.map(function(v){return v[k];}).filter(Number.isFinite);};
       rows('Recorded trend range',['pulse','oxygen','systolic','lost','bleed'].map(function(k){var v=numeric(k);return row(k+' · min / max',v.length?Math.min.apply(null,v)+' / '+Math.max.apply(null,v):null);}));
@@ -60,10 +60,12 @@
     }else if(section==='response'){
       rows('Response manifest',list(scene.units).map(function(u){return row(u.label,[u.department,u.status,'arrived '+time(u.arrivalOffset)].filter(Boolean).join(' · '));}));
       list(record.units).forEach(function(u){text(u.label+' · report',(u.assessment||{}).notes);pairs(u.label+' · observations',(u.assessment||{}).answers);});
-      list(scene.log).forEach(function(e){text(time(e.time)+' · '+e.speaker,e.text);});
+
       rows('Scene equipment',list(scene.equipment).map(function(e){return row((e.label||e.kind||'Equipment')+' '+value(e.id),value(e.x,'m E')+' / '+value(e.y,'m N'));}));
       pairs('Access & extrication',scene.access);
       rows('Incident timings',[row('Response elapsed',time(scene.elapsed)),row('First recorded arrival',time(scene.firstArrival)),row('Last recorded arrival',time(scene.lastArrival)),row('Total units',list(scene.units).length)]);
+    }else if(section==='radio'){
+      list(scene.log).slice().reverse().forEach(function(e){text(time(e.time)+' · '+e.speaker,e.text);});
     }else if(section==='costs'){
       rows('Collision & recovery',[row('Decision',estimate.disposition),row('Pre-loss value',money(estimate.value)),row('Value source',estimate.valueSource),row('Shop estimate',money(estimate.shop)),row('Insurer estimate',money(estimate.market)),row('Repair / value',Number.isFinite(estimate.repairShare)?Math.round(estimate.repairShare*100)+'%':null),row('Salvage',money(estimate.salvage)),row('Payout',money((estimate.collision||{}).paid)),row('Deductible',money((estimate.collision||{}).deductible))]);
       text('Claim rationale',estimate.reason);

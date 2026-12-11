@@ -1,5 +1,18 @@
 # Releases
 
+## 0.3.0 — 2026-12-11
+
+- Added a bounded workstation with animated assessment schematic, state-driven procedure dial, decision cues, panel transitions and equipment hover feedback. Assessment starts with one clear action; the body map is available on demand.
+- Added persistent Light/Dark themes shared by both boards; Dark is the default.
+- Rebuilt the medical board around a clinical work surface: selectable body regions, assessment-driven injury markers, illustrated treatment kit, pinned vital-sign monitor and a dedicated procedure station with phase, decision and contact controls.
+- Added patient ownership in the roster, including assigned medic and active treatment status. Patients receiving another crew’s care remain inspectable while Medic 1 treatment controls are locked.
+- Added a paged clinical timeline with before/after measurements, a response-team view and a dedicated Scene Radio view. Long observations and radio messages retain their complete text across pages.
+- Rebuilt Crash History around vehicle-relative reconstruction: measured crush zones, selectable saved impact pulses, a narrative incident file, occupant dispositions, archived injury maps, retained vital trends and visual cost allocation. Detailed evidence remains available through paged ledgers.
+- Police reports use officer-style prose tied to recorded evidence and generated driver identity. Legacy machine-style notes receive a readable reconstruction summary without altering the saved original. Unknown measurements, bearing and vitals remain unavailable.
+- Preserved local archives and existing ThunderLink/BlueLine voice recordings and preferences.
+- Validation: 80 JavaScript tests, medical intervention/workflow and EMS Lua regressions, stock Windows installer and compiled JavaScript syntax checks.
+
+
 ## 0.2.1 — 2026-12-11
 
 - Rebuilt Crash History as a fixed-screen case workspace. Incident lists, long reports, findings, vitals logs, itemized costs and care notes use pages instead of scrolling panes.

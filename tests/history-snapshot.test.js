@@ -71,13 +71,13 @@ test('the archive updates one crash across dispatch and retains the stored vital
     rotateOccupantIdentities() {},
     occupantIdentity: () => ({ name: 'Avery Reed', id: 'BL-123456789' }),
     activeOccupants: { driver: { age: 21, massKg: 65 } },
-    window: { addEventListener() {}, removeEventListener() {}, BeamNGHistoryViewer: require('../src/history-viewer'), BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
+    window: { BeamNGClinicalVisuals: require('../src/clinical-visuals'), BeamNGCaseReconstruction: require('../src/case-reconstruction'), addEventListener() {}, removeEventListener() {}, BeamNGHistoryViewer: require('../src/history-viewer'), BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
       BeamNGInjuryReconstruction: { damageZones: () => [{ key: 'FL', cm: 20 }] } },
     replayStore: () => ({ items: [impact] }), currentImpactEvents: () => [],
     injuryEffectsApi: { readPreference: () => disk }, injuryEffectsStorage: { setItem: (_, json) => { if (quotaFailure) throw Error('Quota exceeded'); disk = JSON.parse(json); } }
   });
   scope.openCrashHistory();
-  assert.equal(ems.historySections.length, 7);
+  assert.equal(ems.historySections.length, 8);
   assert.ok(ems.historyPages.length > 0);
   ems.historyJump = 1.8;
   scope.historyJumpPage();
@@ -85,6 +85,11 @@ test('the archive updates one crash across dispatch and retains the stored vital
   scope.historySelectSection('occupants');
   assert.equal(ems.history.tab, 'occupants');
   scope.historySelectSection('brief');
+  const savedChart = disk[0].occupants[0].chart;
+  disk[0].occupants[0].chart = {entries:{}};
+  assert.doesNotThrow(() => scope.selectCrashRecord(disk[0]));
+  assert.ok(ems.historyVisual.reportText);
+  disk[0].occupants[0].chart = savedChart;
   assert.equal(disk[0].vehicle, 'Civic');
   assert.equal(disk[0].impacts.approach, 67.1);
   assert.equal(disk[0].occupants[0].vitals.pulse, 125);

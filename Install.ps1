@@ -496,7 +496,7 @@ $miniReplayButton = '    <button type="button" class="injury-replay-toggle" ng-i
 $html = [regex]::Replace($html, '(?ms)^  <section class="cip-response" ng-if="!fullscreen">.*?^  </section>\r?\n', '')
 $html = $html.Replace('Medic 1 automatically starts 20-second external bleeding care for living bleeding occupants on arrival. Internal injuries and fractures remain in the report. DOA records a simulated death before EMS arrival.', 'Medic 1 opens the treatment panel on arrival. Assess each patient before choosing care.')
 $anchor = '  <div class="cip-body-row">'
-$emsTreatment = Replace-Once (Get-Asset 'ems-treatment.html') '<!-- EMS unit panel -->' (Get-Asset 'ems-unit-panel.html')
+$emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
     (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') + (Get-Asset 'report-toolbar.html') + $anchor)
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
@@ -525,6 +525,9 @@ $modules = [ordered]@{
     'report-vitals.js' = 'BeamNGInjuryVitals'
     'history-snapshot.js' = 'BeamNGInjuryHistory'
     'history-viewer.js' = 'BeamNGHistoryViewer'
+    'care-workspace.js' = 'BeamNGCareWorkspace'
+    'clinical-visuals.js' = 'BeamNGClinicalVisuals'
+    'case-reconstruction.js' = 'BeamNGCaseReconstruction'
     'incident-narrative.js' = 'BeamNGIncidentNarrative'
 }
 $moduleCode = foreach ($file in $modules.Keys) {

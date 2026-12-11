@@ -102,7 +102,7 @@ The Civic 24 Spadie Street Patch can use the optional gauge page. Package the pa
 
 Open **Crash history** to review the paged archive. Search by vehicle, driver name, location or case reference. **Fatal** and **Open** filter the incident list; the arrows beneath that list switch record pages.
 
-Each case has seven sections. Use **Previous**, **Next**, or the page number to move through evidence without scrolling. Patient selection changes whose injuries, equipment, care chart, vitals trends and handoff records you are reading. The overview includes a vehicle-relative impact diagram and measured crush summary when recorded.
+Each case has eight sections. Use **Previous**, **Next**, or the page number to move through evidence without scrolling. Patient selection changes whose injuries, equipment, care chart, vitals trends and handoff records you are reading. The overview includes a vehicle-relative impact diagram and measured crush summary when recorded.
 
 New captures save sample coverage and chunk counts. New patient records retain equipment state, IV details and response arrival offsets. **Data record** shows provenance and retained-data coverage. Older cases remain available with missing measurements marked **Not recorded**; the update does not invent historical values.
 
@@ -123,3 +123,16 @@ IV fluid is limited and supports modeled pressure; it does not replace blood cel
 Select Ladder, Police, Engine or a supporting crew to read their automatically updated report. Police records connect driver identity and occupant profile with measured impacts and patient outcomes. Approach speed and change in velocity remain separate; unknown fault or witness evidence is not invented. Crew reports are saved in Crash History.
 
 This release uses simplified gameplay physiology and tuned complication probabilities, not validated clinical protocols. See CHANGELOG.md for scope and limits.
+
+
+## v0.3.0 clinical workspace
+
+The medical board opens on **Patient assessment** with one **Begin assessment** action. After examination, the recommended next action and assessed findings appear. Use **Show injury map** to inspect findings by body region, or select equipment in the treatment kit. The roster identifies the treating medic and current stage. Assigned patients can be inspected; their treatment controls remain locked while another crew owns their care.
+
+The monitor and your active procedure stay pinned on the right. Connect the monitor to obtain monitored readings; crew-assessment values are labelled separately. Follow the procedure phases, make equipment choices and hold the contact control when prompted. **Clinical record** provides a paged event timeline and retained before/after values. **Response team** contains crew reports. **Scene radio** has its own paged transcript.
+
+Crash History opens on **Reconstruction**. Click a recorded crush zone or an impact pulse to inspect its measurements. The vehicle diagram is a schematic in vehicle coordinates, not an inferred world trajectory. **Patients** offers an archived injury map and retained vital trends; **Detailed evidence ledger** opens the full clinical fields. **Financials** visualizes recorded estimates with an itemized ledger available. Missing historical data is never filled with invented measurements.
+
+Both clinical boards include a shared **Light / Dark** theme switch. Dark is the default; the selected theme is saved locally and applies to both boards.
+
+The workstation is bounded rather than stretched across a large display. The assessment schematic is a visual pending-examination indicator; it does not reveal unassessed injuries. Procedure animation and the dial follow actual task state. System reduced-motion preferences disable decorative animation.

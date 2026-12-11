@@ -8,7 +8,7 @@
         monitorFrame = null;
         if (staleInstance()) return;
         var state = scope.injuryVitals;
-        var sceneMonitor = scope.ems && scope.ems.open && !scope.ems.unit && !scope.fullscreen;
+        var sceneMonitor = scope.ems && scope.ems.open && !scope.fullscreen;
         var model = sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;
         var task = sceneMonitor && scope.response.task;
         var cpr = task && task.key === scope.ems.seat && task.step === 2 && task.cpr;
@@ -64,7 +64,7 @@
         scope.selectedReportSeat = key;
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
-      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback', 'ems.open', 'ems.seat', 'ems.unit',
+      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback', 'ems.open', 'ems.seat', 'ems.unit', 'ems.care.tab',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
         if (monitorFrame !== null) window.cancelAnimationFrame(monitorFrame);
