@@ -291,21 +291,37 @@ ems.dispatch()
 assert(not current().active)
 
 local rawEvents, controlsBlocked = false, false
+local actionMasks, neutralized = {}, 0
+getPlayerVehicle = function()
+  return {getId = function() return vehicleId end, queueLuaCommand = function(_, command)
+    assert(command:find('neutralizeControls', 1, true))
+    neutralized = neutralized + 1
+  end}
+end
 Input = {setForwardRawEvents = function(active) rawEvents = active end}
 core_input_actionFilter = {
   setGroup = function() end,
   createActionTemplate = function(_, _, actions) return actions end,
   addAction = function(_, _, active) controlsBlocked = active end,
-  clear = function() controlsBlocked = false end
+  clear = function() controlsBlocked = false end,
+  setActionMapPlayerBlocked = function(owner, map, player, blocked)
+    assert(owner == 'injuryGameMasterDriving' and player == 0)
+    actionMasks[map] = blocked
+  end,
+  clearActionMapPlayerMasks = function(owner)
+    assert(owner == 'injuryGameMasterDriving')
+    actionMasks = {}
+  end
 }
 ems.setGameMasterControls('true')
-assert(rawEvents and controlsBlocked, 'Game Master must capture controller input')
+assert(rawEvents and controlsBlocked and actionMasks.VehicleCommon and actionMasks.VehicleSpecific and neutralized == 1,
+  'Game Master must capture controller input and clear held driving controls')
 ems.onUiChangedState('menu')
-assert(not rawEvents and not controlsBlocked, 'The stock pause menu must receive buttons')
+assert(not rawEvents and not controlsBlocked and not next(actionMasks), 'Pause must receive buttons when the scene camera is inactive')
 ems.onUiChangedState('play')
-assert(rawEvents and controlsBlocked, 'Controller input must return to the open Game Master')
+assert(rawEvents and controlsBlocked and actionMasks.VehicleCommon and neutralized == 2)
 ems.onClientEndMission()
-assert(not rawEvents and not controlsBlocked, 'Leaving the mission must release control')
+assert(not rawEvents and not controlsBlocked and not next(actionMasks), 'Leaving the mission must release control')
 
 local camera, globalCamera
 core_camera = {
@@ -316,9 +332,10 @@ extensions.beamngInjuryRepair = dofile('src/beamngInjuryRepair.lua')
 local overhead = 0
 extensions.crashSceneCommand = {
   begin = function() return {} end,
-  finish = function() end,
+  finish = function() globalCamera = nil end,
   snapshot = function(scene) return scene end,
-  openOverhead = function() overhead = overhead + 1 end
+  openOverhead = function(scene) overhead = overhead + 1; globalCamera = 'injurySceneCamera'; scene.view = 'overhead' end,
+  command = function(scene) globalCamera = nil; scene.view = 'driver'; return true end
 }
 ems.setSettings({racingMode = false, autoGameMaster = true})
 for _, view in ipairs({'driver', 'occupant.frontRight', 'free'}) do
@@ -331,11 +348,22 @@ end
 camera, globalCamera = 'orbit', nil
 ems.noticeImpact(vehicleId)
 assert(current().crash and overhead == 1)
+assert(actionMasks.VehicleCommon and actionMasks.VehicleSpecific and not rawEvents, 'Native entry must block driving before HUD capture')
+ems.setGameMasterControls(true)
+ems.onUiChangedState('menu')
+assert(not rawEvents and not controlsBlocked and actionMasks.VehicleCommon and actionMasks.VehicleSpecific,
+  'The pause menu gets its own controls while driving remains blocked behind it')
+ems.onUiChangedState('play')
+ems.setGameMasterControls(false)
+assert(not rawEvents and actionMasks.VehicleCommon, 'A HUD reload must leave the native camera protected')
+assert(ems.commandScene({action='view', view='driver', incidentId=current().incidentId}) == true)
+assert(not next(actionMasks), 'Returning to the driver view must release driving')
 ems.resetForVehicle(vehicleId)
 camera = 'driver'
 ems.openGameMaster()
 assert(overhead == 2, 'Manual Game Master remains available from the cockpit')
 ems.resetForVehicle(vehicleId)
+assert(not next(actionMasks), 'Repair or reset must release the native camera lock')
 print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, reset, and controller ownership passed.')
 
 local filterGroups, filters, vehicleCommands = {}, {}, {}

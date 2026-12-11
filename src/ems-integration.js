@@ -399,9 +399,9 @@
       if (emsApi && emsApi.engineLua) {
         emsApi.engineLua([
           "local response, fleet, scene = extensions.crashEmergencyResponse, extensions.crashEmergencyFleet, extensions.crashSceneCommand",
-          "local oldFleet = fleet and fleet.version ~= 7",
+          "local oldFleet = fleet and fleet.version ~= 8",
           "local oldScene = scene and scene.version ~= 8",
-          "if response and (response.version ~= 34 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 35 or oldFleet or oldScene) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
           "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",

@@ -1,9 +1,15 @@
-local M = {version = 34, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
+local M = {version = 35, dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
 local controlsGroup, controlsFilter = 'injuryGameMasterControls', 27
+local drivingGroup, drivingFilter = 'injuryGameMasterDriving', 29
+local drivingBlocked, drivingVehicleId = false, nil
+local drivingMaps = {'VehicleCommon', 'VehicleSpecific'}
+local drivingActions = {'accelerate', 'brake', 'accelerate_brake', 'clutch', 'steering', 'steer_left', 'steer_right',
+  'parkingbrake', 'parkingbrake_temporary', 'parkingbrake_toggle', 'shiftUp', 'shiftDown',
+  'toggleShifterMode', 'gearR', 'gearN', 'gear1', 'gear2', 'gear3', 'gear4', 'gear5', 'gear6', 'gear7', 'gear8'}
 local cursorRequested, cursorOwned, cursorDirty, restoreHidden = false, false, false, false
 local cursorCheckIn = 0
 
@@ -53,7 +59,41 @@ local function syncMenuCursor(dtReal)
   require('client/canvas').showCursor()
 end
 
+local function syncGameMasterDriving(release)
+  -- The scene camera can start before the HUD and stays active behind the pause menu.
+  local sceneCamera = incident and incident.scene and core_camera and core_camera.getActiveGlobalCameraName and
+    core_camera.getActiveGlobalCameraName(0) == 'injurySceneCamera'
+  local blocked = not release and (sceneCamera or (controlsRequested and not gameMenu)) or false
+  if blocked ~= drivingBlocked then
+    local filter = core_input_actionFilter
+    if filter then
+      if filter.setActionMapPlayerBlocked and filter.clearActionMapPlayerMasks then
+        if blocked then
+          for _, mapName in ipairs(drivingMaps) do filter.setActionMapPlayerBlocked(drivingGroup, mapName, 0, true) end
+        else
+          filter.clearActionMapPlayerMasks(drivingGroup)
+        end
+      elseif blocked then
+        filter.setGroup(drivingGroup, drivingActions)
+        filter.addAction(drivingFilter, drivingGroup, true)
+      else
+        filter.clear(drivingFilter)
+      end
+    end
+    drivingBlocked = blocked
+  end
+  local vehicle = blocked and getPlayerVehicle(0)
+  local id = vehicle and vehicle:getId() or nil
+  if id ~= drivingVehicleId then
+    drivingVehicleId = id
+    if vehicle then
+      vehicle:queueLuaCommand('if input and input.neutralizeControls then input.neutralizeControls() end')
+    end
+  end
+end
+
 local function syncGameMasterControls()
+  syncGameMasterDriving()
   local active = controlsRequested and not gameMenu
   if active == controlsLive then return end
   controlsLive = active
@@ -63,8 +103,7 @@ local function syncGameMasterControls()
     filter.setGroup(controlsGroup, filter.createActionTemplate(
       {'gameCam', 'freeCam', 'radialMenuActivate', 'radialMenu', 'vehicleTriggers', 'vehicleSwitching',
         'missionPopup', 'resetPhysics', 'nodegrabber', 'bigMap'},
-      nil, {'accelerate', 'brake', 'clutch', 'parkingbrake', 'steering', 'shiftUp', 'shiftDown',
-        'moveleft', 'moveright', 'moveforward', 'movebackward',
+      nil, {'moveleft', 'moveright', 'moveforward', 'movebackward',
         'menu_item_select', 'menu_item_back', 'menu_item_up', 'menu_item_down', 'menu_item_left', 'menu_item_right',
         'menu_tab_left', 'menu_tab_right', 'cui_action_2', 'cui_action_3', 'cui_action_4', 'cui_context', 'cui_subtab_l', 'cui_subtab_r'}))
     filter.addAction(controlsFilter, controlsGroup, true)
@@ -307,6 +346,7 @@ local function clear()
     extensions.crashEmergencyFleet.finish(incident.fleet)
   end
   incident, latest = nil, nil
+  syncGameMasterDriving()
 end
 
 function M.setSettings(value)
@@ -437,6 +477,7 @@ function M.noticeImpact(id)
   local repair = extensions.beamngInjuryRepair
   if settings.autoGameMaster and incident.scene and repair and repair.isThirdPersonView and repair.isThirdPersonView() then
     extensions.crashSceneCommand.openOverhead(incident.scene, vehicle)
+    syncGameMasterDriving()
   end
   emit()
 end
@@ -919,8 +960,10 @@ function M.onUpdate(dtReal, dtSim)
       extensions.crashSceneCommand.leaveView(incident.scene, false)
       emit()
     end
+    syncGameMasterDriving(true)
     return
   end
+  syncGameMasterDriving()
   if not dtSim or dtSim <= 0 then return end
   clock = clock + dtSim
   if not incident then return end
@@ -984,6 +1027,7 @@ function M.commandScene(value)
   if inReplay() or not incident or not incident.scene or data.incidentId ~= incident.id or
       not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The incident is no longer active.' end
   local result = extensions.crashSceneCommand.command(incident.scene, incident, vehicle, data, clock, say)
+  if data.action == 'view' then syncGameMasterDriving() end
   if result == true and not (data.quiet and (data.action == 'view' or data.action == 'preview')) then emit() end
   return result
 end
@@ -1000,6 +1044,7 @@ function M.openGameMaster()
   if not incident then beginIncident(vehicle, false) end
   if incident.vehicleId == vehicle:getId() and incident.scene then
     extensions.crashSceneCommand.openOverhead(incident.scene, vehicle)
+    syncGameMasterDriving()
     emit()
   end
 end
