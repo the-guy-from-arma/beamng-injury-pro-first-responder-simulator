@@ -304,11 +304,12 @@ ems.dispatch()
 assert(not current().active)
 
 local rawEvents, controlsBlocked = false, false
-local actionMasks, neutralized = {}, 0
+local actionMasks, neutralized, heldBrake = {}, 0, 0
 getPlayerVehicle = function()
   return {getId = function() return vehicleId end, queueLuaCommand = function(_, command)
     assert(command:find('neutralizeControls', 1, true))
     neutralized = neutralized + 1
+    heldBrake = 0
   end}
 end
 Input = {setForwardRawEvents = function(active) rawEvents = active end}
@@ -323,16 +324,18 @@ core_input_actionFilter = {
   end,
   clearActionMapPlayerMasks = function(owner)
     assert(owner == 'injuryGameMasterDriving')
+    assert(heldBrake == 0, 'Clear a latched pedal before restoring the driving action map')
     actionMasks = {}
   end
 }
 ems.setGameMasterControls('true')
 assert(rawEvents and controlsBlocked and actionMasks.VehicleCommon and actionMasks.VehicleSpecific and neutralized == 1,
   'Game Master must capture controller input and clear held driving controls')
+heldBrake = 1 -- The input queue can retain a press when the overlay consumes its release.
 ems.onUiChangedState('menu')
 assert(not rawEvents and not controlsBlocked and not next(actionMasks), 'Pause must receive buttons when the scene camera is inactive')
 ems.onUiChangedState('play')
-assert(rawEvents and controlsBlocked and actionMasks.VehicleCommon and neutralized == 2)
+assert(rawEvents and controlsBlocked and actionMasks.VehicleCommon and neutralized == 3)
 ems.onClientEndMission()
 assert(not rawEvents and not controlsBlocked and not next(actionMasks), 'Leaving the mission must release control')
 
@@ -369,6 +372,7 @@ assert(not rawEvents and not controlsBlocked and actionMasks.VehicleCommon and a
 ems.onUiChangedState('play')
 ems.setGameMasterControls(false)
 assert(not rawEvents and actionMasks.VehicleCommon, 'A HUD reload must leave the native camera protected')
+heldBrake = 1
 assert(ems.commandScene({action='view', view='driver', incidentId=current().incidentId}) == true)
 assert(not next(actionMasks), 'Returning to the driver view must release driving')
 ems.resetForVehicle(vehicleId)

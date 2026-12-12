@@ -1,4 +1,4 @@
-local M = {version = 39, release = '0.5.0', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 40, release = '0.5.5', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -6,6 +6,7 @@ local controlsRequested, controlsLive, gameMenu = false, false, false
 local controlsGroup, controlsFilter = 'injuryGameMasterControls', 27
 local drivingGroup, drivingFilter = 'injuryGameMasterDriving', 29
 local drivingBlocked, drivingVehicleId = false, nil
+local neutralizeDriving = 'if input and input.neutralizeControls then input.neutralizeControls() end'
 local drivingMaps = {'VehicleCommon', 'VehicleSpecific'}
 local drivingActions = {'accelerate', 'brake', 'accelerate_brake', 'clutch', 'steering', 'steer_left', 'steer_right',
   'parkingbrake', 'parkingbrake_temporary', 'parkingbrake_toggle', 'shiftUp', 'shiftDown',
@@ -65,6 +66,11 @@ local function syncGameMasterDriving(release)
     core_camera.getActiveGlobalCameraName(0) == 'injurySceneCamera'
   local blocked = not release and (sceneCamera or (controlsRequested and not gameMenu)) or false
   if blocked ~= drivingBlocked then
+    if not blocked and drivingVehicleId then
+      -- A pedal release can be consumed by the overlay while driving is masked.
+      local vehicle = getPlayerVehicle(0)
+      if vehicle and vehicle:getId() == drivingVehicleId then vehicle:queueLuaCommand(neutralizeDriving) end
+    end
     local filter = core_input_actionFilter
     if filter then
       if filter.setActionMapPlayerBlocked and filter.clearActionMapPlayerMasks then
@@ -87,7 +93,7 @@ local function syncGameMasterDriving(release)
   if id ~= drivingVehicleId then
     drivingVehicleId = id
     if vehicle then
-      vehicle:queueLuaCommand('if input and input.neutralizeControls then input.neutralizeControls() end')
+      vehicle:queueLuaCommand(neutralizeDriving)
     end
   end
 end

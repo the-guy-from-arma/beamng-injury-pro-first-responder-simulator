@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.5 — 2026-12-11
+
+- Clear held driving inputs before returning control from Game Master and other responder overlays, so a swallowed pedal release cannot carry into driving.
+
+
 ## 0.5.4 — 2026-12-11
 
 - Permit native directive-cache recapture when BeamNG retries within the same refresh token by tracking the active directive registrar as well as the refresh token.
