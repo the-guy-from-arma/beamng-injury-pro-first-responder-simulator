@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.3';
+      ems.uiVersion = '0.5.4';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';

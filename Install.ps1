@@ -568,7 +568,7 @@ $js = $js.Replace('    link: function (scope, element) {', @'
       window.__cipResponderInstance = responderInstance;
       scope.$on('$destroy',function(){if(window.__cipResponderInstance===responderInstance)delete window.__cipResponderInstance;});
 '@)
-$js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nvar responderRegistrationKey = String(window.__bngUiAppsRefreshToken || 'initial');`nif (window.__cipResponderUiRegistered === responderRegistrationKey) return;`nwindow.__cipResponderUiRegistered = responderRegistrationKey;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
+$js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nvar responderRegistrationKey = String(window.__bngUiAppsRefreshToken || 'initial');`nvar responderDirectiveRegistrar = angular.module('beamng.apps').directive;`nif (window.__cipResponderUiRegistered === responderRegistrationKey && window.__cipResponderUiRegistrar === responderDirectiveRegistrar) return;`nwindow.__cipResponderUiRegistered = responderRegistrationKey;`nwindow.__cipResponderUiRegistrar = responderDirectiveRegistrar;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
 $modified = @{ 'app.js' = $js; 'app.html' = $html }
 foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
 if ($capture -and $capture.Contains('    preImpactVzMs = contactTelemetry.preImpactVz,') -and

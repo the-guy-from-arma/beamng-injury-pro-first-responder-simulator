@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.4 — 2026-12-11
+
+- Permit native directive-cache recapture when BeamNG retries within the same refresh token by tracking the active directive registrar as well as the refresh token.
+
+
 ## 0.5.3 — 2026-12-11
 
 - Key duplicate UI registration protection to BeamNG’s app-refresh token, allowing directive-cache refreshes after mod-manager updates without losing the HUD.
