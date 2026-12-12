@@ -1,5 +1,11 @@
 # Releases
 
+## 0.5.10 — 2026-12-12
+
+- Keep Full report and Crash History on separate screens. Full report clears any open history overlay and always keeps the body diagrams and monitor visible when occupant records are available.
+- Open any selected Crash History case in Full report using the action on the case header.
+- Allow a new UI build to register when BeamNG reuses its app refresh token.
+
 ## 0.5.9 — 2026-12-12
 
 - Restore the full-screen body diagrams, occupant monitor, condition panel, and injury findings when Full report opens a saved crash. Select a body or a monitor card to switch occupants.

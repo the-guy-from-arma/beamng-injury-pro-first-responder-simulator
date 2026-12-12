@@ -1,4 +1,4 @@
-  <section class="injury-ems-mini" ng-if="!fullscreen && !injuryReplayPlayback && !sceneCommand.mode &&
+  <section class="injury-ems-mini" ng-if="!fullscreen && !ems.historyOpen && !injuryReplayPlayback && !sceneCommand.mode &&
         (damagePanelOpen !== false || dispatchDeskAvailable())" aria-label="Emergency response">
     <header>
       <strong>EMS response</strong>
@@ -22,10 +22,12 @@
     <div class="injury-ems-mini-actions" ng-if="damagePanelOpen !== false && !ems.resetPrompt">
       <button type="button" class="injury-ems-button" ng-if="dispatchDeskAvailable()"
               ng-click="toggleGameMasterView()" ng-disabled="sceneCommand.pending">Game Master view</button>
-      <button type="button" class="injury-ems-button" ng-click="openReport()">Full report</button>
-      <button type="button" class="injury-ems-button" ng-click="openCrashHistory()">Crash history</button>
       <button type="button" class="injury-ems-button" ng-click="ems.miniSettings = !ems.miniSettings; ems.showOptions = false"
               ng-attr-aria-expanded="{{ !!ems.miniSettings }}">Settings</button>
+    </div>
+    <div class="injury-ems-mini-report-actions" ng-if="damagePanelOpen !== false && !ems.resetPrompt" role="group" aria-label="Crash reports">
+      <button type="button" class="injury-ems-button" ng-click="openReport()">Full report</button>
+      <button type="button" class="injury-ems-button" ng-click="openCrashHistory()">Crash history</button>
     </div>
     <div class="injury-ems-mini-actions" ng-if="damagePanelOpen !== false && ems.miniSettings && !ems.resetPrompt">
       <button type="button" class="injury-ems-button" ng-click="ems.showOptions = !ems.showOptions" ng-attr-aria-expanded="{{ !!ems.showOptions }}">Response settings</button>

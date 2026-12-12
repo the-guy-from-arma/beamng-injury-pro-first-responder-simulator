@@ -2,7 +2,8 @@
       scope.injuryHasCurrentReport = function () { return !!lastFullReport && !scope.savedFullReport; };
 
       function setFullReportOpen(open) {
-        if (!open) scope.savedFullReport = null;
+        if (open) scope.closeCrashHistory();
+        else scope.savedFullReport = null;
         if (scope.fullscreen === open) return;
         scope.fullscreen = open;
         applyFullscreenDom(open);
@@ -33,14 +34,19 @@
             ? sceneRecords.find(function (item) { return item.key === response.recordKey; })
             : sceneRecords[0];
           if (record) {
-            scope.savedFullReport = {record: record, tab: 'occupants', seatKey: key, page: 0,
-              monitor: buildSavedReportMonitor(record)};
-            refreshSavedFullReport();
-            setFullReportOpen(true);
+            scope.openSavedFullReport(record, key);
             return;
           }
         }
         showLiveCrashReport(key);
+      };
+
+      scope.openSavedFullReport = function (record, key) {
+        if (!record) return;
+        scope.savedFullReport = {record: record, tab: 'occupants', seatKey: key, page: 0,
+          monitor: buildSavedReportMonitor(record)};
+        refreshSavedFullReport();
+        setFullReportOpen(true);
       };
 
       function refreshSavedFullReport() {
@@ -89,9 +95,4 @@
 
       scope.openDeathReport = function () {
         if (scope.deathFadeActive) showLiveCrashReport();
-      };
-
-      scope.openHistoryFromReport = function () {
-        setFullReportOpen(false);
-        scope.openCrashHistory();
       };

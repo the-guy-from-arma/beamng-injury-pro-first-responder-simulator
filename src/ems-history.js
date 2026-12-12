@@ -132,6 +132,7 @@
       }
 
       scope.openCrashHistory = function () {
+        if (scope.fullscreen) return;
         recordCrash('Open', '');
         if (!sceneRecords.some(function (record) { return record.key === ems.history.key; })) {
           scope.selectCrashRecord(sceneRecords[0]);

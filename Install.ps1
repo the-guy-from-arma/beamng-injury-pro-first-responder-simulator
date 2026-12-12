@@ -287,6 +287,9 @@ $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $e
 $reportAccess = [regex]::Match($js, '(?ms)^      scope.toggleFullscreen = function \(\) \{.*?(?=^      scope.dismissDeathScreen =)')
 if (!$reportAccess.Success) { throw 'Unsupported Injury Mod crash report controls.' }
 $js = Replace-Once $js $reportAccess.Value ((Get-Asset 'report-saved-monitor.js') + "`n" + (Get-Asset 'report-access.js'))
+$fullscreenEscape = [regex]::Match($js, '(?m)^        if \(!scope\.fullscreen\) return;\r?\n        scope\.fullscreen = false;\r?\n        applyFullscreenDom\(false\);')
+if (!$fullscreenEscape.Success) { throw 'Unsupported Injury Mod fullscreen Escape handler.' }
+$js = Replace-Once $js $fullscreenEscape.Value "        if (!scope.fullscreen) return;`n        setFullReportOpen(false);"
 $js = Replace-Once $js '      function paintReportFigures() {' "      function paintReportFigures() {`n        paintSavedReportFigures();"
 $js = Replace-Once $js '      function bodyFigureSvgFor(ns) {' '      function bodyFigureSvgFor(ns, side) {'
 $js = Replace-Once $js "if (seatSideForNs(ns) === 'left')" "if ((side || seatSideForNs(ns)) === 'left')"
@@ -627,7 +630,8 @@ $js = $js.Replace('    link: function (scope, element) {', @'
       window.__cipResponderInstance = responderInstance;
       scope.$on('$destroy',function(){if(window.__cipResponderInstance===responderInstance)delete window.__cipResponderInstance;});
 '@)
-$js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nvar responderRegistrationKey = String(window.__bngUiAppsRefreshToken || 'initial');`nvar responderDirectiveRegistrar = angular.module('beamng.apps').directive;`nif (window.__cipResponderUiRegistered === responderRegistrationKey && window.__cipResponderUiRegistrar === responderDirectiveRegistrar) return;`nwindow.__cipResponderUiRegistered = responderRegistrationKey;`nwindow.__cipResponderUiRegistrar = responderDirectiveRegistrar;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
+$uiBuild = ConvertTo-Json -InputObject ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'VERSION')).Trim()) -Compress
+$js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nvar responderRegistrationKey = $uiBuild + ':' + String(window.__bngUiAppsRefreshToken || 'initial');`nvar responderDirectiveRegistrar = angular.module('beamng.apps').directive;`nif (window.__cipResponderUiRegistered === responderRegistrationKey && window.__cipResponderUiRegistrar === responderDirectiveRegistrar) return;`nwindow.__cipResponderUiRegistered = responderRegistrationKey;`nwindow.__cipResponderUiRegistrar = responderDirectiveRegistrar;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
 $modified = @{ 'app.js' = $js; 'app.html' = $html }
 foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
 if ($capture -and $capture.Contains('    preImpactVzMs = contactTelemetry.preImpactVz,') -and

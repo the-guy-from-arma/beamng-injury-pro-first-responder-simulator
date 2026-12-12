@@ -905,6 +905,13 @@
   margin: 8px 0 0;
 }
 .injury-ems-options { flex-direction: column; }
+.injury-ems-mini-report-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.history-case-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .injury-ems-occupants { border-top: 1px solid var(--ems-line); margin-top: 10px; padding-top: 8px; }
 .injury-ems-occupants h3 { margin: 0 0 4px; font-size: 12px; }
 .injury-ems-occupants dl { display: grid; gap: 3px; margin: 0; font-size: 12px; }

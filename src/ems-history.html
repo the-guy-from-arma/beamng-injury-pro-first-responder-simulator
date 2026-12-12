@@ -1,4 +1,4 @@
-  <div class="injury-ems-backdrop injury-history-backdrop" ng-show="ems.historyOpen && !injuryReplayPlayback">
+  <div class="injury-ems-backdrop injury-history-backdrop" ng-show="ems.historyOpen && !fullscreen && !injuryReplayPlayback">
     <section class="injury-ems-dialog injury-history-dialog history-workspace professional-casefile" ng-class="{'theme-dark':ems.theme==='dark'}" ng-attr-data-ems-build="{{ ems.uiVersion }}" ng-attr-data-theme="{{ ems.theme }}" role="dialog" aria-modal="true" aria-labelledby="injury-history-title">
       <header class="history-workspace-header">
         <div class="injury-brand-title"><img class="injury-brand-mark" alt="ThunderLink" src="/ui/modules/apps/CrashInjuryPro/brand/thunderlink-mark.png"><div><small>THUNDERLINK · INCIDENT ARCHIVE</small><h2 id="injury-history-title">Crash history</h2></div></div>
@@ -20,7 +20,10 @@
         </aside>
         <main class="history-case-workspace" ng-if="ems.historyRecord">
           <header class="history-case-banner"><div><small>{{ emsDispositionLabel(ems.historyRecord.vehicleDisposition) || ems.historyRecord.status }} <span>· {{ ems.historyRecord.date | date:'MMM d, yyyy · h:mm a' }}</span></small><h3>{{ ems.historyRecord.vehicle }}</h3><p>{{ ems.historyRecord.location }} · {{ ems.historyRecord.vehicleData.config || 'Configuration not recorded' }}</p></div>
-            <button type="button" class="injury-ems-button" ng-if="ems.historyRecord.replay" ng-click="openCrashRecordReplay(ems.historyRecord)" ng-disabled="!(injuryReplay.files | filter:{ filename: ems.historyRecord.replay }:true).length">Watch replay ↗</button>
+            <div class="history-case-actions">
+              <button type="button" class="injury-ems-button" ng-click="openSavedFullReport(ems.historyRecord)">Open Full report</button>
+              <button type="button" class="injury-ems-button" ng-if="ems.historyRecord.replay" ng-click="openCrashRecordReplay(ems.historyRecord)" ng-disabled="!(injuryReplay.files | filter:{ filename: ems.historyRecord.replay }:true).length">Watch replay ↗</button>
+            </div>
           </header>
           <div class="history-case-kpis" ng-if="ems.history.detail || (ems.history.tab !== 'brief' && ems.history.tab !== 'occupants' && ems.history.tab !== 'costs')"><div><small>APPROACH</small><b>{{ historyValue(ems.historyRecord.impacts.approach,'mph') }}</b></div><div><small>IMPACT ΔV</small><b>{{ historyValue(ems.historyRecord.impacts.deltaV,'mph') }}</b></div><div><small>PEAK LOAD</small><b>{{ historyValue(ems.historyRecord.impacts.peak,'g') }}</b></div><div><small>OCCUPANTS / FATALITIES</small><b>{{ ems.historyRecord.occupants.length || 0 }} <em>/</em> {{ ems.historyRecord.deaths || 0 }}</b></div></div>
           <nav class="history-workspace-tabs" aria-label="Case sections"><button type="button" ng-repeat="section in ems.historySections" ng-click="historySelectSection(section.key)" ng-class="{'is-selected':ems.history.tab === section.key}" ng-attr-aria-pressed="{{ ems.history.tab === section.key }}">{{ section.label }}</button></nav>

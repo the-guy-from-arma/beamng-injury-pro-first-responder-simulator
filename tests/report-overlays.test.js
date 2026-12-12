@@ -13,12 +13,13 @@ test('full crash report hides the native map and closing it restores the map',()
  scope.emsTreatmentVisible=()=>false;changed(predicate());assert.equal(commands.at(-1).hidden,false);
 });
 
-function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false, recordKey} = {}) {
+function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false, recordKey, historyOpen = false} = {}) {
   const calls = [];
   const scope = {
     hudState: state, fullscreen: false, realisticMode: true, deathFadeActive: fatal, unconsciousFadeActive: unconscious,
-    response: {active: scene, crash: scene, recordKey},
-    openCrashHistory(record) { calls.push(['history', record && record.key]); }
+    response: {active: scene, crash: scene, recordKey}, ems: {historyOpen},
+    openCrashHistory() { throw new Error('Full report tried to open Crash History'); },
+    closeCrashHistory() { this.ems.historyOpen = false; }
   };
   const timeout = () => {};
   timeout.cancel = () => {};
@@ -74,8 +75,8 @@ test('Full report shows an empty state if nothing was recorded and can reopen a 
   empty.scope.openReport();
   assert.equal(empty.scope.fullscreen, true);
   assert.equal(empty.scope.injuryHasCurrentReport(), false);
-  empty.scope.openHistoryFromReport();
-  assert.deepEqual(empty.calls, [['fullscreen', true], ['fullscreen', false], ['history', undefined]]);
+  empty.scope.toggleFullscreen();
+  assert.deepEqual(empty.calls, [['fullscreen', true], ['fullscreen', false]]);
 
   const pending = reportEntry({scene: true, saved: [{key: 'earlier'}]});
   pending.scope.openReport();
@@ -85,6 +86,22 @@ test('Full report shows an empty state if nothing was recorded and can reopen a 
   const same = reportEntry({scene: true, recordKey: 'active', saved: [{key: 'different'}, {key: 'active'}]});
   same.scope.openReport();
   assert.equal(same.scope.savedFullReport.record.key, 'active');
+});
+
+test('opening Full report dismisses the archive and can show a specifically selected case', () => {
+  const latest = { key: 'latest' };
+  const selected = { key: 'selected', occupants: [{ key: 'driver', label: 'Driver' }] };
+  const {scope, calls} = reportEntry({saved: [latest, selected], historyOpen: true});
+  scope.openSavedFullReport(selected);
+  assert.equal(scope.ems.historyOpen, false);
+  assert.equal(scope.savedFullReport.record, selected);
+  assert.equal(scope.savedFullReport.monitor.seats.length, 1);
+  assert.deepEqual(calls, [['fullscreen', true]]);
+  scope.toggleFullscreen();
+  scope.ems.historyOpen = true;
+  scope.openReport();
+  assert.equal(scope.ems.historyOpen, false);
+  assert.equal(scope.savedFullReport.record, latest);
 });
 
 test('Full report opens during intake or unconsciousness and closes independently of the gameplay state', () => {
