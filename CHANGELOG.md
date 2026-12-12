@@ -1,5 +1,12 @@
 # Releases
 
+## 0.4.1 — 2026-12-11
+
+- Restore the compact responder HUD, damage/injury toggle and its independent bottom-right anchor. The patient workbench remains separate.
+- Retain every stylesheet when BeamNG remounts the app, including the upstream HUD styles rather than only companion panel styles.
+- Preserve installed voice recordings, preferences and saved crash records.
+
+
 ## 0.4.0 — 2026-12-11
 
 - Replace the default guided treatment screen with a direct patient workbench: supine body map, selectable contact sites, illustrated equipment, placement feedback, application control and continuous monitor access. Retain shared Dark/Light themes, separate scene radio, patient records and crew ownership.

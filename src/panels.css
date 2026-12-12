@@ -3017,5 +3017,9 @@ body.cip-gm-active :is(.ui-app-host, .bngApp, .app-infobar-wrapper) { visibility
 .field-control-block{display:flex;flex-direction:column;gap:6px;margin-top:auto}.field-control-block label{margin-top:0}.field-control-legend{font-size:9px;color:#86a0b8}
 @media(max-height:780px){.field-control-legend,.field-touch-panel header small{display:none}.field-touch-panel header h4{margin:0}.field-touch-panel input[type=range]{margin-block:4px}.field-touch-panel>button:not(.field-apply){font-size:10px;padding:7px}.field-control-block{gap:4px}}
 
-/* Keep the compact responder HUD above its anchored UI-app slot. */
-.cip-app:not(.cip-fullscreen):has(>.injury-ems-mini){position:absolute!important;inset:auto 0 0 auto!important;width:min(320px,calc(100vw - 32px))!important;height:auto!important;min-height:0!important;max-height:calc(100vh - 40px)!important;flex-shrink:0}.cip-app:not(.cip-fullscreen):has(>.injury-ems-mini)>.injury-ems-mini{flex-shrink:0}.cip-app:not(.cip-fullscreen)>.cip-body-row{display:none!important}
+/* The mini HUD is anchored independently of the small BeamNG app slot. */
+.cip-app:not(.cip-fullscreen){position:fixed!important;inset:auto 16px 16px auto!important;width:min(360px,calc(100vw - 32px))!important;height:auto!important;max-height:65vh!important;z-index:100002;pointer-events:auto;overflow-y:auto!important}
+.cip-app:not(.cip-fullscreen)>:not(.cip-damage-toggle):not(.cip-audio-shortcut):not(.injury-ems-mini):not(.injury-replay-mini):not(.injury-replay-toggle){display:none!important}
+.cip-app:not(.cip-fullscreen)>.cip-damage-toggle{display:block!important;flex-shrink:0;background:#1b2532;color:#fff;border:1px solid #8093a6;border-radius:5px;padding:9px 13px;cursor:pointer;font:13px system-ui,sans-serif}
+.cip-app:not(.cip-fullscreen)>.injury-ems-mini,.cip-app:not(.cip-fullscreen)>.injury-replay-toggle{flex-shrink:0}
+.cip-app.cip-fullscreen>.cip-damage-toggle{display:none!important}

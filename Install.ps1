@@ -493,7 +493,8 @@ $html = [regex]::Replace($html, '(?m)^ +<div class="cip-occupant-report-sub cip-
 $html = [regex]::Replace($html, '(?m)^ +<div class="cip-iss-row" ng-if="survival && \(fullscreen \|\| expanded\)">\r?\n +<span class="cip-iss-label">Bleeding estimate</span>\r?\n[^\r\n]*\r?\n +</div>\r?\n', '')
 $replayPanel = Get-Asset 'replay-panel.html'
 $miniReplay = $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-mini').Replace('__REPLAY_SHOW__', '!fullscreen &amp;&amp; injuryReplay.mini')
-$miniReplayButton = '    <button type="button" class="injury-replay-toggle" ng-if="!fullscreen" ng-click="toggleInjuryReplayMini()" ng-attr-aria-expanded="{{!!injuryReplay.mini}}">{{ injuryReplay.mini ? "Hide replay controls" : "Replay" }}</button>' + "`n"
+$html = $html.Replace("expanded ? 'cip-expanded' : '', fullscreen", "expanded ? 'cip-expanded' : '', !damagePanelOpen ? 'cip-minimized' : '', fullscreen")
+$miniReplayButton = '  <button class="cip-damage-toggle" ng-click="toggleDamagePanel()" ng-attr-aria-expanded="{{damagePanelOpen}}">{{damagePanelOpen ? "Minimize damage / injuries ▾" : "Damage / injuries ▴"}}</button>' + "`n" + '    <button type="button" class="injury-replay-toggle" ng-if="!fullscreen" ng-click="toggleInjuryReplayMini()" ng-attr-aria-expanded="{{!!injuryReplay.mini}}">{{ injuryReplay.mini ? "Hide replay controls" : "Replay" }}</button>' + "`n"
 $html = [regex]::Replace($html, '(?ms)^  <section class="cip-response" ng-if="!fullscreen">.*?^  </section>\r?\n', '')
 $html = $html.Replace('Medic 1 automatically starts 20-second external bleeding care for living bleeding occupants on arrival. Internal injuries and fractures remain in the report. DOA records a simulated death before EMS arrival.', 'Medic 1 opens the treatment panel on arrival. Assess each patient before choosing care.')
 $anchor = '  <div class="cip-body-row">'
@@ -539,11 +540,11 @@ $moduleCode = foreach ($file in $modules.Keys) {
 }
 $js = $js.Replace('    link: function (scope, element) {', @'
     link: function (scope, element) {
-      var responderStyle = element[0].querySelector('style');
-      if (responderStyle) {
+      var responderStyles = element[0].querySelectorAll('style');
+      if (responderStyles.length) {
         var retainedStyle = document.getElementById('cip-responder-styles');
         if (!retainedStyle) { retainedStyle=document.createElement('style'); retainedStyle.id='cip-responder-styles'; document.head.appendChild(retainedStyle); }
-        retainedStyle.textContent = responderStyle.textContent;
+        retainedStyle.textContent = Array.prototype.map.call(responderStyles,function(style){return style.textContent;}).join('\n');
       }
       var previousResponder = window.__cipResponderInstance;
       if (previousResponder && previousResponder.scope !== scope) {
