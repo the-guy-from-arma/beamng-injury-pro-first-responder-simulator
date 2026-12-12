@@ -1,5 +1,11 @@
 # Releases
 
+## 0.5.2 — 2026-12-11
+
+- Apply native minimap occlusion while the full crash report is open, releasing it on close.
+- Allow long occupant condition/findings content to scroll within the existing report column instead of being clipped. Reserve enough width for the complete blood-pressure reading.
+
+
 ## 0.5.1 — 2026-12-11
 
 - Remove a GE-only method from the vehicle-VM contact recorder, preventing contact errors on stock vehicles and destruction-mod proxy objects. Exclude destruction proxy models from driver creation.

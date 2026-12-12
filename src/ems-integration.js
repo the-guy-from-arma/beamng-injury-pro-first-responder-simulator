@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.1';
+      ems.uiVersion = '0.5.2';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -358,7 +358,7 @@
         emsCommand('setTreatmentMapHidden', hidden);
       }
       scope.$watch(function () {
-        return scope.emsTreatmentVisible() || ems.historyOpen || !!(scope.dispatchDeskVisible && scope.dispatchDeskVisible());
+        return !!scope.fullscreen || scope.emsTreatmentVisible() || ems.historyOpen || !!(scope.dispatchDeskVisible && scope.dispatchDeskVisible());
       }, setTreatmentMapHidden);
       var menuCursorActive = false;
       function setInjuryMenuCursor(active) {
