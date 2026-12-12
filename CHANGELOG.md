@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.3 — 2026-12-11
+
+- Key duplicate UI registration protection to BeamNG’s app-refresh token, allowing directive-cache refreshes after mod-manager updates without losing the HUD.
+
+
 ## 0.5.2 — 2026-12-11
 
 - Apply native minimap occlusion while the full crash report is open, releasing it on close.

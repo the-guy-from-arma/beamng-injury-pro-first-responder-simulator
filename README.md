@@ -2,7 +2,7 @@
 
 # Injury Pro & First Responder Simulator
 
-Current release: **v0.5.2**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
+Current release: **v0.5.3**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
 
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 
