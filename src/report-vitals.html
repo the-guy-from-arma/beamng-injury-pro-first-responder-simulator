@@ -7,7 +7,7 @@
         <button type="button" ng-repeat="seat in reportSeats track by seat.key" ng-click="selectInjuryMonitorSeat(seat.key)"
                 ng-attr-aria-pressed="{{ injuryVitals.seat.key === seat.key }}"
                 ng-class="['monitor-' + injuryVitals.bySeat[seat.key].status, {'is-selected': injuryVitals.seat.key === seat.key}]">
-          <span>{{ seat.label }}</span><b>{{ seat.dead ? 'Deceased' : (injuryVitals.bySeat[seat.key].arrest ? 'Cardiac arrest' : (seat.stateText || 'Monitoring')) }}</b>
+          <span>{{ seat.label }}</span><b>{{ injuryVitals.bySeat[seat.key].summary || seat.stateText || 'Monitoring' }}</b>
           <small ng-if="!seat.dead && !injuryVitals.bySeat[seat.key].arrest">{{ injuryVitals.bySeat[seat.key].pulse }} bpm <span aria-hidden="true">·</span> {{ injuryVitals.bySeat[seat.key].oxygen | number:0 }}% SpO₂</small>
           <small ng-if="seat.dead || injuryVitals.bySeat[seat.key].arrest">No pulse</small>
         </button>
@@ -23,7 +23,7 @@
             <div class="injury-monitor-readouts">
               <div><span>Pulse</span><b>{{ vitals.current.pulse }}</b><small>bpm</small></div>
               <div><span>SpO₂</span><b>{{ vitals.current.oxygen === null ? '—' : (vitals.current.oxygen | number:0) }}</b><small>%</small></div>
-              <div><span>Breathing</span><b>{{ vitals.current.respiration }}</b><small>breaths/min</small></div>
+              <div><span>{{ vitals.current.assisted ? 'Assisted breaths' : 'Breathing' }}</span><b>{{ vitals.current.respiration }}</b><small>breaths/min</small></div>
               <div><span>Estimated blood pressure</span><b>{{ vitals.current.systolic === null ? '—' : vitals.current.systolic + '/' + vitals.current.diastolic }}</b><small>mmHg</small></div>
             </div>
           </div>
@@ -48,7 +48,13 @@
 
         <article class="injury-monitor-panel" aria-label="Occupant condition">
           <div class="injury-monitor-patient">
-            <div><h3>Current condition</h3><p>{{ vitals.seat.stateText || 'Monitoring' }}</p></div>
+            <div><h3>Current condition</h3><p>{{ vitals.current.summary }}</p></div>
+          </div>
+          <div class="injury-vitals-trend" ng-if="vitals.current.trend" ng-class="{'is-declining': vitals.current.trend.declining}">
+            <b>{{ vitals.current.trend.label }}</b><span>Over {{ vitals.current.trend.seconds }} s</span>
+            <small ng-if="vitals.current.trend.oxygen !== null">SpO₂ {{ injuryTrendDelta(vitals.current.trend.oxygen) }} pts</small>
+            <small ng-if="vitals.current.trend.respiration !== null">Breaths {{ injuryTrendDelta(vitals.current.trend.respiration) }}/min</small>
+            <small ng-if="vitals.current.trend.pressure !== null">Systolic {{ injuryTrendDelta(vitals.current.trend.pressure) }} mmHg</small>
           </div>
           <p class="injury-monitor-outcome" ng-if="vitals.seat.deathCause">{{ vitals.seat.deathCause }}</p>
           <div class="injury-monitor-scores" ng-if="!vitals.seat.dead">

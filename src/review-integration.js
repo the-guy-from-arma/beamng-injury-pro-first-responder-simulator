@@ -1,7 +1,31 @@
       var reviewNeedsClockBaseline = false;
+      var sceneExposureClock = null;
+
+      function clearSceneExposureClock() {
+        if (sceneExposureClock) patientClockS = null;
+        sceneExposureClock = null;
+      }
+
+      function tickSceneExposure(data) {
+        if (!data.active || !data.crash || Number(data.vehicleId) !== Number(currentVehId) ||
+            !Number.isFinite(data.clock) || simPaused || scope.injuryReviewPaused || cipReplaying) {
+          clearSceneExposureClock();
+          return;
+        }
+        if (!sceneExposureClock || sceneExposureClock.id !== data.incidentId || data.clock < sceneExposureClock.time) {
+          sceneExposureClock = {id: data.incidentId, time: data.clock};
+          return;
+        }
+        var elapsed = data.clock - sceneExposureClock.time;
+        if (elapsed < .5) return;
+        sceneExposureClock.time = data.clock;
+        exposureHandler(null, {vehicleId: data.vehicleId, sceneElapsedS: elapsed});
+      }
 
       function syncInjuryPause() {
-        setSimPaused(physicsPaused || scope.injuryReviewPaused);
+        var paused = physicsPaused || scope.injuryReviewPaused;
+        setSimPaused(paused);
+        if (paused) clearSceneExposureClock();
       }
 
       function skipInjuryReviewExposure(payload) {

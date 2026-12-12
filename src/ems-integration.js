@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.5';
+      ems.uiVersion = '0.5.6';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -240,6 +240,7 @@
       function sendEmsSnapshot() {
         if (staleInstance() || scope.injuryReviewPaused || currentVehId == null) return;
         refreshReportSeats();
+        syncVitalSigns();
         var seats = scope.reportSeats || [];
         syncPassengerModels(seats);
         var patients = seats.map(function (seat) {
@@ -247,7 +248,6 @@
           var needs = patient && patient.emsNeeds || {};
           var findings = seat.injuries || [];
           var conditions = seat.condition || [];
-          var breathing = conditions.find(function (entry) { return entry.key === 'breathing'; }) || {};
           var awareness = conditions.find(function (entry) { return entry.key === 'consciousness'; }) || {};
           var monitor = scope.injuryVitals && scope.injuryVitals.bySeat[seat.key] || {};
           return {
@@ -258,8 +258,8 @@
             unconscious: awareness.level === 'unresponsive' || monitor.sedated === true || monitor.arrest === true,
             arrest: monitor.arrest === true,
             bloodShare: monitor.bloodShare,
-            distress: monitor.sedated === true && monitor.respiration < 10 || breathing.level === 'laboured' || /^(struggling|failing)$/.test(breathing.levelText || ''),
-            failingBreathing: breathing.level === 'failing' || breathing.levelText === 'failing' || (monitor.respiration != null && monitor.respiration < 6),
+            distress: monitor.breathingDistress === true,
+            failingBreathing: monitor.breathingFailing === true,
             internal: !!needs.internal, external: !!needs.external, limb: !!needs.limb,
             bleedingTarget: needs.bleedingTarget, limbTarget: needs.limbTarget, bleedingLimb: needs.bleedingLimb === true,
             vitals: { pulse: monitor.pulse, oxygen: monitor.oxygen, respiration: monitor.respiration, systolic: monitor.systolic,
@@ -485,6 +485,7 @@
         }
         var previousTask=scope.response.task;
         scope.response = data;
+        tickSceneExposure(data);
         if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
         if(!data.active && !ems.backendUpgraded && emsApi && emsApi.engineLua){
           ems.backendUpgraded=true;

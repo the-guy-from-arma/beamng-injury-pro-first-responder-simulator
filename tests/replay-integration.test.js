@@ -203,3 +203,33 @@ test('native speed changes synchronize the speed slider', () => {
   listeners.get('replayStateChanged')(null, { state: 'playback', speed: 8 });
   assert.equal(scope.injuryReplay.speedSlider, 15);
 });
+
+test('scene time advances the patient with no vehicle updates and skips time spent reviewing or paused', () => {
+  const elapsed = [];
+  const context = {
+    currentVehId: 7,
+    scope: {injuryReviewPaused: false, $watchGroup() {}, $on() {}},
+    simPaused: false,
+    cipReplaying: false,
+    patientClockS: 100,
+    exposureHandler: (_, packet) => elapsed.push(packet.sceneElapsedS)
+  };
+  vm.runInNewContext(readFileSync(join(__dirname, '../src/review-integration.js'), 'utf8'), context);
+  const tick = (clock, incidentId = 1, vehicleId = 7) =>
+    context.tickSceneExposure({active: true, crash: true, incidentId, vehicleId, clock});
+
+  tick(10);
+  tick(10.25);
+  tick(10.5);
+  tick(11);
+  context.scope.injuryReviewPaused = true;
+  tick(40);
+  assert.equal(context.patientClockS, null);
+  context.scope.injuryReviewPaused = false;
+  tick(41);
+  tick(41.5);
+  tick(50, 2);
+  tick(50.5, 2);
+  tick(100, 2, 10);
+  assert.deepEqual(elapsed, [.5, .5, .5, .5]);
+});

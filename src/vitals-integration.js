@@ -45,10 +45,24 @@
 
           bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], seat.patientElapsedS);
         });
-        Object.keys(scope.response&&scope.response.patients||{}).forEach(function(key){var p=scope.response.patients[key];if(p.otherVehicle)bySeat[key]=Object.assign({},p.vitals,{dead:p.dead,arrest:p.arrest,status:p.priority});});
+        var response = scope.response || {};
+        Object.keys(response.patients || {}).forEach(function (key) {
+          var patient = response.patients[key];
+          if (!patient.otherVehicle) return;
+          var model = Object.assign({}, patient.vitals, {
+            time: response.elapsed || 0, dead: patient.dead, arrest: patient.arrest, status: patient.priority,
+            breathingFailing: patient.failingBreathing, assisted: !!(patient.fieldCare && patient.fieldCare.ventilation)
+          });
+          model.breathing = monitorModel.breathingObservation({
+            absent: model.dead || model.arrest || model.respiration === 0,
+            assisted: model.assisted, failing: model.breathingFailing, distressed: patient.distress
+          });
+          bySeat[key] = monitorModel.addTrend(model, state.bySeat[key]);
+        });
         state.bySeat = bySeat;
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
+        state.care = scope.ems ? bySeat[scope.ems.seat] : null;
         state.paused = simPaused;
         if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
             scope.ems && scope.ems.open && !scope.ems.unit) requestMonitorDraw();
@@ -59,12 +73,16 @@
         scope.injuryVitals.bySeat = {};
         scope.injuryVitals.current = null;
         scope.injuryVitals.seat = null;
+        scope.injuryVitals.care = null;
         pulsePhase.pulse = pulsePhase.breath = 0;
         monitorTime = null;
       }
 
       scope.selectInjuryMonitorSeat = function (key) {
         scope.selectedReportSeat = key;
+      };
+      scope.injuryTrendDelta = function (value) {
+        return (value > 0 ? '+' : '−') + Math.abs(value);
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
       scope.$watch('response', syncVitalSigns);

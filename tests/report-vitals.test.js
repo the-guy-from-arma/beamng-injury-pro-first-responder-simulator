@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { circulation, vitalSigns, waveform } = require('../src/report-vitals.js');
+const { circulation, vitalSigns, waveform, respiratorySeverity, respiratoryReserve } = require('../src/report-vitals.js');
 
 test('the monitor uses blood actually lost and the selected occupant’s mass', () => {
   const seat = { bloodLostMl: 420, bleedMlMin: 60, bloodLossMlMin: 23 };
@@ -110,6 +110,47 @@ test('ventilation improves failing respiration while blood loss still affects pr
   assert.equal(ventilation.systolic, initial.systolic);
   assert.ok(vitalSigns({ ...injured, bloodLostMl: 2400 }, profile, ventilation, 30).systolic < initial.systolic);
   assert.equal(vitalSigns({ ...injured, dead: true }, profile, initial, 20).systolic, null);
+});
+
+test('laboured breathing shows ongoing breaths and untreated lung injury declines on the live monitor', () => {
+  const profile = {age: 35, massKg: 122};
+  const severity = respiratorySeverity([{region: 'lung', aisSeverity: 3}, {region: 'head', aisSeverity: 4}]);
+  const seat = {stateText: "Can't breathe", condition: [{key: 'breathing', level: 'laboured'}]};
+  const read = (time, previous, careTime = time, fieldCare) => vitalSigns({
+    ...seat, fieldCare, breathingReserve: respiratoryReserve(severity, careTime)
+  }, profile, previous, time);
+
+  const initial = read(0);
+  assert.equal(initial.summary, 'Laboured breathing');
+  assert.ok(initial.respiration > 0);
+  assert.equal(initial.oxygen, 89);
+  const declining = read(55, read(30, initial));
+  assert.ok(declining.oxygen < initial.oxygen);
+  assert.ok(declining.respiration < initial.respiration);
+  assert.ok(declining.breathingAmplitude < initial.breathingAmplitude);
+  assert.equal(declining.trend.label, 'Declining');
+  assert.equal(read(55, declining).oxygen, declining.oxygen);
+  assert.equal(read(20, declining).trend, undefined);
+
+  const late = read(270, declining);
+  assert.equal(late.respiration, 0);
+  assert.equal(late.summary, 'Not breathing');
+  assert.equal(late.oxygen === null, false);
+  assert.equal(waveform('breath', .25, late.respiration), 0);
+  const supported = read(270, declining, 70, {oxygen: true, ventilation: true});
+  assert.equal(supported.summary, 'Assisted ventilation');
+  assert.ok(supported.oxygen > late.oxygen);
+  assert.ok(supported.respiration >= 12);
+  assert.equal(read(276, late).summary, 'Cardiac arrest');
+});
+
+test('an occupant with initially failing breaths does not briefly return to a normal rate as reserve declines', () => {
+  const seat = {condition: [{key: 'breathing', levelText: 'failing'}]};
+  const before = vitalSigns(seat, {}, null, 0);
+  const after = vitalSigns({...seat, breathingReserve: .97}, {}, before, 10);
+  assert.equal(before.respiration, 7);
+  assert.ok(after.respiration <= before.respiration);
+  assert.equal(after.summary, 'Breathing failing');
 });
 
 test('sustained collapse produces arrest and a successful resuscitation can be followed by relapse', () => {

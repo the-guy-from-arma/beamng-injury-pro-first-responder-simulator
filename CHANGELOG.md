@@ -1,5 +1,13 @@
 # Releases
 
+## 0.5.6 — 2026-12-12
+
+- Enable Realistic Mode by default and remember the player's explicit choice.
+- Show injured occupants' respiratory decline as changes in oxygen, respiratory rate, and waveform depth. Distinguish laboured breathing, absent breathing, and assisted ventilation across the report and care board.
+- Advance patient deterioration on the incident clock even when the crashed vehicle stops sending updates.
+- Display recent changes in the live occupant report and Medic 1 monitor.
+
+
 ## 0.5.5 — 2026-12-11
 
 - Clear held driving inputs before returning control from Game Master and other responder overlays, so a swallowed pedal release cannot carry into driving.

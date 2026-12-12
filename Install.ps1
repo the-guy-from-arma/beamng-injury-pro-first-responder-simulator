@@ -304,9 +304,12 @@ $vitalsProgress = @'
         var vitalsModel = injuryModules.BeamNGInjuryVitals;
         var appliedEmsCare = emsCareFor(seat.key);
         var woundScale = state.dead ? 0 : bleedElapsedScale(all);
+        var breathingSeverity = vitalsModel.respiratorySeverity(all);
+        var respiratoryTime = state.respiratoryTime || 0;
         var heart = vitalsModel.circulation({
           condition: conditionView(base.systemicEffects, all, state.dead),
-          bloodLostMl: state.bloodLostM3 * 1000000, impact: impact, dead: state.dead, fieldCare: appliedEmsCare
+          bloodLostMl: state.bloodLostM3 * 1000000, impact: impact, dead: state.dead, fieldCare: appliedEmsCare,
+          breathingReserve: vitalsModel.respiratoryReserve(breathingSeverity, respiratoryTime)
         }, occupant, totalElapsedS - elapsedS / 2);
         var bleedRateScale = woundScale * heart.flowScale;
 '@
@@ -317,14 +320,38 @@ $anchor = '        var progressed = applyProgressiveDeterioration(next.report, a
 $emsProgress = @'
         next.state.impact = impact;
         next.state.emsNeeds = emsInjuryNeeds(all);
-        var respiratoryTime = Number.isFinite(state.respiratoryTime) ? state.respiratoryTime : (clock.totalElapsedS || 0);
         var respiratoryScale = appliedEmsCare.ventilation ? .29 : appliedEmsCare.breathing ? .45 : appliedEmsCare.oxygen ? .85 : 1;
-        next.state.respiratoryTime = respiratoryTime + elapsedS * respiratoryScale;
+        next.state.respiratoryTime = respiratoryTime + (breathingSeverity && !state.dead ? elapsedS * respiratoryScale : 0);
+        next.state.breathingReserve = vitalsModel.respiratoryReserve(breathingSeverity, next.state.respiratoryTime);
 '@
 $js = Replace-Once $js $anchor ($emsProgress + "`n" + $anchor)
-$js = Replace-Once $js '      function deteriorationReserves(injuries, totalElapsedS) {' '      function deteriorationReserves(injuries, totalElapsedS, respiratoryTime) {'
-$js = Replace-Once $js '          var tB = elapsed / (BREATHING_FAILURE_SECONDS' '          var tB = (Number.isFinite(respiratoryTime) ? respiratoryTime : elapsed) / (BREATHING_FAILURE_SECONDS'
-$js = Replace-Once $js '        var reserves = deteriorationReserves(injuries, totalElapsedS);' '        var reserves = deteriorationReserves(injuries, totalElapsedS, patient && patient.respiratoryTime);'
+$js = Replace-Once $js '      var BREATHING_FAILURE_SECONDS = 420;' ''
+$reserveBlock = [regex]::Match($js, '(?ms)^      function deteriorationReserves\(injuries, totalElapsedS\) \{.*?(?=^        var head = 1;)')
+if (!$reserveBlock.Success) { throw 'Unsupported injury deterioration schema.' }
+$js = Replace-Once $js $reserveBlock.Value @'
+      function deteriorationReserves(injuries, totalElapsedS, breathingReserve) {
+        var elapsed = Math.max(0, totalElapsedS || 0);
+        var worstHead = injuries.reduce(function (worst, injury) {
+          return injury && injury.region === 'head' ? Math.max(worst, injury.aisSeverity || 0) : worst;
+        }, 0);
+        var breathing = Number.isFinite(breathingReserve) ? breathingReserve : 1;
+
+'@
+$js = Replace-Once $js '        var reserves = deteriorationReserves(injuries, totalElapsedS);' '        var reserves = deteriorationReserves(injuries, totalElapsedS, patient && patient.breathingReserve);'
+$js = Replace-Once $js 'return "Can''t breathe";' "return 'Laboured breathing';"
+$js = Replace-Once $js '      scope.realisticMode = false;' @'
+      var realisticModeKey = 'cipRealisticMode.v1';
+      scope.realisticMode = injuryEffectsApi.readPreference(injuryEffectsStorage, realisticModeKey, true) !== false;
+'@
+$js = Replace-Once $js '        scope.realisticMode = !scope.realisticMode;' @'
+        scope.realisticMode = !scope.realisticMode;
+        injuryEffectsApi.savePreference(injuryEffectsStorage, realisticModeKey, scope.realisticMode);
+'@
+$js = Replace-Once $js "      loadPersistedSettings();`n`n      sendRealisticModeEnabledToGE();" @'
+      loadPersistedSettings();
+      if (scope.realisticMode) startRealisticEffectsTicker();
+      sendRealisticModeEnabledToGE();
+'@
 $js = Replace-Once $js '          bleedMlMin: next.bleedingRateM3S * 60000000, exposure: exposure,' @'
           bleedMlMin: next.bleedingRateM3S * 60000000,
           bloodLossMlMin: next.state.dead ? 0 : next.bleedingRateM3S * bleedRateScale * 60000000,
@@ -334,9 +361,9 @@ $anchor = '        scope.patientBleedMlMin = outcome.bleedMlMin;'
 $js = Replace-Once $js $anchor ($anchor + "`n        scope.patientBloodLossMlMin = outcome.bloodLossMlMin;")
 $js = Replace-Once $js '        scope.patientBloodLostMl = scope.patientBleedMlMin = 0;' '        scope.patientBloodLostMl = scope.patientBleedMlMin = scope.patientBloodLossMlMin = 0;'
 $anchor = '              bloodLostMl: scope.patientBloodLostMl || 0,'
-$js = Replace-Once $js $anchor ($anchor + "`n              bloodLossMlMin: scope.patientBloodLossMlMin || 0,`n              impact: patientState.impact,`n              fieldCare: emsCareFor(def.key),`n              patientElapsedS: patientTotalElapsedS,")
+$js = Replace-Once $js $anchor ($anchor + "`n              bloodLossMlMin: scope.patientBloodLossMlMin || 0,`n              impact: patientState.impact,`n              fieldCare: emsCareFor(def.key),`n              patientElapsedS: patientTotalElapsedS,`n              breathingReserve: patientState.breathingReserve,")
 $anchor = '            bloodLostMl: rec.patient ? (rec.patient.bloodLostM3 || 0) * 1000000 : 0,'
-$js = Replace-Once $js $anchor ($anchor + "`n            bloodLossMlMin: rec.bloodLossMlMin || 0,`n            impact: rec.patient && rec.patient.impact,`n            fieldCare: emsCareFor(def.key),`n            patientElapsedS: rec.totalElapsedS || 0,")
+$js = Replace-Once $js $anchor ($anchor + "`n            bloodLossMlMin: rec.bloodLossMlMin || 0,`n            impact: rec.patient && rec.patient.impact,`n            fieldCare: emsCareFor(def.key),`n            patientElapsedS: rec.totalElapsedS || 0,`n            breathingReserve: rec.patient && rec.patient.breathingReserve,")
 
 $anchor = '      function updateRealisticOverlay(report, flatInjuries) {'
 $js = Replace-Once $js $anchor ($anchor + "`n        updateInjuryPulse(report);")
@@ -372,7 +399,19 @@ $js = Replace-Once $js "        setSimPaused(running === false || running === 0 
         syncInjuryPause();
 '@
 $anchor = "        recordForReplay('x', payload);"
-$js = Replace-Once $js $anchor ("        if (skipInjuryReviewExposure(payload)) return;`n" + $anchor)
+$js = Replace-Once $js $anchor @'
+        if (skipInjuryReviewExposure(payload)) return;
+        var explicitSceneTime = Number.isFinite(payload.sceneElapsedS);
+        var sceneOwnsTime = sceneExposureClock && !cipReplaying;
+        // Preserve hazard telemetry for playback without recording elapsed time twice.
+        recordForReplay('x', sceneOwnsTime && !explicitSceneTime ? Object.assign({}, payload, {sceneElapsedS: 0}) : payload);
+'@
+$js = Replace-Once $js '          var elapsedS = 0;' '          var elapsedS = explicitSceneTime ? Math.max(0, payload.sceneElapsedS) : 0;'
+$js = Replace-Once $js '            if (patientClockS !== null && payload.simulationTimeS >= patientClockS) elapsedS = payload.simulationTimeS - patientClockS;' @'
+            if (!explicitSceneTime && !sceneOwnsTime && patientClockS !== null && payload.simulationTimeS >= patientClockS) {
+              elapsedS = payload.simulationTimeS - patientClockS;
+            }
+'@
 $anchor = "        recordForReplay('b', payload);"
 $js = Replace-Once $js $anchor ("        if (scope.injuryReplayPlayback && !cipReplaying) return;`n" + $anchor)
 $anchor = '        bufferQueue.push(payload);'
@@ -527,6 +566,12 @@ $html = [regex]::Replace($html, $reportPanelPattern,
         param($match)
         $reportPages + '    <div class="cip-report-panel" ng-if="false">'
     })
+foreach ($seatKey in @('driver', 'frontRight', 'rearLeft', 'rearRight')) {
+    $label = "seatByKey.$seatKey.stateText"
+    $vital = "injuryVitals.bySeat.$seatKey"
+    $html = Replace-Once $html "{{ $label }}" "{{ ($vital.dead ? $label : $vital.summary) || $label }}"
+}
+$html = Replace-Once $html '{{ occupantStateText }}' '{{ (injuryVitals.bySeat.driver.dead ? occupantStateText : injuryVitals.bySeat.driver.summary) || occupantStateText }}'
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
 $modules = [ordered]@{
     'effects.js' = 'BeamNGInjuryEffects'
