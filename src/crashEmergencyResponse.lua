@@ -1259,8 +1259,11 @@ end
 function M.resetScene(value)
   local data = object(value)
   local vehicle = getPlayerVehicle(0)
-  if inReplay() or not incident or not vehicle or vehicle:getId() ~= incident.vehicleId or
-      data.vehicleId ~= incident.vehicleId or data.incidentId ~= incident.id then
+  if inReplay() or not vehicle or vehicle:getId() ~= data.vehicleId then
+    return 'The vehicle is no longer available for reset.'
+  end
+  if (incident and (incident.vehicleId ~= data.vehicleId or incident.id ~= data.incidentId)) or
+      (not incident and data.incidentId ~= nil) then
     return 'The scene is no longer available.'
   end
   return recoverSceneVehicle(vehicle)

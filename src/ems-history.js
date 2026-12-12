@@ -220,22 +220,37 @@
       scope.emsDispositionLabel = function (outcome) {
         return {impound: 'Impounded', tow: 'Towed for total loss', reset: 'Reset on scene'}[outcome];
       };
+      function vehicleResetTarget() {
+        var vehicleId = Number(currentVehId);
+        if (!Number.isInteger(vehicleId) || vehicleId <= 0 || scope.injuryReplayPlayback || scope.injuryReviewPaused) return null;
+        var response = scope.response;
+        if (!response.active) return {vehicleId: vehicleId, incidentId: null};
+        if (response.vehicleId !== vehicleId || response.incidentId == null) return null;
+        return {vehicleId: vehicleId, incidentId: response.incidentId};
+      }
+      scope.canResetEmsVehicle = function () { return !!vehicleResetTarget(); };
       scope.canResetEmsScene = function () {
-        return scope.response.active && scope.response.incidentId != null &&
-          scope.response.vehicleId === Number(currentVehId) && !scope.injuryReplayPlayback && !scope.injuryReviewPaused;
+        var target = vehicleResetTarget();
+        return !!target && target.incidentId !== null;
       };
       scope.offerEmsSceneReset = function () {
-        if (!scope.canResetEmsScene() || ems.concluding || ems.resetting) return;
-        ems.resetPrompt = true;
+        var target = vehicleResetTarget();
+        if (!target || ems.concluding || ems.resetting) return;
+        ems.resetPrompt = target;
         ems.resetError = '';
       };
       scope.cancelEmsSceneReset = function () {
         if (!ems.resetting) ems.resetPrompt = false;
       };
       scope.resetEmsScene = function () {
-        if (!ems.resetPrompt || !scope.canResetEmsScene() || ems.resetting || ems.concluding) return;
+        var target = ems.resetPrompt;
+        if (!target || ems.resetting || ems.concluding) return;
+        function stillOnTarget() {
+          var current = vehicleResetTarget();
+          return current && current.vehicleId === target.vehicleId && current.incidentId === target.incidentId;
+        }
+        if (!stillOnTarget()) { ems.resetPrompt = false; return; }
         var response = scope.response;
-        var id = response.incidentId;
         var request = {};
         ems.resetting = request;
         ems.resetError = '';
@@ -246,13 +261,14 @@
         }, 6000);
         saveSceneReplay(function (file) {
           if (ems.resetting !== request) return;
-          if (scope.response.incidentId !== id) {
+          if (!stillOnTarget()) {
             $timeout.cancel(deadline);
             ems.resetting = null;
+            ems.resetPrompt = false;
             return;
           }
           var key = recordCrash('Open', file || '');
-          emsCommand('resetScene', {incidentId: id, vehicleId: response.vehicleId}, function (result) {
+          emsCommand('resetScene', target.incidentId === null ? {vehicleId: target.vehicleId} : target, function (result) {
             if (staleInstance()) return;
             scope.$evalAsync(function () {
               if (ems.resetting !== request) return;
@@ -263,7 +279,8 @@
                 return;
               }
               if (key) saveCrashHistory(sceneRecords.map(function (record) {
-                return record.key === key ? Object.assign({}, record, {status: 'Reset', vehicleDisposition: 'reset',
+                return record.key === key && record.status !== 'Concluded' && record.status !== 'Reset'
+                  ? Object.assign({}, record, {status: 'Reset', vehicleDisposition: 'reset',
                   totalLoss: response.totalLoss === true}) : record;
               }));
               ems.activeRecordKey = null;
@@ -279,6 +296,7 @@
         ems.resetPrompt = false;
         ems.resetError = '';
       });
+      scope.$on('VehicleFocusChanged', function () { ems.resetPrompt = false; });
       scope.concludeEmsScene = function () {
         var response = scope.response;
         if (!response.atScene || response.closureBlock || response.scene && response.scene.tool || ems.concluding) return;

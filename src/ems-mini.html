@@ -1,5 +1,5 @@
   <section class="injury-ems-mini" ng-if="!fullscreen && !ems.historyOpen && !injuryReplayPlayback && !sceneCommand.mode &&
-        (damagePanelOpen !== false || dispatchDeskAvailable())" aria-label="Emergency response">
+        (damagePanelOpen !== false || dispatchDeskAvailable() || canResetEmsVehicle())" aria-label="Emergency response">
     <header>
       <strong>EMS response</strong>
       <span ng-class="{ 'is-on-scene': response.atScene && !response.settings.racingMode }">{{ response.settings.racingMode ? 'Disabled in racing mode' :
@@ -9,14 +9,14 @@
       <button type="button" class="injury-ems-button is-primary" ng-if="dispatchDeskAvailable()"
               ng-click="openDispatchDesk()">Dispatch Center <span aria-hidden="true">→</span></button>
       <button type="button" class="injury-ems-button is-primary" ng-if="response.active && response.atScene" ng-click="emsOpen()">Open treatment <span aria-hidden="true">→</span></button>
-      <button type="button" class="injury-ems-button injury-scene-reset" ng-if="canResetEmsScene() && !ems.resetPrompt"
-              ng-disabled="ems.resetting || ems.concluding" ng-click="offerEmsSceneReset()">Reset scene</button>
+      <button type="button" class="injury-ems-button injury-scene-reset" ng-if="canResetEmsVehicle() && !ems.resetPrompt"
+              ng-disabled="ems.resetting || ems.concluding" ng-click="offerEmsSceneReset()">{{ canResetEmsScene() ? 'Reset scene' : 'Reset vehicle' }}</button>
     </div>
     <div class="injury-scene-reset-prompt" ng-if="ems.resetPrompt">
-      <p>Clear the scene and repair your vehicle?</p>
+      <p>{{ ems.resetPrompt.incidentId !== null ? 'Clear the scene and repair your vehicle?' : 'Repair and reset your vehicle?' }}</p>
       <button type="button" class="injury-ems-button" ng-disabled="ems.resetting" ng-click="cancelEmsSceneReset()">Cancel</button>
       <button type="button" class="injury-ems-button injury-scene-reset" ng-disabled="ems.resetting"
-              ng-click="resetEmsScene()">{{ ems.resetting ? 'Resetting…' : 'Clear and reset' }}</button>
+              ng-click="resetEmsScene()">{{ ems.resetting ? 'Resetting…' : (ems.resetPrompt.incidentId !== null ? 'Clear and reset' : 'Reset vehicle') }}</button>
       <small ng-if="ems.resetError" role="status">{{ ems.resetError }}</small>
     </div>
     <div class="injury-ems-mini-actions" ng-if="damagePanelOpen !== false && !ems.resetPrompt">

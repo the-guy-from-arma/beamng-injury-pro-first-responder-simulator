@@ -1,5 +1,9 @@
 # Releases
 
+## 0.5.12 — 2026-12-12
+
+- Show **Reset vehicle** in the mini HUD outside an EMS incident and **Reset scene** during an active incident. Both actions confirm the reset of the current vehicle.
+
 ## 0.5.11 — 2026-12-12
 
 - Refresh the body diagrams and occupant monitor together when Full report changes to a different saved incident.

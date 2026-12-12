@@ -293,12 +293,17 @@ ems.noticeImpact(vehicleId)
 local resetScene = {incidentId = current().incidentId, vehicleId = vehicleId}
 local cleanedBeforeReset = cleaned
 assert(ems.resetScene({incidentId = resetScene.incidentId, vehicleId = vehicleId + 1}) ~= true)
+assert(ems.resetScene({vehicleId = vehicleId}) ~= true and not repaired)
 replayState = 'playback'
 assert(ems.resetScene(resetScene) ~= true and not repaired)
 replayState = 'inactive'
 assert(ems.resetScene(resetScene) == true and repaired and not current().active)
 assert(cleaned == cleanedBeforeReset + 1)
 assert(ems.resetScene(resetScene) ~= true and cleaned == cleanedBeforeReset + 1)
+repaired = false
+assert(ems.resetScene({vehicleId = vehicleId + 1}) ~= true and not repaired)
+assert(ems.resetScene({vehicleId = vehicleId}) == true and repaired and not current().active)
+assert(cleaned == cleanedBeforeReset + 1)
 ems.setSettings({racingMode = true})
 ems.dispatch()
 assert(not current().active)
