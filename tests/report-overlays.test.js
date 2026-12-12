@@ -22,9 +22,12 @@ function reportEntry({state = 'idle', current = null, saved = [], fatal = false,
   };
   const timeout = () => {};
   timeout.cancel = () => {};
-  vm.runInNewContext(fs.readFileSync(require.resolve('../src/report-access.js'), 'utf8'), {
+  const source = ['report-saved-monitor.js', 'report-access.js'].map(name =>
+    fs.readFileSync(require.resolve('../src/' + name), 'utf8')).join('\n');
+  vm.runInNewContext(source, {
     scope, lastFullReport: current, sceneRecords: saved, pendingTimeouts: [], pendingSettleTimeout: null,
     window: {BeamNGHistoryViewer: require('../src/history-viewer.js')},
+    injuryModules: {BeamNGClinicalVisuals: require('../src/clinical-visuals.js')},
     applyFullscreenDom: open => calls.push(['fullscreen', open]),
     enterReportState: () => { scope.hudState = 'report'; },
     flattenReportInjuries: () => [], landInjury() {}, paintReportFigures() {}, trackTimeout() {}, $timeout: timeout
@@ -35,7 +38,9 @@ function reportEntry({state = 'idle', current = null, saved = [], fatal = false,
 test('Full report opens the newest saved incident inside Full report, without opening Crash History', () => {
   const latest = {
     key: 'latest', vehicle: 'Grand Marshal',
-    occupants: [{key: 'driver', label: 'Driver'}, {key: 'rearRight', label: 'Rear right', vitals: {respiratory: 7, oxygen: 81}}],
+    occupants: [{key: 'driver', label: 'Driver'}, {key: 'rearRight', label: 'Rear right', restraint: 'Belted only',
+      vitals: {time: 20, respiratory: 7, oxygen: 81}, readings: [{time: 10, respiratory: 15, oxygen: 92}],
+      findings: [{title: 'Broken ribs', region: 'chest', ais: 3}]}],
     estimate: {shop: 3500, bills: [{label: 'Rear-right treatment', rows: [{label: 'Observation', billed: 300}]}]}
   };
   const saved = reportEntry({saved: [latest, {key: 'earlier'}]});
@@ -43,8 +48,18 @@ test('Full report opens the newest saved incident inside Full report, without op
   assert.deepEqual(saved.calls, [['fullscreen', true]]);
   assert.equal(saved.scope.savedFullReport.record, latest);
   assert.equal(saved.scope.savedFullReport.model.seat.key, 'driver');
-  saved.scope.selectSavedReportSeat(latest.occupants[1]);
+  const monitor = saved.scope.savedFullReport.monitor;
+  assert.equal(monitor.seat.key, 'driver');
+  assert.equal(monitor.current.pulse, null);
+  assert.equal(monitor.current.hasTrend, false);
+  saved.scope.selectSavedReportSeat('rearRight');
   assert.equal(saved.scope.savedFullReport.model.seat.vitals.respiratory, 7);
+  assert.equal(monitor.seat.key, 'rearRight');
+  assert.equal(monitor.seat.belted, true);
+  assert.equal(monitor.seat.injuries[0].aisSeverity, 3);
+  assert.equal(monitor.current.respiration, 7);
+  assert.equal(monitor.current.hasTrend, true);
+  assert.equal(monitor.current.plots.find(plot => plot.key === 'oxygen').count, 2);
   saved.scope.selectFullReportTab('medical');
   assert.equal(saved.scope.savedFullReport.model.pages[0].cards[0].title, 'Medical ledger');
   saved.scope.selectFullReportTab('repair');

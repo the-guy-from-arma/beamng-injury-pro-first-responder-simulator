@@ -33,7 +33,8 @@
             ? sceneRecords.find(function (item) { return item.key === response.recordKey; })
             : sceneRecords[0];
           if (record) {
-            scope.savedFullReport = {record: record, tab: 'occupants', seatKey: key, page: 0};
+            scope.savedFullReport = {record: record, tab: 'occupants', seatKey: key, page: 0,
+              monitor: buildSavedReportMonitor(record)};
             refreshSavedFullReport();
             setFullReportOpen(true);
             return;
@@ -51,6 +52,9 @@
         });
         var seat = report.model.seat;
         report.seatKey = seat.key || seat.label;
+        var monitor = report.monitor;
+        monitor.seat = monitor.seats.find(function (item) { return item.key === report.seatKey; }) || null;
+        monitor.current = monitor.seat ? monitor.bySeat[monitor.seat.key] : null;
         report.page = Math.min(report.model.pages.length - 1, Math.max(0, report.page));
       }
 
@@ -65,9 +69,10 @@
         refreshSavedFullReport();
       };
 
-      scope.selectSavedReportSeat = function (seat) {
+      scope.selectSavedReportSeat = function (key) {
         var report = scope.savedFullReport;
-        report.seatKey = seat.key || seat.label;
+        report.tab = 'occupants';
+        report.seatKey = key;
         report.page = 0;
         refreshSavedFullReport();
       };

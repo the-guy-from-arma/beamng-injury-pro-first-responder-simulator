@@ -706,14 +706,67 @@
 .injury-report-empty h2 { margin: 0; }
 .injury-report-empty p { margin: 8px 0 16px; color: #b5cbd8; }
 .injury-saved-report {
-  flex: 1;
-  min-height: 0;
-  width: min(1120px, 100%);
-  align-self: center;
-  overflow: auto;
-  padding: 10px 4px;
+  flex-shrink: 0;
   color: #edf5fb;
   font: 13px/1.45 system-ui, sans-serif;
+}
+.injury-saved-report summary { padding: 10px 0; cursor: pointer; }
+.cip-fullscreen .cip-body-row.injury-saved-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  gap: clamp(12px, 2vw, 30px);
+}
+.cip-fullscreen .cip-body-row.injury-saved-no-figures { grid-template-columns: minmax(0, 1fr); }
+.cip-fullscreen .injury-saved-layout > .cip-content-col {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  padding-right: 8px;
+}
+.injury-saved-figures { min-height: 0; overflow-y: auto; padding: 4px; }
+.injury-saved-figures .cip-occupant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.injury-saved-figures .cip-occupant-grid.injury-saved-single { grid-template-columns: minmax(0, 1fr); }
+.injury-saved-figures .injury-saved-figure {
+  width: 100%;
+  padding: 7px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.injury-saved-figures .injury-saved-figure:hover,
+.injury-saved-figures .injury-saved-figure[aria-pressed="true"] { background: #1b242d; border-color: #476475; }
+.injury-saved-figures .cip-pax-body-target { width: 48%; height: clamp(110px, 29vh, 290px); }
+.injury-saved-figures .injury-saved-figure:only-child .cip-pax-body-target { height: min(65vh, 580px); }
+.injury-monitor-recorded {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  padding: 10px;
+  min-width: 0;
+  color: #afc9d6;
+  background: #0d1920;
+  font-size: 11px;
+}
+.injury-monitor-recorded > div { display: grid; gap: 4px; }
+.injury-monitor-recorded svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+  overflow: visible;
+  border-bottom: 1px solid #2f4854;
+  background: repeating-linear-gradient(to bottom, transparent 0 10px, #213843 10px 11px);
+}
+.injury-monitor-recorded .recorded-pulse { color: #71e8ad; }
+.injury-monitor-recorded .recorded-oxygen { color: #63d5ee; }
+.injury-monitor-recorded .recorded-respiratory { color: #f6c774; }
+@media (max-width: 850px) {
+  .injury-saved-figures .cip-occupant-grid.cip-multi .injury-saved-figure { flex-direction: column; }
+  .injury-saved-figures .cip-pax-body-target { width: 100%; height: clamp(90px, 21vh, 170px); }
+  .injury-saved-figures .injury-saved-figure:only-child .cip-pax-body-target { height: min(44vh, 360px); }
 }
 .injury-saved-report-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .injury-saved-report-pages dl { margin: 7px 0 0; }

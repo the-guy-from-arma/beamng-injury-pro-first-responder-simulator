@@ -7,6 +7,10 @@
       function drawVitalSigns(now) {
         monitorFrame = null;
         if (staleInstance()) return;
+        if (scope.savedFullReport) {
+          monitorTime = null;
+          return;
+        }
         var state = scope.injuryVitals;
         var sceneMonitor = scope.ems && scope.ems.open && !scope.fullscreen;
         var model = sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;

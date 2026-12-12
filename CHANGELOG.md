@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.9 — 2026-12-12
+
+- Restore the full-screen body diagrams, occupant monitor, condition panel, and injury findings when Full report opens a saved crash. Select a body or a monitor card to switch occupants.
+- Show saved measurements and plot retained samples when two or more readings are available. Older records still open with the information they contain.
+
 ## 0.5.8 — 2026-12-12
 
 - Keep Full report in the report panel after a reset. It can display the latest saved incident with its occupant findings, recorded vitals, medical bills, insurance, repairs, reconstruction and replay. Crash History stays a separate entry point.

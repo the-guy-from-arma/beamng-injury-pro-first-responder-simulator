@@ -1,25 +1,10 @@
-  <main ng-if="fullscreen && savedFullReport" class="injury-saved-report" aria-label="Saved crash report">
-    <section ng-if="savedFullReport.tab === 'occupants'" class="injury-monitor" aria-label="Saved occupant findings">
-      <header class="injury-monitor-heading">
-        <div><h2>Occupants</h2><p>{{ savedFullReport.record.location || 'Location not recorded' }}</p></div>
-        <span class="injury-monitor-feed is-paused"><i></i>Recorded readings</span>
-      </header>
-      <nav class="injury-monitor-seats" aria-label="Select a recorded occupant">
-        <button type="button" ng-repeat="seat in savedFullReport.record.occupants track by $index"
-                ng-click="selectSavedReportSeat(seat)" ng-attr-aria-pressed="{{ savedFullReport.seatKey === (seat.key || seat.label) }}"
-                ng-class="{'is-selected': savedFullReport.seatKey === (seat.key || seat.label), 'monitor-dead': seat.dead}">
-          <span>{{ seat.label }}</span><b>{{ seat.dead ? 'Deceased' : (seat.status || seat.priority || 'Recorded occupant') }}</b>
-        </button>
-      </nav>
-      <div ng-if="savedFullReport.record.occupants.length" class="injury-analysis-overview">
-        <div><span>Pulse</span><b>{{ historyValue(savedFullReport.model.seat.vitals.pulse, 'bpm') }}</b></div>
-        <div><span>SpO₂</span><b>{{ historyValue(savedFullReport.model.seat.vitals.oxygen, '%') }}</b></div>
-        <div><span>Breathing</span><b>{{ historyValue(savedFullReport.model.seat.vitals.respiratory, 'breaths/min') }}</b></div>
-        <div><span>Blood pressure</span><b>{{ historyValue(savedFullReport.model.seat.vitals.systolic) }}/{{ historyValue(savedFullReport.model.seat.vitals.diastolic, 'mmHg') }}</b></div>
-      </div>
-    </section>
-
-    <section ng-if="savedFullReport.tab !== 'replay'" aria-label="Recorded report details">
+  <section ng-if="fullscreen && savedFullReport" class="injury-saved-report" aria-label="Saved report details">
+    <details ng-if="savedFullReport.tab === 'occupants'">
+      <summary>Recorded patient details</summary>
+      <div ng-include="'cipSavedReportPages.html'"></div>
+    </details>
+    <div ng-if="savedFullReport.tab !== 'occupants' && savedFullReport.tab !== 'replay'" ng-include="'cipSavedReportPages.html'"></div>
+    <script type="text/ng-template" id="cipSavedReportPages.html">
       <div class="injury-saved-report-pages">
         <article class="injury-analysis-card" ng-repeat="card in savedFullReport.model.pages[savedFullReport.page].cards track by $index">
           <div class="injury-analysis-card-head"><h3>{{ card.title }}</h3></div>
@@ -34,7 +19,7 @@
         <span aria-live="polite">{{ savedFullReport.page + 1 }} / {{ savedFullReport.model.pages.length }}</span>
         <button type="button" class="injury-ems-button" ng-click="stepSavedFullReport(1)" ng-disabled="savedFullReport.page + 1 >= savedFullReport.model.pages.length">Next</button>
       </nav>
-    </section>
+    </script>
 
     <section ng-if="savedFullReport.tab === 'replay'" class="injury-analysis-card" aria-label="Saved replay">
       <div class="injury-analysis-card-head"><h3>Replay</h3></div>
@@ -42,4 +27,4 @@
       <button type="button" class="injury-ems-button" ng-if="savedFullReport.record.replay"
               ng-click="runInjuryReplay('watch', savedFullReport.record.replay)">Watch saved replay</button>
     </section>
-  </main>
+  </section>

@@ -1,4 +1,4 @@
-    <div class="injury-analysis-overview" ng-if="fullscreen && injuryReport.tab === 'occupants'">
+    <div class="injury-analysis-overview" ng-if="fullscreen && !savedFullReport && injuryReport.tab === 'occupants'">
       <div><span>Occupants</span><b>{{ reportSeats.length }} aboard</b></div>
       <div><span>Injured or deceased</span><b>{{ injuryReport.injured }}</b></div>
       <div><span>Injury findings</span><b>{{ injuryReport.findingCount }}</b></div>
@@ -6,7 +6,7 @@
       <div><span>Impact speed change</span><b>{{ injuryReport.impactMph > 0 ? injuryReport.impactMph + ' mph' : '—' }}</b></div>
     </div>
     <section class="injury-loss-summary" aria-label="Vehicle disposition"
-             ng-if="fullscreen && injuryReport.tab === 'occupants' && injuryReport.estimate"
+             ng-if="fullscreen && !savedFullReport && injuryReport.tab === 'occupants' && injuryReport.estimate"
              ng-class="{'is-total': injuryReport.estimate.decision.status === 'total'}">
       <div>
         <h2>Collision assessment</h2>
@@ -17,4 +17,21 @@
         <p ng-if="injuryReport.estimate.decision.reason">{{ injuryReport.estimate.decision.reason }}</p>
       </div>
       <button type="button" ng-click="selectInjuryReportTab('insurance')">View insurance decision</button>
+    </section>
+    <div class="injury-analysis-overview" ng-if="fullscreen && savedFullReport.tab === 'occupants'">
+      <div><span>Occupants</span><b>{{ savedFullReport.monitor.seats.length || '—' }}</b></div>
+      <div><span>Location</span><b>{{ savedFullReport.record.location || '—' }}</b></div>
+      <div><span>Approach speed</span><b>{{ historyValue(savedFullReport.record.impacts.approach, 'mph') }}</b></div>
+      <div><span>Vehicle peak force</span><b>{{ historyValue(savedFullReport.record.impacts.peak, 'g') }}</b></div>
+      <div><span>Impact speed change</span><b>{{ historyValue(savedFullReport.record.impacts.deltaV, 'mph') }}</b></div>
+    </div>
+    <section class="injury-loss-summary" aria-label="Vehicle disposition"
+             ng-if="fullscreen && savedFullReport.tab === 'occupants' && savedFullReport.record.estimate.disposition"
+             ng-class="{'is-total': savedFullReport.record.estimate.dispositionStatus === 'total'}">
+      <div>
+        <h2>Collision assessment</h2>
+        <strong>{{ savedFullReport.record.estimate.disposition }}</strong>
+        <p ng-if="savedFullReport.record.estimate.reason">{{ savedFullReport.record.estimate.reason }}</p>
+      </div>
+      <button type="button" ng-click="selectFullReportTab('insurance')">View insurance decision</button>
     </section>

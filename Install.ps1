@@ -286,7 +286,10 @@ $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
 $reportAccess = [regex]::Match($js, '(?ms)^      scope.toggleFullscreen = function \(\) \{.*?(?=^      scope.dismissDeathScreen =)')
 if (!$reportAccess.Success) { throw 'Unsupported Injury Mod crash report controls.' }
-$js = Replace-Once $js $reportAccess.Value (Get-Asset 'report-access.js')
+$js = Replace-Once $js $reportAccess.Value ((Get-Asset 'report-saved-monitor.js') + "`n" + (Get-Asset 'report-access.js'))
+$js = Replace-Once $js '      function paintReportFigures() {' "      function paintReportFigures() {`n        paintSavedReportFigures();"
+$js = Replace-Once $js '      function bodyFigureSvgFor(ns) {' '      function bodyFigureSvgFor(ns, side) {'
+$js = Replace-Once $js "if (seatSideForNs(ns) === 'left')" "if ((side || seatSideForNs(ns)) === 'left')"
 $legacyReportOpen = [regex]::Match($js, '(?ms)^      scope.openReport = function \(\) \{.*?^      \};\r?\n')
 if (!$legacyReportOpen.Success) { throw 'Unsupported Injury Mod crash report entry point.' }
 $js = Replace-Once $js $legacyReportOpen.Value ''
@@ -555,7 +558,7 @@ $anchor = '  <div class="cip-body-row">'
 $emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
     (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') +
-    (Get-Asset 'report-toolbar.html') + (Get-Asset 'report-saved.html') + $anchor)
+    (Get-Asset 'report-toolbar.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html'))
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -565,9 +568,9 @@ $reportPanelPattern = '(?m)^    <div class="cip-report-panel" ng-if="([^"]+)">'
 if ([regex]::Matches($html, $reportPanelPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod report layout.'
 }
-$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-vitals.html') +
-    (Get-Asset 'report-finances.html') + (Get-Asset 'report-reconstruction.html') +
-    $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-full').Replace('__REPLAY_SHOW__', 'fullscreen &amp;&amp; injuryReport.tab === &quot;replay&quot;')
+$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-vitals.html') + (Get-Asset 'report-saved.html') +
+    '    <div ng-if="!savedFullReport">' + "`n" + (Get-Asset 'report-finances.html') + (Get-Asset 'report-reconstruction.html') +
+    $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-full').Replace('__REPLAY_SHOW__', 'fullscreen &amp;&amp; injuryReport.tab === &quot;replay&quot;') + "`n    </div>`n"
 $html = [regex]::Replace($html, $reportPanelPattern,
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -578,7 +581,9 @@ foreach ($seatKey in @('driver', 'frontRight', 'rearLeft', 'rearRight')) {
     $vital = "injuryVitals.bySeat.$seatKey"
     $html = Replace-Once $html "{{ $label }}" "{{ ($vital.dead ? $label : $vital.summary) || $label }}"
 }
-$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-show="!fullscreen || injuryHasCurrentReport()">'
+$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-class="{''injury-saved-layout'': savedFullReport, ''injury-saved-no-figures'': savedFullReport && !savedFullReport.monitor.seats.length}" ng-show="!fullscreen || injuryHasCurrentReport() || savedFullReport">'
+$html = Replace-Once $html 'ng-if="hudState !== ''idle'' && !compactBodiesOnly()" ng-style="contentColStyle()"' 'ng-if="savedFullReport || (hudState !== ''idle'' && !compactBodiesOnly())" ng-style="savedFullReport ? {} : contentColStyle()"'
+$html = Replace-Once $html '<div class="cip-figure-col" ng-class=' '<div class="cip-figure-col" ng-show="!savedFullReport" ng-class='
 $html = Replace-Once $html 'realisticMode && unconsciousFadeVisible && !viewingReportPostMortem' 'realisticMode && unconsciousFadeVisible && !fullscreen'
 $html = Replace-Once $html '{{ occupantStateText }}' '{{ (injuryVitals.bySeat.driver.dead ? occupantStateText : injuryVitals.bySeat.driver.summary) || occupantStateText }}'
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
