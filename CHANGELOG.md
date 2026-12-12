@@ -1,5 +1,10 @@
 # Releases
 
+## 0.4.3 — 2026-12-11
+
+- Keep the mini HUD in the stable overlay container instead of returning it to the app slot BeamNG replaces during UI remounts. Verify the HUD remains connected through repeated clean reloads.
+
+
 ## 0.4.2 — 2026-12-11
 
 - Guard redundant UI mount callbacks before they can destroy the active HUD; remove only a replaced HUD root instead of emptying the app container.

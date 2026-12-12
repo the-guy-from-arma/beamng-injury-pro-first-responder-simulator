@@ -538,6 +538,8 @@ $moduleCode = foreach ($file in $modules.Keys) {
     $browserModule = Replace-Once (Get-Asset $file) "if (typeof module !== 'undefined' && module.exports) module.exports = api;" ''
     Replace-Once $browserModule "else root.$api = api;" "injuryModules.$api = api;"
 }
+$js = $js.Replace('appRootPlaceholder.parentNode.insertBefore(appRootEl, appRootPlaceholder);', 'portalRoot.appendChild(appRootEl);')
+$js = $js.Replace('      (function i18nAttach(tries) {', "      portalRoot.appendChild(appRootEl);`n      (function i18nAttach(tries) {")
 $js = $js.Replace('    link: function (scope, element) {', @'
     link: function (scope, element) {
       if (!element[0].querySelector('.cip-app')) { scope.$destroy(); return; }
