@@ -104,6 +104,20 @@ test('opening Full report dismisses the archive and can show a specifically sele
   assert.equal(scope.savedFullReport.record, latest);
 });
 
+test('the monitor switches to the matching incident when a report changes without closing', () => {
+  const first = { occupants: [{ key: 'driver', label: 'Driver', dead: true, vitals: { pulse: 0 } }] };
+  const second = { occupants: [{ key: 'driver', label: 'Driver', vitals: { pulse: 110 } }] };
+  const {scope} = reportEntry();
+  scope.openSavedFullReport(first);
+  const [oldMonitor] = scope.reportMonitorViews();
+  assert.equal(oldMonitor.current.pulse, 0);
+  scope.openSavedFullReport(second);
+  const [newMonitor] = scope.reportMonitorViews();
+  assert.notEqual(newMonitor, oldMonitor);
+  assert.equal(newMonitor.current.pulse, 110);
+  assert.equal(newMonitor.seat, scope.savedFullReport.monitor.seats[0]);
+});
+
 test('Full report opens during intake or unconsciousness and closes independently of the gameplay state', () => {
   const {scope, calls} = reportEntry({state: 'notifying', current: {}, unconscious: true, saved: [{key: 'earlier'}]});
   scope.openReport('rearRight');

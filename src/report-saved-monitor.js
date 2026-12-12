@@ -57,7 +57,7 @@
         if (!root || !report) return;
         report.monitor.seats.forEach(function (seat) {
           var container = root.querySelector('[data-saved-report-figure="' + seat.figureIndex + '"]');
-          if (!container || container.firstElementChild) return;
+          if (!container || container.savedReportSeat === seat) return;
           var namespace = 'savedCrash' + seat.figureIndex;
           var def = seatDef(seat.key);
           container.innerHTML = bodyFigureSvgFor(namespace, def && def.side);
@@ -66,5 +66,6 @@
           container.querySelector('#' + prefix + 'FigureHarness').style.display = seat.harness ? '' : 'none';
           container.querySelector('#' + prefix + 'FigureHelmet').style.display = seat.helmet ? '' : 'none';
           paintFigureSeverities(container, namespace, computeBodyFigureSeverities(seat.injuries, 0, 0));
+          container.savedReportSeat = seat;
         });
       }

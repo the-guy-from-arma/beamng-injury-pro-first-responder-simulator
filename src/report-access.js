@@ -1,10 +1,18 @@
       scope.savedFullReport = null;
       scope.injuryHasCurrentReport = function () { return !!lastFullReport && !scope.savedFullReport; };
+      scope.reportMonitorViews = function () {
+        var saved = scope.savedFullReport;
+        if (!scope.fullscreen || (saved ? saved.tab : scope.injuryReport.tab) !== 'occupants') return [];
+        return [saved ? saved.monitor : scope.injuryVitals];
+      };
 
       function setFullReportOpen(open) {
         if (open) scope.closeCrashHistory();
         else scope.savedFullReport = null;
-        if (scope.fullscreen === open) return;
+        if (scope.fullscreen === open) {
+          if (open) trackTimeout($timeout(paintReportFigures, 0));
+          return;
+        }
         scope.fullscreen = open;
         applyFullscreenDom(open);
         trackTimeout($timeout(paintReportFigures, 0));

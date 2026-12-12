@@ -1,5 +1,9 @@
 # Releases
 
+## 0.5.11 — 2026-12-12
+
+- Refresh the body diagrams and occupant monitor together when Full report changes to a different saved incident.
+
 ## 0.5.10 — 2026-12-12
 
 - Keep Full report and Crash History on separate screens. Full report clears any open history overlay and always keeps the body diagrams and monitor visible when occupant records are available.
