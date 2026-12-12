@@ -1,5 +1,16 @@
 # Releases
 
+## 0.4.0 — 2026-12-11
+
+- Replace the default guided treatment screen with a direct patient workbench: supine body map, selectable contact sites, illustrated equipment, placement feedback, application control and continuous monitor access. Retain shared Dark/Light themes, separate scene radio, patient records and crew ownership.
+- Examine head, chest and arms, then apply dressings, tourniquets, collars, IVs, oxygen, ventilation and splints at the chosen site. Finite supplies, incorrect placement, fit and loss of contact affect success. Recheck equipment and remove wrong-site tourniquets.
+- Add fentanyl and naloxone with game dose levels, selectable routes, delayed onset, cumulative exposure, body-mass/age sensitivity, analgesia, respiratory depression, hypotension, reversal and rebound. No real-world dosing instructions are provided.
+- Continue deterioration during interaction and transport. Medication-related arrest can progress to persistent death; assisted ventilation supports breathing without repairing underlying injury. Destination and patient condition affect transport duration.
+- Save medication administrations in Crash History and keep previous records readable. Preserve ThunderLink/BlueLine voice assets and autonomous supporting medics.
+- Fix compact HUD overflow and stale app instances during BeamNG UI remounts; retain the responder stylesheet independently of the removed instance.
+- Validation: 85 JavaScript tests and four Lua regression suites, including incorrect sites, supplies, stale interaction, replay guards, AI ownership, medication effects, transport and persistent death. Game physiology, kinetics and application controls are simplified, accelerated gameplay models; this is not a validated medical-training simulator.
+
+
 ## 0.3.2 — 2026-12-11
 
 - Simplify the medic board around one contextual next action, a plain-language care view and explicit active-treatment instructions. Alternative treatments open on demand and reset when changing patients.

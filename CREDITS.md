@@ -12,3 +12,5 @@
 - ACE3 and KAT informed the separate assessment and injury-specific treatment actions. FüSim Digital informed the simulated incident timeline and transport handoff. [ACE3 Medical](https://github.com/acemod/ACE3/blob/master/docs/wiki/feature/medical-system.md), [KAT Advanced Medical](https://github.com/KAT-Advanced-Medical/KAM), [FüSim Digital](https://github.com/hpi-sam/fuesim-digital)
 
 The companion uses original JavaScript Canvas drawing code. The reference projects' shaders and artwork are external resources.
+
+- Medication risk references: [FDA fentanyl injection labeling](https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/019101s074lbl.pdf) and [DailyMed naloxone labeling](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=e6467385-6990-498c-8a0e-f4a40ef33cb7). These inform qualitative game effects, not clinical doses or treatment protocols.

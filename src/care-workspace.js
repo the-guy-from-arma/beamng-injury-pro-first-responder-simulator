@@ -3,6 +3,7 @@
   function list(value){return Array.isArray(value)?value:[];}
   var tabs=[{key:'patient',label:'Care'},{key:'chart',label:'Patient record'},{key:'team',label:'Crew reports'},{key:'radio',label:'Scene radio'}];
   function progress(task,clock){
+    if(task&&task.field)return Math.round(Math.max(0,Math.min(1,task.field.elapsed/task.field.duration))*100);
     if(!task||!(task.endsAt>task.startedAt))return 0;
     var elapsed=task.awaitingChoice&&task.steps&&task.steps[task.step-1]?task.steps[task.step-1].at:clock-task.startedAt;
     if(task.contact)return Math.round(Math.max(0,Math.min(1,task.contact.elapsed/task.contact.duration))*100);

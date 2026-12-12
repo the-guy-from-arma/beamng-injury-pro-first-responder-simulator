@@ -2,7 +2,7 @@
 
 # Injury Pro & First Responder Simulator
 
-Current release: **v0.3.2**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
+Current release: **v0.4.0**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
 
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 
@@ -14,7 +14,7 @@ A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash int
 | --- | --- |
 | **Occupants and cockpit effects** | Select a seat, add or remove passengers, and drag independent age and weight sliders. Set restraints and see seated adult passengers on supported vehicles. Check occupant conditions from the mini menu. Control cockpit blackout, corner splatter, tinnitus, and fatality effects. |
 | **Dispatch Center and Game Master** | Page police, medic, and fire crews. Work overhead with keyboard and mouse or an Xbox controller. Place, move, rotate, and duplicate traffic cones, flares, barriers, and signs. Clear nearby traffic and stabilize a vehicle for simulated or physical door extrication, depending on vehicle support. |
-| **Live patient care** | Assess occupants, connect the monitor, cycle the blood-pressure cuff, and record vitals. Treat bleeding and breathing problems or stabilize limb injuries. Run timed CPR and assign assisted ventilation when a patient arrests. Track whether circulation returns, record field notes, and hand off to a receiving hospital. |
+| **Hands-on patient care** | Examine body sites and apply equipment directly to the supine patient. Placement, contact, supplies, medication route and repeat doses affect the outcome. Fentanyl and naloxone have delayed, interacting effects; breathing, pressure and deterioration continue during care. Connect the monitor, control external bleeding, support ventilation and stabilize injuries. Run timed CPR and assign assisted ventilation when a patient arrests. Track whether circulation returns, record field notes, and hand off to a receiving hospital. |
 | **Police, coroner, and recovery** | Read automated scene reports and recorder-based police narratives tied to generated driver identities. Document deaths as Medic 1 and dispatch a coroner team for automated examination and custody transfer. Request a flatbed for a total loss and conclude the scene to recover the player vehicle. |
 | **Crash reconstruction and replay** | Step through impact pulses, direction, speed change, and measured deformation. Inspect the vehicle’s JBeam structure and review supported captures in BeamNG’s native replay player with camera, seek, speed, and frame controls. |
 | **Crash History and costs** | Reopen local incident records with vehicle and occupant details, treatment charts, coroner cases, and replay links. Compare simulated medical, collision, labor, insurance, and total-loss estimates. |

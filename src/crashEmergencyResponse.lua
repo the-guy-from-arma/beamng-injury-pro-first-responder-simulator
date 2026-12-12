@@ -1,4 +1,4 @@
-local M = {version = 37, release = '0.2.0', dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 38, release = '0.4.0', dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -309,6 +309,7 @@ local function emit()
     state.log = incident.log
     state.task = incident.task
     state.aiTasks = incident.aiTasks
+    state.fieldKit = incident.fieldKit or extensions.crashMedicalInterventions.newFieldKit()
     state.vehicleDisposition = vehicleDisposition()
     state.totalLoss = incident.totalLoss == true
     state.coronerTask = incident.coronerTask
@@ -395,6 +396,8 @@ local function updateRecords(seats)
       incident.patients[data.key] = record
       record.neckRisk = data.neckRisk == true
       record.age = tonumber(data.age)
+      record.massKg = tonumber(data.massKg)
+      if record.fieldCare.medicalDeath then data.dead=true;data.deathCause=record.fieldCare.medicalCause end
       record.injured = data.injured == true
       record.unconscious = data.unconscious == true
       record.distress = data.distress == true
@@ -601,6 +604,44 @@ local function beginCare(patient, id, provider, interactive, automated)
   end
 end
 
+function M.startFieldTreatment(value)
+ local data=object(value)
+ if inReplay() or not onScene() or data.incidentId~=incident.id or playerId()~=incident.vehicleId then return 'Wait for Medic 1 at this scene.' end
+ if incident.task then return 'Finish or stop the current hands-on treatment first.' end
+ if not incident.units.ems or incident.units.ems.status~='on_scene' then return 'Medic 1 has not arrived.' end
+ local p=incident.patients[data.key]
+ if not p or p.completed.confirm then return 'This patient is unavailable.' end
+ for _,job in pairs(incident.aiTasks) do if job.key==p.key then return job.medicName..' has this patient.' end end
+ incident.fieldKit=incident.fieldKit or extensions.crashMedicalInterventions.newFieldKit()
+ incident.fieldToken=(incident.fieldToken or 100000)+1
+ local task,err=extensions.crashMedicalInterventions.fieldBegin(p,data,incident.fieldKit,clock,incident.fieldToken)
+ if not task then return err end
+ task.incidentStartedAt=incident.startedAt
+ incident.task=task
+ local bodySite=data.site:gsub('(%l)(%u)','%1 %2'):lower()
+ say('Medic 1',task.label..' for the '..p.label:lower()..', '..bodySite..'.',data.tool=='dressing' and 'treating' or nil,data.tool=='exam' and not p.exam and 'scene_assess_started' or nil,task)
+ emit();return true
+end
+function M.fieldTransport(value)
+ local data=object(value)
+ if data.destination~='trauma' and data.destination~='emergency' then return 'Choose a receiving facility.' end
+ local result=M.startAction({incidentId=data.incidentId,key=data.key,action='transport',interactive=false})
+ if result~=true then return result end
+ local p=incident.patients[data.key];local task=incident.task
+ task.choice={id=data.destination,label=data.destination=='trauma' and 'Trauma center' or 'Local emergency department'}
+ task.destination=task.choice.label;task.transport=true
+ local delay=data.destination=='trauma' and 32 or (p.internal or p.priority=='Immediate') and 50 or 18
+ task.endsAt=clock+delay
+ say('Dispatch','Transport to '..task.destination..'. Scenario transfer time '..delay..' seconds; patient monitoring continues.')
+ emit();return true
+end
+
+function M.fieldContact(value)
+ local data=object(value);local task=incident and incident.task
+ if inReplay() or not task or not task.field or data.incidentId~=incident.id or data.token~=task.token or playerId()~=incident.vehicleId then return false end
+ return extensions.crashMedicalInterventions.fieldContact(task,data,clock)
+end
+
 function M.startAction(value)
   local data = object(value)
   if inReplay() or not onScene() or data.incidentId ~= incident.id or playerId() ~= incident.vehicleId then
@@ -620,7 +661,7 @@ function M.startAction(value)
   if id == 'bleeding' and not patient.external then return 'There is no controllable external bleeding.' end
   if id == 'breathing' and not patient.distress and not patient.arrest then return 'The assessment shows no breathing distress.' end
   if id == 'limb' and not patient.limb then return 'The assessment shows no qualifying limb injury.' end
-  if id == 'transport' and not patient.injured then return 'No hospital handoff is indicated by this assessment.' end
+  if id == 'transport' and not patient.injured and not patient.fieldCare.medications then return 'No hospital handoff is indicated by this assessment.' end
   if id == 'transport' and patient.arrest and not patient.lastResuscitation then return 'Attempt resuscitation before the handoff.' end
   local breathingUpgrade = id == 'breathing' and not patient.fieldCare.ventilation and (patient.failingBreathing or patient.arrest)
   if id == 'recheck' then patient.completed.recheck = nil end
@@ -814,6 +855,15 @@ local function automatedChoice(task, patient)
 end
 
 local function advanceTask(task, dtSim)
+  if task.field then
+    local patient=incident.patients[task.key]
+    if extensions.crashMedicalInterventions.fieldAdvance(task,patient,dtSim,clock) then
+      clearCareTask(task)
+      extensions.crashPatientCare.append(patient,clock-incident.startedAt,task.label,('Site %s; application quality %d%%. %s'):format(task.field.site,math.floor(task.quality*100+.5),task.result),task.before,patient.vitals,'Medic 1')
+      say('Medic 1',task.result..' · '..patient.label,nil,task.field.tool=='exam' and patient.assessed and 'scene_assess_complete' or nil,task)
+    end
+    return
+  end
   if task.awaitingChoice then return end
   if task.contact then
     local contact = task.contact
@@ -1008,6 +1058,8 @@ function M.onUpdate(dtReal, dtSim)
   for _, patient in pairs(incident.patients) do
     if patient.state ~= 'handed_off' then
       extensions.crashMedicalInterventions.tick(patient, dtSim, extensions.crashPatientCare.append, elapsed)
+      extensions.crashMedicalInterventions.fieldTick(patient,dtSim,extensions.crashPatientCare.append,elapsed,clock,
+        incident.task and incident.task.key==patient.key and incident.task.cpr~=nil)
       extensions.crashPatientCare.samplePressure(patient, elapsed)
     end
   end

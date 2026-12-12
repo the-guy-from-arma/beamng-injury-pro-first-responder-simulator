@@ -41,6 +41,8 @@
         var seats = scope.reportSeats || [];
         var bySeat = {};
         seats.forEach(function (seat) {
+          if(seat.fieldCare && seat.fieldCare.medicalDeath){seat.dead=true;seat.deathCause=seat.fieldCare.medicalCause;seat.stateText='Deceased';}
+
           bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], seat.patientElapsedS);
         });
         state.bySeat = bySeat;

@@ -518,3 +518,43 @@ ems.updatePatients({vehicleId = vehicleId, patients = {critical, passengerA, pas
 ems.onUpdate(1, 1)
 assert(current().vehicleDisposition == 'impound' and current().totalLoss and current().units.tow.disposition == 'impound')
 print('Individual unit calls, delayed mutual aid, separate AI patient assignments, replay pause, and impound priority passed.')
+-- Direct patient actions use the same authoritative incident, ownership and replay guards.
+ems.resetForVehicle(vehicleId)
+local fieldPatient={key='driver',age=40,massKg=75,injured=true,maxSeverity=3,external=true,bleedingLimb=true,
+ bleedingTarget='Open right thigh wound',internal=true,critical=true,vitals={pulse=110,oxygen=91,systolic=85},bloodShare=.8}
+ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient,passengerA}});incident=current().incidentId
+assert(ems.dispatch({incidentId=incident,units={'ems','ems2'}}));ems.onUpdate(12,12);ems.requestState()
+assert(current().atScene)
+assert(ems.startFieldTreatment({incidentId=-1,key='driver',tool='exam',site='head'})~=true)
+assert(ems.startFieldTreatment({incidentId=incident,key='frontRight',tool='exam',site='head'})~=true,'AI ownership is enforced by the backend')
+local function fieldUse(tool,site)
+ assert(ems.startFieldTreatment({incidentId=incident,key='driver',tool=tool,site=site})==true)
+ local token=current().task.token
+ assert(ems.fieldContact({incidentId=incident,token=token+1,site=site,control=.65,held=true})==false)
+ for i=1,100 do
+  ems.fieldContact({incidentId=incident,token=token,site=site,control=.65,held=true})
+  ems.onUpdate(.1,.1);ems.requestState()
+  if not current().task then return end
+ end
+ error('Hands-on action did not complete')
+end
+fieldUse('exam','head');assert(not current().patients.driver.assessed)
+fieldUse('exam','chest');fieldUse('exam','rightArm');assert(current().patients.driver.assessed)
+fieldUse('iv','rightArm');assert(current().patients.driver.fieldCare.iv.patent and current().fieldKit.iv==5)
+assert(ems.startFieldTreatment({incidentId=incident,key='driver',tool='fentanyl',site='rightArm',dose=3,route='iv'})==true)
+local fieldToken=current().task.token
+replayState='playback';assert(ems.fieldContact({incidentId=incident,token=fieldToken,site='rightArm',control=.65,held=true})==false);replayState='inactive'
+assert(ems.cancelCare({incidentId=incident,token=fieldToken})==true)
+assert(current().fieldKit.fentanyl==5 and not current().patients.driver.fieldCare.medications,'Cancelled preparation uses stock but delivers no drug')
+assert(ems.fieldTransport({incidentId=incident,key='driver',destination='emergency'})==true)
+assert(math.abs(current().task.endsAt-current().clock-50)<.001 and not current().task.awaitingChoice)
+assert(ems.cancelCare({incidentId=incident,token=current().task.token})==true)
+assert(ems.fieldTransport({incidentId=incident,key='driver',destination='trauma'})==true)
+assert(math.abs(current().task.endsAt-current().clock-32)<.001)
+ems.onUpdate(33,33);ems.requestState();assert(current().patients.driver.state=='handed_off')
+ems.resetForVehicle(vehicleId);ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient}});incident=current().incidentId
+assert(ems.dispatch({incidentId=incident,units={'ems'}}));ems.onUpdate(12,12);ems.requestState()
+current().patients.driver.fieldCare.medicalDeath=true;current().patients.driver.fieldCare.medicalCause='Clinical arrest during care'
+ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient}});ems.requestState();assert(current().patients.driver.dead)
+fieldPatient.dead=false;ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient}});ems.requestState();assert(current().patients.driver.dead,'Fresh telemetry cannot revive a clinical death')
+print('PASS authoritative hands-on interaction, AI ownership, stale tokens, replay, supplies, route-dependent transport and clinical-death persistence.')

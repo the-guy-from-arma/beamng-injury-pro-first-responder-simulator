@@ -105,7 +105,7 @@
           else {
             var target = padFocus;
             window.requestAnimationFrame(function () {
-              if ((command.mode || fatalityControlsActive()) && !command.gameMenu && !target.disabled && target.getClientRects().length) target.click();
+              if ((command.mode || ems.open || ems.historyOpen || fatalityControlsActive()) && !command.gameMenu && !target.disabled && target.getClientRects().length) target.click();
             });
           }
           return;
@@ -146,6 +146,7 @@
       }
 
       function padButton(action) {
+        if(ems.open && typeof scope.fieldCycleSite==='function' && (action==='rotateLeft'||action==='rotateRight')){scope.fieldCycleSite(action==='rotateLeft'?-1:1);return;}
         if (action === 'previous') navigatePad(-1);
         else if (action === 'next') navigatePad(1);
         else if (action === 'activate') navigatePad(0);
@@ -187,7 +188,7 @@
           }
           return;
         }
-        if (staleInstance() || (!command.mode && !fatalityControlsActive()) || command.gameMenu || !data ||
+        if (staleInstance() || (!command.mode && !ems.open && !ems.historyOpen && !fatalityControlsActive()) || command.gameMenu || !data ||
             !/^xinput\d*$/i.test(data.devName) || typeof data.value !== 'number') return;
         var action = padControlMap[data.control];
         if (!action) return;
@@ -205,6 +206,11 @@
           if (value && padFrame == null && padInWorld()) padFrame = window.requestAnimationFrame(padCameraFrame);
           if (!command.padActive && value) scope.$applyAsync(function () { command.padActive = true; padPoint(); });
           return;
+        }
+        if(action==='activate' && ems.open && padFocus && padFocus.hasAttribute('data-field-hold') && typeof scope.fieldBegin==='function') {
+          if((data.value>=.5)===!!padButtons[action])return;
+          scope.$applyAsync(function(){if(data.value>=.5)scope.fieldBegin(ems.field.site,{type:'gamepad'});else scope.fieldRelease();});
+          padButtons[action]=data.value>=.5;return;
         }
         if (data.value < .5) { padButtons[action] = false; return; }
         if (padButtons[action]) return;
@@ -235,7 +241,7 @@
         if (mode && command.padActive) window.requestAnimationFrame(padPoint);
       });
       var controllerCapture = false;
-      scope.$watch(function () { return !!command.mode || fatalityControlsActive(); }, function (active) {
+      scope.$watch(function () { return !!command.mode || ems.open || ems.historyOpen || fatalityControlsActive(); }, function (active) {
         if (staleInstance() || active === controllerCapture) return;
         controllerCapture = active;
         emsCommand('setGameMasterControls', active);

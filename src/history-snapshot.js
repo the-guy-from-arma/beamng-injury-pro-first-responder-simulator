@@ -66,8 +66,8 @@
   function patientSnapshot(seat, profile, vital, response) {
     var care = seat.careTime || {};
     return {
-      key: seat.key, label: seat.label, status: seat.dead ? 'Deceased' : (vital.arrest ? 'Cardiac arrest' : (seat.stateText || seat.status || 'Unclassified')),
-      dead: !!seat.dead, age: numeric(profile.age), mass: numeric(profile.massKg), restraint: seat.restraintLabel,
+      key: seat.key, label: seat.label, status: (seat.dead||response.dead||response.fieldCare&&response.fieldCare.medicalDeath) ? 'Deceased' : (vital.arrest ? 'Cardiac arrest' : (seat.stateText || seat.status || 'Unclassified')),
+      dead: !!(seat.dead||response.dead||response.fieldCare&&response.fieldCare.medicalDeath), age: numeric(profile.age), mass: numeric(profile.massKg), restraint: seat.restraintLabel,
       helmet: !!seat.helmet, survival: numeric(seat.survivalPercent), iss: numeric(seat.iss),
       force: numeric(seat.peakG), permanent: !!seat.permanent, recoveryHours: numeric(care.hours),
       hospitalDays: numeric(care.hospitalDays), cause: seat.deathCause, priority: response.priority,

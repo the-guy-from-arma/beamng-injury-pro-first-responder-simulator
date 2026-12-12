@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.3.2';
+      ems.uiVersion = '0.4.0';
       ems.theme = 'dark';
       try { ems.theme = localStorage.getItem('cipClinicalTheme') === 'light' ? 'light' : 'dark'; } catch (e) {}
       scope.setEmsTheme = function (theme) {
@@ -66,6 +66,80 @@
       scope.$on('$destroy',function(){window.removeEventListener('resize',resizeCare);});
       var emsOptionsKey = 'cipResponseSettings';
       var emsConfigured = false;
+      var emptyFieldPatient={};
+      ems.field={enabled:true,tool:'exam',site:'head',control:.65,dose:2,route:'iv',category:'equipment',page:0,destination:'trauma'};
+      var fieldTools=[
+        ['exam','Examine','assess'],['monitor','Monitor','monitor'],['dressing','Dressing','bleeding'],['tourniquet','Tourniquet','tourniquet'],
+        ['oxygen','Oxygen','breathing'],['ventilation','Bag ventilation','breathing'],['collar','Neck collar','collar'],['iv','IV access','iv'],
+        ['splint','Splint','limb'],['recheck','Inspect equipment','recheck'],['cpr','CPR','cpr'],['fentanyl','Fentanyl','fentanyl'],['naloxone','Naloxone','naloxone']
+      ].map(function(a){return {id:a[0],label:a[1],icon:clinicalVisuals.kitPaths[a[2]],category:/fentanyl|naloxone/.test(a[0])?'medication':'equipment'};});
+      scope.fieldTools=function(){var f=ems.field;return fieldTools.filter(function(t){return t.category===f.category;}).slice(f.page*6,f.page*6+6);};
+      scope.fieldTool=function(){return fieldTools.find(function(t){return t.id===ems.field.tool;})||fieldTools[0];};
+      scope.fieldStock=function(id){var key={dressing:'dressings',tourniquet:'tourniquets',collar:'collars',iv:'iv',splint:'splints',fentanyl:'fentanyl',naloxone:'naloxone'}[id];return key?(scope.response.fieldKit||{dressings:8,tourniquets:4,collars:4,iv:6,splints:4,fentanyl:6,naloxone:4})[key]:'∞';};
+      scope.fieldSelectTool=function(tool){if(scope.response.task&&scope.response.task.field&&scope.response.task.field.tool!==tool.id){ems.error='Stop the active tool before changing equipment.';return;}scope.fieldRelease();ems.field.tool=tool.id;ems.field.route=tool.id==='naloxone'?'in':'iv';};
+      scope.fieldCategory=function(category){if(scope.response.task)return;ems.field.category=category;ems.field.page=0;scope.fieldSelectTool(fieldTools.find(function(t){return t.category===category;}));};
+      scope.fieldPage=function(n){var f=ems.field;f.page=Math.max(0,Math.min(f.category==='medication'?0:1,f.page+n));};
+      scope.fieldSites=function(){
+        var patient=ems.care.patient||emptyFieldPatient,f=ems.field;if(f.sitePatient===patient&&f.siteFindings===patient.findings&&f.siteAssessed===patient.assessed)return f.sites;var zones=clinicalVisuals.body(patient),out=[];
+        zones.forEach(function(z){
+          if(z.key==='arms'||z.key==='legs'){
+            var split=z.path.indexOf('M',1),parts=[z.path.slice(0,split),z.path.slice(split)];
+            ['right','left'].forEach(function(side,i){var key=side+(z.key==='arms'?'Arm':'Leg');
+              var injuries=z.findings.filter(function(f){return new RegExp(side,'i').test(f.title||'');});
+              out.push({key:key,label:side+' '+(z.key==='arms'?'arm':'leg'),path:parts[i],count:injuries.length,
+                x:z.key==='arms'?(i?180:80):(i?152:108),y:z.key==='arms'?140:310});});
+          }else out.push({key:z.key,label:z.label,path:z.path,count:z.count,x:130,y:{head:27,neck:53,chest:102,abdomen:168,pelvis:215}[z.key]});
+        });f.sitePatient=patient;f.siteFindings=patient.findings;f.siteAssessed=patient.assessed;f.sites=out;return out;
+      };
+      scope.fieldControlLabel=function(){return ({iv:'Needle control',collar:'Collar fit',tourniquet:'Tension',dressing:'Pressure',oxygen:'Mask seal',ventilation:'Bag control',splint:'Support fit'})[ems.field.tool]||'Administration control';};
+      scope.fieldSiteLabel=function(){return (scope.fieldSites().find(function(z){return z.key===ems.field.site;})||{}).label||'Select a site';};
+      scope.fieldCycleSite=function(n){var sites=scope.fieldSites(),i=sites.findIndex(function(z){return z.key===ems.field.site;});ems.field.site=sites[(i+n+sites.length)%sites.length].key;};
+      scope.fieldAdjustControl=function(n){ems.field.control=Math.max(0,Math.min(1,ems.field.control+n));};
+      scope.fieldInjuries=function(){var p=ems.care.patient||emptyFieldPatient;var family=/Arm$/.test(ems.field.site)?'arms':/Leg$/.test(ems.field.site)?'legs':ems.field.site;
+        return (p.assessed&&Array.isArray(p.findings)?p.findings:[]).filter(function(f){var side=/^left/.test(ems.field.site)?'left':/^right/.test(ems.field.site)?'right':null;var title=String(f.title||'').toLowerCase();return clinicalVisuals.family(f)===family && (!side || !/left|right/.test(title) || title.indexOf(side)>=0);}).slice(0,1);};
+      scope.fieldHint=function(){var f=ems.field,p=ems.care.patient||emptyFieldPatient;
+        if(ems.care.locked)return ems.care.owner.provider+' has care. You can inspect this patient.';
+        if(p.dead)return 'No signs of life. Review the record and document the death.';
+        if(p.arrest)return 'No pulse. Stop other care and use CPR on the chest; arrange ventilation support.';
+        if(scope.response.task&&scope.response.task.transport)return 'Transport to '+scope.response.task.destination+' is in progress. The patient continues to change until handoff.';
+        if(f.tool==='exam')return 'Hold on the head, chest or an arm to examine response, breathing and circulation.';
+        if(f.tool==='cpr')return 'Tap the chest to deliver compressions. Timing affects recovery.';
+        if(/fentanyl|naloxone/.test(f.tool))return f.tool==='naloxone'?(f.route==='in'?'Naloxone · nasal. Hold on the head. Reversal can fade while opioid effects remain.':'Naloxone · IV line. Hold on the IV arm. Continue reassessment as reversal fades.'):(f.route==='iv'?'Fentanyl · IV line. Hold on the IV arm. Game doses have delayed, cumulative effects.':'Fentanyl · muscle injection. Hold on an arm or leg. Watch breathing and pressure.');
+        return 'Hold on the treatment site. Adjust application control with the dial or mouse wheel; keep it in the marked band.';
+      };
+      var fieldTimer=null;
+      function sendFieldContact(held){var task=scope.response.task;if(task&&task.field)emsCommand('fieldContact',{
+        incidentId:scope.response.incidentId,token:task.token,site:ems.field.site,control:ems.field.control,held:held});}
+      scope.fieldRelease=function(){ems.field.held=false;if(fieldTimer){$interval.cancel(fieldTimer);fieldTimer=null;}sendFieldContact(false);};
+      scope.fieldBegin=function(site,event){
+        if(event&&event.type==='mousedown'&&event.button!==0)return;
+        if(event&&event.type==='keydown'&&event.key!==' '&&event.key!=='Enter')return;
+        if(event&&event.preventDefault)event.preventDefault();
+        ems.field.site=site;
+        if(ems.care.locked||scope.injuryReviewPaused||ems.pending)return;
+        var task=scope.response.task;
+        if(ems.field.tool==='cpr'){
+          if(site!=='chest'){ems.error='Compressions must target the chest.';return;}
+          if(task&&task.cpr){scope.emsCompress();ems.field.compression=true;$timeout(function(){ems.field.compression=false;},160);}else scope.emsAction('cpr',ems.seat);return;
+        }
+        if(task&&(!task.field||task.key!==ems.seat)){ems.error='A different treatment is already active.';return;}
+        ems.field.held=true;
+        function hold(){if(!ems.field.held||!ems.open||scope.injuryReviewPaused){scope.fieldRelease();return;}sendFieldContact(true);}
+        if(task&&task.field){if(task.field.tool!==ems.field.tool){ems.error='Stop the current tool before changing equipment.';ems.field.held=false;return;}hold();}
+        else emsInteraction('startFieldTreatment',{key:ems.seat,tool:ems.field.tool,site:site,dose:ems.field.dose,route:ems.field.route});
+        if(!fieldTimer)fieldTimer=$interval(hold,120,0,false);
+      };
+      scope.fieldHover=function(site){ems.field.site=site;};
+      scope.fieldTransport=function(){scope.fieldRelease();emsInteraction('fieldTransport',{key:ems.seat,destination:ems.field.destination});};
+      function fieldWheel(event){if(!ems.open||ems.care.tab!=='patient'||!event.target.closest||!event.target.closest('.field-body'))return;
+        event.preventDefault();scope.$evalAsync(function(){ems.field.control=Math.max(0,Math.min(1,ems.field.control+(event.deltaY<0?.04:-.04)));});}
+      function fieldKeyRelease(event){if(event.key===' '||event.key==='Enter')scope.fieldRelease();}
+      document.addEventListener('mouseup',scope.fieldRelease);document.addEventListener('keyup',fieldKeyRelease);
+      document.addEventListener('wheel',fieldWheel,{passive:false});window.addEventListener('blur',scope.fieldRelease);
+      scope.$watchGroup(['ems.seat','ems.open'],scope.fieldRelease);
+      scope.$on('$destroy',function(){scope.fieldRelease();document.removeEventListener('mouseup',scope.fieldRelease);document.removeEventListener('keyup',fieldKeyRelease);document.removeEventListener('wheel',fieldWheel);window.removeEventListener('blur',scope.fieldRelease);});
+
+
       var emsSpeed = 0;
       var passengerModelSnapshot = '';
       var passengerModelAt = 0;
@@ -171,15 +245,15 @@
           var awareness = conditions.find(function (entry) { return entry.key === 'consciousness'; }) || {};
           var monitor = scope.injuryVitals && scope.injuryVitals.bySeat[seat.key] || {};
           return {
-            key: seat.key, age: occupantForSeat(seat).age,
+            key: seat.key, age: occupantForSeat(seat).age, massKg: occupantForSeat(seat).massKg,
             neckRisk: sessionCrashPeakG >= 12 || sessionRolloverQuarterTurns > 0 || findings.some(function (f) { return /neck|cervical/i.test(f.region || f.title || ''); }), dead: !!seat.dead, deathCause: seat.deathCause,
             injured: findings.length > 0, bleeding: seat.bloodLossMlMin || 0,
             maxSeverity: findings.reduce(function (worst, injury) { return Math.max(worst, injury.aisSeverity || 0); }, 0),
-            unconscious: awareness.level === 'unresponsive' || monitor.arrest === true,
+            unconscious: awareness.level === 'unresponsive' || monitor.sedated === true || monitor.arrest === true,
             arrest: monitor.arrest === true,
             bloodShare: monitor.bloodShare,
-            distress: breathing.level === 'laboured' || /^(struggling|failing)$/.test(breathing.levelText || ''),
-            failingBreathing: breathing.level === 'failing' || breathing.levelText === 'failing',
+            distress: monitor.sedated === true && monitor.respiration < 10 || breathing.level === 'laboured' || /^(struggling|failing)$/.test(breathing.levelText || ''),
+            failingBreathing: breathing.level === 'failing' || breathing.levelText === 'failing' || (monitor.respiration != null && monitor.respiration < 6),
             internal: !!needs.internal, external: !!needs.external, limb: !!needs.limb,
             bleedingTarget: needs.bleedingTarget, limbTarget: needs.limbTarget, bleedingLimb: needs.bleedingLimb === true,
             vitals: { pulse: monitor.pulse, oxygen: monitor.oxygen, respiration: monitor.respiration, systolic: monitor.systolic,
@@ -470,10 +544,10 @@
           "local oldFleet = fleet and fleet.version ~= 8",
           "local oldScene = scene and scene.version ~= 12",
           "local oldCare = care and care.version ~= 2",
-          "if response and (response.version ~= 37 or oldFleet or oldScene or oldCare) then extensions.unload('crashEmergencyResponse') end",
+          "if response and (response.version ~= 38 or oldFleet or oldScene or oldCare) then extensions.unload('crashEmergencyResponse') end",
           "if oldFleet then extensions.unload('crashEmergencyFleet') end",
           "if oldScene then extensions.unload('crashSceneCommand') end",
-          "if extensions.crashMedicalInterventions and extensions.crashMedicalInterventions.version ~= 1 then extensions.unload('crashMedicalInterventions') end",
+          "if extensions.crashMedicalInterventions and extensions.crashMedicalInterventions.version ~= 2 then extensions.unload('crashMedicalInterventions') end",
           "if oldCare then extensions.unload('crashPatientCare') end",
           "extensions.load('crashMedicalInterventions')",
           "extensions.load('crashPatientCare')",

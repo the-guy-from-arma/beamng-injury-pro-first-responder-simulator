@@ -27,7 +27,10 @@
     var distressed = failing || breathing.level === 'laboured' || breathing.levelText === 'struggling';
     var pain = conditions.pain && conditions.pain.level;
     var fieldCare = seat.fieldCare || {};
+    var drug=fieldCare.pharmacology || {};
+    unresponsive = unresponsive || nonnegative(drug.sedation)>1.3;
     var painLoad = { mild: 3, moderate: 7, severe: 14, excruciating: 22 }[pain] || 0;
+    painLoad = painLoad * (1-clamp(nonnegative(drug.analgesia)*.55,0,.85)) + nonnegative(fieldCare.placementPain);
     if (fieldCare.limb) painLoad = Math.round(painLoad * .82);
     var basePulse = age < 3 ? 115 : age < 6 ? 98 : age < 12 ? 88 : age < 17 ? 78 : 72;
     var baseResp = age < 3 ? 27 : age < 6 ? 23 : age < 12 ? 20 : age < 17 ? 17 : 15;
@@ -44,16 +47,17 @@
     var flowScale = perfusion * (1 + (stressPulse + painLoad) / basePulse * .35);
     var respiration = failing ? (fieldCare.ventilation ? 12 : 7) :
       clamp(baseResp + (distressed ? 10 : 0) + painLoad / 6 + loss * 16 + stressPulse / 5, 8, 44);
+    respiration = fieldCare.ventilation ? Math.max(12,respiration) : Math.max(0,respiration-nonnegative(drug.respiratoryDepression)*10);
     var baselinePressure = age < 3 ? 90 : age < 6 ? 97 : age < 12 ? 104 : age < 17 ? 110 : 116;
     var fluidSupport = Math.min(8, nonnegative(fieldCare.fluidMl) * .012) * clamp(loss / .2, 0, 1);
-    var systolic = clamp(baselinePressure + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178 + fluidSupport, 36, 155);
+    var systolic = clamp(baselinePressure + Math.min(stressPulse, 20) * .45 - Math.max(0, loss - .10) * 178 + fluidSupport - nonnegative(drug.hypotension)*18, 20, 155);
     var airwayPenalty = nonnegative(fieldCare.airwayPenalty);
     return {
       pulse: pulse, respiration: respiration, stressPulse: stressPulse, bloodLossPulse: bloodLossPulse, painPulse: painLoad,
       breathingPulse: breathingPulse, perfusion: perfusion, flowScale: flowScale,
       systolic: Math.round(systolic), diastolic: Math.round(systolic * (.64 + .09 * Math.min(loss / .4, 1))),
-      oxygenTarget: (failing ? (fieldCare.ventilation ? 88 : fieldCare.breathing ? 76 : fieldCare.oxygen ? 72 : 69) :
-        distressed ? (fieldCare.breathing ? 94 : 89) : 98) - airwayPenalty,
+      oxygenTarget: clamp((failing ? (fieldCare.ventilation ? 88 : fieldCare.breathing ? 76 : fieldCare.oxygen ? 72 : 69) :
+        distressed ? (fieldCare.breathing ? 94 : 89) : 98) - airwayPenalty - (fieldCare.ventilation ? 0 : clamp(nonnegative(drug.respiratoryDepression)*18,0,70)),0,100),
       baselineMl: baselineMl, lostMl: lostMl, loss: loss, failing: failing, distressed: distressed,
       severeShock: severeShock, earlyShock: earlyShock, unresponsive: unresponsive
     };
@@ -73,7 +77,8 @@
     var resuscitations = nonnegative(seat.fieldCare && seat.fieldCare.resuscitations);
     var recoveryUntil = continuing && previous.recoveryUntil || 0;
     if (resuscitations > (continuing && previous.resuscitations || 0)) recoveryUntil = time + 25;
-    var criticalCirculation = heart.unresponsive && (loss >= .54 ||
+    var drugCollapse = heart.respiration < 4 || heart.systolic < 50 || oxygen < 65;
+    var criticalCirculation = drugCollapse || heart.unresponsive && (loss >= .54 ||
       heart.failing && (oxygen <= 75 || loss >= .32));
     var collapseSince = criticalCirculation && time >= recoveryUntil
       ? (continuing && previous.collapseSince != null ? previous.collapseSince : time) : null;
@@ -83,7 +88,7 @@
     var status = seat.dead ? 'dead' : arrest ? 'arrest' : heart.failing || heart.severeShock || heart.unresponsive || oxygen < 88 || loss >= .3 ? 'critical' :
       heart.distressed || heart.earlyShock || oxygen < 94 || bleed > 0 || loss >= .12 ? 'watch' : 'stable';
     return {
-      time: time, dead: !!seat.dead, status: status, arrest: arrest, collapseSince: collapseSince,
+      time: time, sedated: nonnegative(seat.fieldCare&&seat.fieldCare.pharmacology&&seat.fieldCare.pharmacology.sedation)>1.3, dead: !!seat.dead, status: status, arrest: arrest, collapseSince: collapseSince,
       resuscitations: resuscitations, recoveryUntil: recoveryUntil,
       pulse: seat.dead || arrest ? 0 : Math.round(heart.pulse + 12 * recovering),
       respiration: seat.dead || arrest ? 0 : Math.round(heart.respiration),

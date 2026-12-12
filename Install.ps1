@@ -537,6 +537,23 @@ $moduleCode = foreach ($file in $modules.Keys) {
     $browserModule = Replace-Once (Get-Asset $file) "if (typeof module !== 'undefined' && module.exports) module.exports = api;" ''
     Replace-Once $browserModule "else root.$api = api;" "injuryModules.$api = api;"
 }
+$js = $js.Replace('    link: function (scope, element) {', @'
+    link: function (scope, element) {
+      var responderStyle = element[0].querySelector('style');
+      if (responderStyle) {
+        var retainedStyle = document.getElementById('cip-responder-styles');
+        if (!retainedStyle) { retainedStyle=document.createElement('style'); retainedStyle.id='cip-responder-styles'; document.head.appendChild(retainedStyle); }
+        retainedStyle.textContent = responderStyle.textContent;
+      }
+      var previousResponder = window.__cipResponderInstance;
+      if (previousResponder && previousResponder.scope !== scope) {
+        if (!previousResponder.scope.$$destroyed) previousResponder.scope.$destroy();
+        if (previousResponder.element[0] !== element[0]) previousResponder.element.empty();
+      }
+      var responderInstance = {scope:scope,element:element};
+      window.__cipResponderInstance = responderInstance;
+      scope.$on('$destroy',function(){if(window.__cipResponderInstance===responderInstance)delete window.__cipResponderInstance;});
+'@)
 $js = "// $marker`n;(function () {`n// RESPONDER_UI_SINGLETON`nif (window.__cipResponderUiRegistered) return;`nwindow.__cipResponderUiRegistered = true;`n  var injuryModules = {};`n" + ($moduleCode -join "`n") + "`n" + $js + "`n})();`n"
 $modified = @{ 'app.js' = $js; 'app.html' = $html }
 foreach ($name in $luaNames) { $modified[$name] = Get-Asset $name }
