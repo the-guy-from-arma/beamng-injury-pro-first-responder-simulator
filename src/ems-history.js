@@ -131,9 +131,15 @@
         return saveCrashHistory(next) && key;
       }
 
-      scope.openCrashHistory = function () {
+      scope.openCrashHistory = function (record) {
         recordCrash('Open', '');
-        if (!sceneRecords.some(function (record) { return record.key === ems.history.key; })) {
+        var requested = record && sceneRecords.find(function (entry) { return entry.key === record.key; });
+        if (requested) {
+          ems.history.query = '';
+          ems.history.filter = 'All';
+          ems.history.indexPage = 0;
+          scope.selectCrashRecord(requested);
+        } else if (!sceneRecords.some(function (entry) { return entry.key === ems.history.key; })) {
           scope.selectCrashRecord(sceneRecords[0]);
         }
         ems.historyOpen = true;

@@ -693,6 +693,18 @@
 .injury-vitals-trend.is-declining { color: #ffb39b; background: #382727; }
 .injury-vitals-trend small { font-size: inherit; font-variant-numeric: tabular-nums; }
 .clinical-live-monitor .injury-vitals-trend { margin: 5px 0; }
+.injury-report-empty {
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  margin: clamp(32px, 12vh, 130px) auto 0;
+  padding: 24px;
+  border: 1px solid #3c5362;
+  border-radius: 8px;
+  background: #17232d;
+  color: #edf5fb;
+}
+.injury-report-empty h2 { margin: 0; }
+.injury-report-empty p { margin: 8px 0 16px; color: #b5cbd8; }
 .injury-monitor-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
 .injury-monitor-conditions { margin: 9px 0 0; }
 .injury-monitor-conditions > div {

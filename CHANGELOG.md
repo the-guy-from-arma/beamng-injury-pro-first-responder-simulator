@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.7 — 2026-12-12
+
+- Open the current Full report during injury intake, blackout, or fatality. When the current crash has been reset, open the most recent saved incident. An empty report explains what is available when there are no records.
+
+
 ## 0.5.6 — 2026-12-12
 
 - Enable Realistic Mode by default and remember the player's explicit choice.

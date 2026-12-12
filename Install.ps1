@@ -284,6 +284,12 @@ $js = [regex]::Replace($js, "(appRootEl\.querySelectorAll\(')(\.cip-realistic-ov
 $js = [regex]::Replace($js, '(?ms)^      scope\.\$on\(''CrashInjuryCameraState'', function\(event, state\) \{.*?^      \}\);\r?\n', '')
 $enabled = $EnableGraphicEffects.IsPresent.ToString().ToLowerInvariant()
 $include = (Get-Asset 'integration.js').Replace('__INJURY_EFFECTS_DEFAULT__', $enabled)
+$reportAccess = [regex]::Match($js, '(?ms)^      scope.toggleFullscreen = function \(\) \{.*?(?=^      scope.dismissDeathScreen =)')
+if (!$reportAccess.Success) { throw 'Unsupported Injury Mod crash report controls.' }
+$js = Replace-Once $js $reportAccess.Value (Get-Asset 'report-access.js')
+$legacyReportOpen = [regex]::Match($js, '(?ms)^      scope.openReport = function \(\) \{.*?^      \};\r?\n')
+if (!$legacyReportOpen.Success) { throw 'Unsupported Injury Mod crash report entry point.' }
+$js = Replace-Once $js $legacyReportOpen.Value ''
 $anchor = '      function currentOccupant() {'
 $js = Replace-Once $js $anchor ($include + "`n" + $anchor)
 $driverPattern = '(?m)(^      function currentOccupant\(\) \{\r?\n        return \{\r?\n          )massKg: [^\r\n]+(\r?\n          )age: [^\r\n]+'
@@ -571,6 +577,8 @@ foreach ($seatKey in @('driver', 'frontRight', 'rearLeft', 'rearRight')) {
     $vital = "injuryVitals.bySeat.$seatKey"
     $html = Replace-Once $html "{{ $label }}" "{{ ($vital.dead ? $label : $vital.summary) || $label }}"
 }
+$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-show="!fullscreen || injuryHasCurrentReport()">'
+$html = Replace-Once $html 'realisticMode && unconsciousFadeVisible && !viewingReportPostMortem' 'realisticMode && unconsciousFadeVisible && !fullscreen'
 $html = Replace-Once $html '{{ occupantStateText }}' '{{ (injuryVitals.bySeat.driver.dead ? occupantStateText : injuryVitals.bySeat.driver.summary) || occupantStateText }}'
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html
 $modules = [ordered]@{
