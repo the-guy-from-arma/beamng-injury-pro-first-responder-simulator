@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.4.3';
+      ems.uiVersion = '0.5.0';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -20,6 +20,10 @@
         ems.patientAssignments=careWorkspace.assignments(state);
         var c=ems.care,owner=ems.patientAssignments[ems.seat]||{provider:'Medic 1',status:'Select a patient',locked:false};
         c.patient=patient;c.owner=owner;c.locked=owner.locked;
+        ems.vehicles=Object.keys(state.vehicles||{}).map(function(k){return state.vehicles[k];});
+        if(!ems.vehicles.length)ems.vehicles=[{id:state.vehicleId,label:'Your vehicle'}];
+        if(patient.key || !ems.vehicles.some(function(v){return v.id===ems.vehicle;}))ems.vehicle=patient.vehicleId||state.vehicleId;
+        ems.displayRoster=(ems.roster||[]).filter(function(p){return (p.vehicleId||state.vehicleId)===ems.vehicle;});
         c.readings=!!(patient.assessed && (patient.monitor || owner.kind==='crew'));
         c.next=careWorkspace.suggestion(patient,owner,state);
         c.task=state.task || owner.task || null;if(c.task)c.optionsOpen=false;c.automated=!!(c.task && c.task!==state.task);
@@ -36,7 +40,7 @@
         c.page=Math.max(0,Math.min(Math.floor(c.page||0),c.pageCount-1));
         c.pageData=model.pages[Math.min(c.page,model.pages.length-1)];
         c.visibleActions=c.actions.slice(c.page*perPage,(c.page+1)*perPage);
-        c.identity=patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
+        c.identity=patient.otherVehicle ? {name:'Simulated other-vehicle driver'} : patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
         c.region=c.region||'all';c.zones=clinicalVisuals.body(patient);
         var region=c.zones.find(function(z){return z.key===c.region;});
         c.regionLabel=region?region.label:'Injuries found';
@@ -78,7 +82,7 @@
       scope.fieldTools=function(){var f=ems.field;return fieldTools.filter(function(t){return t.category===f.category;}).slice(f.page*6,f.page*6+6);};
       scope.fieldTool=function(){return fieldTools.find(function(t){return t.id===ems.field.tool;})||fieldTools[0];};
       scope.fieldStock=function(id){var key={dressing:'dressings',tourniquet:'tourniquets',collar:'collars',iv:'iv',splint:'splints',fentanyl:'fentanyl',naloxone:'naloxone'}[id];return key?(scope.response.fieldKit||{dressings:8,tourniquets:4,collars:4,iv:6,splints:4,fentanyl:6,naloxone:4})[key]:'∞';};
-      scope.fieldSelectTool=function(tool){if(scope.response.task&&scope.response.task.field&&scope.response.task.field.tool!==tool.id){ems.error='Stop the active tool before changing equipment.';return;}scope.fieldRelease();ems.field.tool=tool.id;ems.field.route=tool.id==='naloxone'?'in':'iv';};
+      scope.fieldSelectTool=function(tool){ems.error='';if(scope.response.task&&scope.response.task.field&&scope.response.task.field.tool!==tool.id){ems.error='Stop the active tool before changing equipment.';return;}scope.fieldRelease();ems.field.tool=tool.id;ems.field.route=tool.id==='naloxone'?'in':'iv';};
       scope.fieldCategory=function(category){if(scope.response.task)return;ems.field.category=category;ems.field.page=0;scope.fieldSelectTool(fieldTools.find(function(t){return t.category===category;}));};
       scope.fieldPage=function(n){var f=ems.field;f.page=Math.max(0,Math.min(f.category==='medication'?0:1,f.page+n));};
       scope.fieldSites=function(){
@@ -104,7 +108,7 @@
         if(p.dead)return 'No signs of life. Review the record and document the death.';
         if(p.arrest)return 'No pulse. Stop other care and use CPR on the chest; arrange ventilation support.';
         if(scope.response.task&&scope.response.task.transport)return 'Transport to '+scope.response.task.destination+' is in progress. The patient continues to change until handoff.';
-        if(f.tool==='exam')return 'Hold on the head, chest or an arm to examine response, breathing and circulation.';
+        if(f.tool==='exam'){var checks=p.exam||{},done=['head','chest','arms'].filter(function(k){return checks[k];}).length;return p.assessed?'Primary examination complete. Select equipment or re-examine a site.':'Examination '+done+'/3 · hold on '+(!checks.head?'head':!checks.chest?'chest':'an arm')+' to check '+(!checks.head?'responsiveness':!checks.chest?'breathing':'circulation')+'.';}
         if(f.tool==='cpr')return 'Tap the chest to deliver compressions. Timing affects recovery.';
         if(/fentanyl|naloxone/.test(f.tool))return f.tool==='naloxone'?(f.route==='in'?'Naloxone · nasal. Hold on the head. Reversal can fade while opioid effects remain.':'Naloxone · IV line. Hold on the IV arm. Continue reassessment as reversal fades.'):(f.route==='iv'?'Fentanyl · IV line. Hold on the IV arm. Game doses have delayed, cumulative effects.':'Fentanyl · muscle injection. Hold on an arm or leg. Watch breathing and pressure.');
         return 'Hold on the treatment site. Adjust application control with the dial or mouse wheel; keep it in the marked band.';
@@ -325,7 +329,10 @@
         return scope.emsAiCare().find(function (task) { return task.key === key; });
       };
 
-      scope.emsSelectSeat = function (key) { ems.seat = key; ems.unit = null; ems.error = ''; ems.care.tab='patient'; ems.care.page=0; ems.care.noteOpen=false; ems.care.region='all'; ems.care.chartIndex=0; ems.care.kitPage=0; ems.care.optionsOpen=false; refreshCareWorkspace(); };
+      scope.emsAvailablePatient=function(){var p=ems.roster.find(function(p){var a=ems.patientAssignments[p.key];return !p.dead&&a&&!a.locked;});return p&&p.key;};
+      scope.emsTakeAvailable=function(){var key=scope.emsAvailablePatient();if(key)scope.emsSelectSeat(key);};
+      scope.emsSelectVehicle=function(){var p=ems.roster.find(function(p){return p.vehicleId===ems.vehicle || !p.vehicleId&&ems.vehicle===scope.response.vehicleId;});if(p)scope.emsSelectSeat(p.key);};
+      scope.emsSelectSeat = function (key) { if(scope.fieldRelease)scope.fieldRelease(); ems.vehicle=(scope.response.patients[key]||{}).vehicleId||scope.response.vehicleId; ems.seat = key; if(ems.field.tool==='exam'){var checks=(scope.response.patients[key]||{}).exam||{};ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';} ems.unit = null; ems.error = ''; ems.care.tab='patient'; ems.care.page=0; ems.care.noteOpen=false; ems.care.region='all'; ems.care.chartIndex=0; ems.care.kitPage=0; ems.care.optionsOpen=false; refreshCareWorkspace(); };
       scope.emsPatientMonitor = function (action, key) {
         if (ems.patientAssignments[key] && ems.patientAssignments[key].locked) return;
         emsInteraction('patientMonitor', { action: action, key: key });
@@ -368,6 +375,8 @@
       }, setInjuryMenuCursor);
       scope.emsOpen = function () {
         if (!scope.response.active || !scope.response.atScene || scope.injuryReplayPlayback) return;
+        ems.patientAssignments=careWorkspace.assignments(scope.response);
+        if(!ems.seat || (ems.patientAssignments[ems.seat]||{}).locked){var available=scope.emsAvailablePatient();if(available)scope.emsSelectSeat(available);}
         ems.previousFocus = document.activeElement;
         ems.open = true;
         ems.offered = scope.response.incidentId;
@@ -474,15 +483,22 @@
           ems.coronerNotes = {};
           ems.careNotes = {};
         }
+        var previousTask=scope.response.task;
         scope.response = data;
+        if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
+        if(!data.active && !ems.backendUpgraded && emsApi && emsApi.engineLua){
+          ems.backendUpgraded=true;
+          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=39 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.load('crashEmergencyFleet','crashEmergencyResponse') end");
+        }
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });
         ems.roster = Object.keys(data.patients || {}).map(function (key) { return data.patients[key]; });
         var priority = { Immediate: 0, Delayed: 1, Minor: 2, Deceased: 3 };
         ems.roster.sort(function (a, b) { return priority[a.priority] - priority[b.priority]; });
+        ems.patientAssignments=careWorkspace.assignments(data);
         ems.coronerRoster = ems.roster.filter(function (patient) { return patient.dead && patient.coroner; });
         if (!data.active || !data.atScene || scope.injuryReplayPlayback) ems.open = false;
         if (!ems.roster.some(function (patient) { return patient.key === ems.seat; })) {
-          ems.seat = ems.roster[0] && ems.roster[0].key;
+          ems.seat = scope.emsAvailablePatient() || ems.roster[0] && ems.roster[0].key;
         }
         refreshCareWorkspace();
         offerEmsArrival();
@@ -546,14 +562,8 @@
           "local oldFleet = fleet and fleet.version ~= 8",
           "local oldScene = scene and scene.version ~= 12",
           "local oldCare = care and care.version ~= 2",
-          "if response and (response.version ~= 38 or oldFleet or oldScene or oldCare) then extensions.unload('crashEmergencyResponse') end",
-          "if oldFleet then extensions.unload('crashEmergencyFleet') end",
-          "if oldScene then extensions.unload('crashSceneCommand') end",
-          "if extensions.crashMedicalInterventions and extensions.crashMedicalInterventions.version ~= 2 then extensions.unload('crashMedicalInterventions') end",
-          "if oldCare then extensions.unload('crashPatientCare') end",
-          "extensions.load('crashMedicalInterventions')",
-          "extensions.load('crashPatientCare')",
-          "extensions.load('crashEmergencyFleet', 'crashSceneCommand', 'crashEmergencyResponse')",
+          "extensions.load('crashSecondaryPatients','crashSceneRadio')",
+          "if not response then extensions.load('crashMedicalInterventions','crashPatientCare','crashEmergencyFleet','crashSceneCommand','crashEmergencyResponse') end",
           "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.requestState() end"
         ].join('; '));
       }

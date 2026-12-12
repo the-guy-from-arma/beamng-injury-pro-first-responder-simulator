@@ -3023,3 +3023,7 @@ body.cip-gm-active :is(.ui-app-host, .bngApp, .app-infobar-wrapper) { visibility
 .cip-app:not(.cip-fullscreen)>.cip-damage-toggle{display:block!important;flex-shrink:0;background:#1b2532;color:#fff;border:1px solid #8093a6;border-radius:5px;padding:9px 13px;cursor:pointer;font:13px system-ui,sans-serif}
 .cip-app:not(.cip-fullscreen)>.injury-ems-mini,.cip-app:not(.cip-fullscreen)>.injury-replay-toggle{flex-shrink:0}
 .cip-app.cip-fullscreen>.cip-damage-toggle{display:none!important}
+
+.care-vehicle-select{width:100%;margin-top:8px;padding:7px;background:#263749;color:#eaf1fa;border:1px solid #7892aa;border-radius:5px}.field-locked{margin:22px;padding:28px;border:1px solid #71869b;border-radius:12px;background:#e7edf2;color:#233a4c;align-self:start}.theme-dark .field-locked{background:#1c2939;color:#ecf2f9}.field-locked h3{font-size:26px}.field-locked p{max-width:640px;line-height:1.6}.field-locked button{display:block;margin-top:16px;padding:12px 16px;background:#287ca8;color:white;border:1px solid #7ebad8;border-radius:6px}.field-estimate-note{font-size:10px;color:#b7c8db}.professional-clinical:not(.theme-dark) .field-estimate-note{color:#405b72}
+
+.field-exam-checks{display:flex;gap:6px;font-size:10px}.field-exam-checks span{padding:5px 9px;border:1px solid #7892aa;border-radius:4px}.field-exam-checks .done{background:#245f4e;color:#c7ffe7}.field-locked{overflow:auto}

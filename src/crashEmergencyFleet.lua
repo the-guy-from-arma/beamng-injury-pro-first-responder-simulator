@@ -215,7 +215,7 @@ local function moveTraffic(fleet, now, sweep)
   local candidate, nearest
   for id, data in pairs(gameplay_traffic.getTrafficData()) do
     local vehicle = getObjectByID(id)
-    if isAmbient(data, vehicle, fleet.subject) and (fleet.relocated[id] or 0) <= now then
+    if not (fleet.protectedVehicles and fleet.protectedVehicles[id]) and isAmbient(data, vehicle, fleet.subject) and (fleet.relocated[id] or 0) <= now then
       local pos = vehicle:getPosition()
       local distance = pos:distance(fleet.scene)
       if distance <= sceneRadius and math.abs(pos.z - fleet.scene.z) < 12 and

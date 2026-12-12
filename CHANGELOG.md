@@ -1,5 +1,16 @@
 # Releases
 
+## 0.5.0 — 2026-12-11
+
+- Detect existing ThunderLink/BlueLine recordings when rebuilding the UI. Keep the original voice files and preferences. Allow turnout recordings to finish after the unit arrives.
+- Fall back to BeamNG native audio when CEF rejects autoplay, using the same WAV and its measured duration with token-safe cancellation.
+- Add per-vehicle collision contact recording and a separate driver patient for another vehicle contacting the player. Distinct patient keys preserve independent treatments, medication effects, deterioration, transport and chart history. Involved vehicles are excluded from automatic traffic relocation.
+- Add a vehicle selector and mini-HUD links. Secondary injuries use an explicit estimated game model derived from measured contact delta velocity and acceleration; unknown occupant profile is not invented. This does not detect additional passengers or reconstruct past contacts.
+- Replace disabled tool banks on crew-owned or handed-off patients with an explicit read-only explanation and a shortcut to an available patient. Prefer an available patient when opening care; show response/breathing/circulation examination completion and select the next unchecked site.
+- Preserve an active scene during upgrade. New backend tracking activates after that scene ends or is reset.
+- Validation: 87 JavaScript tests, seven Lua suites, clean installer and duplicate-load checks, 320 Dark/Light layout cases, live primary examination and native playback of an installed human recording.
+
+
 ## 0.4.3 — 2026-12-11
 
 - Keep the mini HUD in the stable overlay container instead of returning it to the app slot BeamNG replaces during UI remounts. Verify the HUD remains connected through repeated clean reloads.

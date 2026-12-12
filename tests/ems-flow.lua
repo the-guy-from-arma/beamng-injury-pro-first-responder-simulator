@@ -20,6 +20,7 @@ extensions = {crashEmergencyFleet = {
 }}
 extensions.crashMedicalInterventions = dofile('src/crashMedicalInterventions.lua')
 extensions.crashPatientCare = dofile('src/crashPatientCare.lua')
+extensions.crashSecondaryPatients = dofile('src/crashSecondaryPatients.lua')
 core_replay = {getState = function() return replayState end}
 guihooks = {trigger = function(event, data)
   if event == 'CrashEmergencyResponse' then states[#states + 1] = data end
@@ -558,3 +559,28 @@ current().patients.driver.fieldCare.medicalDeath=true;current().patients.driver.
 ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient}});ems.requestState();assert(current().patients.driver.dead)
 fieldPatient.dead=false;ems.updatePatients({vehicleId=vehicleId,patients={fieldPatient}});ems.requestState();assert(current().patients.driver.dead,'Fresh telemetry cannot revive a clinical death')
 print('PASS authoritative hands-on interaction, AI ownership, stale tokens, replay, supplies, route-dependent transport and clinical-death persistence.')
+-- Separate patient identities and treatment paths for a confirmed contacted vehicle.
+ems.resetForVehicle(vehicleId)
+core_vehicles={getModel=function() return {model={Type='Car',Name='Test Coupe'}} end}
+local otherCommands={}
+getObjectByID=function(id) if id==71 then return {getClassName=function() return 'BeamNGVehicle' end,getJBeamFilename=function() return 'testcar' end,queueLuaCommand=function(_,s) otherCommands[#otherCommands+1]=s end} end end
+assert(not ems.recordVehicleContact({vehicleId=71,otherId=999,deltaV=12,peakG=25}))
+assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=0/0,peakG=25}))
+assert(ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=12,peakG=25}))
+assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=15,peakG=30}),'Repeat contact must not reset care')
+local otherKey='vehicle:71:driver';local otherPatient=current().patients[otherKey]
+assert(otherPatient.otherVehicle and otherPatient.vehicleId==71 and current().vehicles[71].label=='Test Coupe')
+ems.updatePatients({vehicleId=vehicleId,patients={{key='driver',injured=true,maxSeverity=2,vitals={pulse=88}}}})
+assert(current().patients.driver~=current().patients[otherKey],'Drivers must have independent care records')
+incident=current().incidentId;assert(ems.dispatch({incidentId=incident,units={'ems'}}));ems.onUpdate(12,12);ems.requestState()
+assert(ems.startFieldTreatment({incidentId=incident,key=otherKey,tool='exam',site='head'})==true)
+local t=current().task.token
+for i=1,35 do ems.fieldContact({incidentId=incident,token=t,site='head',control=.65,held=true});ems.onUpdate(.1,.1) end
+ems.requestState();assert(current().patients[otherKey].exam.head and not current().patients.driver.exam)
+current().patients[otherKey].assessed=true
+assert(ems.startFieldTreatment({incidentId=incident,key=otherKey,tool='tourniquet',site='rightLeg'})==true)
+t=current().task.token
+for i=1,70 do ems.fieldContact({incidentId=incident,token=t,site='rightLeg',control=.65,held=true});ems.onUpdate(.1,.1) end
+ems.requestState();assert(current().patients[otherKey].fieldCare.bleeding and not current().patients.driver.fieldCare.bleeding)
+replayState='playback';assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=14,peakG=22}));replayState='inactive'
+print('PASS confirmed other-vehicle contact, duplicate suppression, separate driver identity and working examination/tourniquet care.')

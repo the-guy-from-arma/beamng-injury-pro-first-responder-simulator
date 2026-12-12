@@ -88,6 +88,10 @@
           saved.readings = readings.length > 16 ? [readings[0]].concat(readings.slice(-15)) : readings;
           return saved;
         });
+        Object.keys(response.patients||{}).forEach(function(key){var p=response.patients[key];if(!p.otherVehicle)return;
+          var seat={key:key,label:p.label,dead:p.dead,stateText:p.priority,patientElapsedS:response.elapsed,fieldCare:p.fieldCare,injuries:(p.findings||[]).map(function(f){return {title:f.title,region:f.region,severityWord:f.severity};})};
+          var saved=historyModel.patientSnapshot(seat,{},p.vitals||{},p);saved.vehicleId=p.vehicleId;saved.vehicleLabel=p.vehicleLabel;saved.evidence=p.evidence;saved.identity={name:'Simulated other-vehicle driver'};patients.push(saved);
+        });
         var scene = {
           elapsed: response.elapsed,
           equipment: response.scene && Array.isArray(response.scene.props) ? response.scene.props.slice() : [],
@@ -106,7 +110,7 @@
         scene.firstArrival = arrivalTimes.length ? Math.min.apply(null,arrivalTimes) : null;
         scene.lastArrival = arrivalTimes.length ? Math.max.apply(null,arrivalTimes) : null;
         var record = {
-          version: 4, release: '0.3.2',
+          version: 5, release: '0.5.0',
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),

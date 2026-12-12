@@ -1,4 +1,4 @@
-local M = {version = 38, release = '0.4.0', dependencies = {'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 39, release = '0.5.0', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local say
 local serial, clock, publishAfter = 0, 0, 0
@@ -306,6 +306,7 @@ local function emit()
     state.elapsed = clock - incident.startedAt
     state.units = incident.units
     state.patients = incident.patients
+    state.vehicles = incident.vehicles
     state.log = incident.log
     state.task = incident.task
     state.aiTasks = incident.aiTasks
@@ -387,13 +388,19 @@ local function locationOf(vehicle)
   return zone and zone.name and (_tr and _tr(zone.name) or zone.name) or 'Crash scene'
 end
 
-local function updateRecords(seats)
+local function updateRecords(seats, source)
   for _, data in ipairs(seats) do
-    local label = seatLabels[data.key]
+    local seatKey=data.key
+    local key=source and ('vehicle:'..source.id..':'..seatKey) or seatKey
+    local label = seatLabels[seatKey]
+    if source and label then label=label..' · '..source.label end
     if label then
-      local record = incident.patients[data.key] or {key = data.key, label = label, state = 'awaiting_ems',
+      local record = incident.patients[key] or {key = key, label = label, state = 'awaiting_ems',
         careSeed = incident.id * 7919 + #data.key * 701, completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
-      incident.patients[data.key] = record
+      incident.patients[key] = record
+      record.seatKey=seatKey;record.vehicleId=source and source.id or incident.vehicleId
+      record.vehicleLabel=source and source.label or 'Your vehicle';record.otherVehicle=source~=nil
+      record.evidence=source and source.evidence or nil
       record.neckRisk = data.neckRisk == true
       record.age = tonumber(data.age)
       record.massKg = tonumber(data.massKg)
@@ -474,7 +481,7 @@ local function beginIncident(vehicle, crash)
   captureKey = captureKey and captureKey(id)
   incident = {id = serial, recordKey = captureKey or ('%d-%d-%d'):format(os.time(), id, serial), vehicleId = id,
     location = locationOf(vehicle), startedAt = clock, crash = crash == true,
-    units = {}, patients = {}, aiTasks = {}, log = {}, radio = {}, eventId = 0, dispatchWave = 0, radioArrivals = {},
+    vehicles = {[id]={id=id,label='Your vehicle',primary=true}}, units = {}, patients = {}, aiTasks = {}, log = {}, radio = {}, eventId = 0, dispatchWave = 0, radioArrivals = {},
     fleet = extensions.crashEmergencyFleet.begin(vehicle, serial)}
   if extensions.crashSceneCommand then incident.scene = extensions.crashSceneCommand.begin(vehicle, serial) end
   for _, unit in ipairs(units) do
@@ -505,6 +512,43 @@ function M.noticeImpact(id)
     syncGameMasterDriving()
   end
   emit()
+end
+
+-- Only contact evidence from a vehicle VM can add a second vehicle; no proximity guesses.
+function M.recordVehicleContact(value)
+  if settings.racingMode or inReplay() then return false end
+  local data=object(value);local id,other=tonumber(data.vehicleId),tonumber(data.otherId)
+  local pid=playerId()
+  if not id or not other or id==other or id==pid or other~=pid then return false end
+  local vehicle=getObjectByID and getObjectByID(id)
+  if not vehicle or vehicle:getClassName()~='BeamNGVehicle' then return false end
+  local model=vehicle:getJBeamFilename()
+  local metadata=core_vehicles and core_vehicles.getModel and core_vehicles.getModel(model)
+  local kind=metadata and metadata.model and metadata.model.Type
+  if kind=='Prop' or kind=='Trailer' or model=='unicycle' then return false end
+  local dv,g=tonumber(data.deltaV),tonumber(data.peakG)
+  if not dv or dv~=dv or dv<0 or dv>100 or not g or g~=g or g<0 or g>200 then return false end
+  if incident then for _,responder in pairs(incident.fleet.vehicles or {}) do if responder.id==id then return false end end end
+  if not incident then M.noticeImpact(pid) end
+  if not incident or incident.vehicleId~=pid then return false end
+  if incident.vehicles[id] then return false end
+  local count=0;for _ in pairs(incident.vehicles) do count=count+1 end
+  if count>=8 then return false end
+  local source={id=id,label=(metadata and metadata.model and metadata.model.Name) or model or ('Vehicle '..id),
+    evidence={deltaV=dv,peakG=g,method='Measured vehicle contact; estimated game driver injuries',profile='Adult game baseline; age, mass and restraint unknown'}}
+  incident.vehicles[id]=source
+  incident.fleet.protectedVehicles=incident.fleet.protectedVehicles or {};incident.fleet.protectedVehicles[id]=true
+  vehicle:queueLuaCommand('ai.setMode("disabled"); input.event("parkingbrake",1,"FILTER_AI")')
+  updateRecords({extensions.crashSecondaryPatients.create(source.evidence)},source)
+  say('Scene','Another involved vehicle: '..source.label..'. Its simulated driver is available in the vehicle selector.')
+  emit();return true
+end
+function M.onVehicleSpawned(id)
+  local vehicle=getObjectByID and getObjectByID(id)
+  if vehicle and vehicle.queueLuaCommand then vehicle:queueLuaCommand("extensions.load('auto/crashOtherVehicleCapture')") end
+end
+function M.onExtensionLoaded()
+  if be and be.getObjectCount then for i=0,be:getObjectCount()-1 do local v=be:getObject(i);if v then M.onVehicleSpawned(v:getId()) end end end
 end
 
 function M.dispatch(value)
@@ -1060,6 +1104,13 @@ function M.onUpdate(dtReal, dtSim)
       extensions.crashMedicalInterventions.tick(patient, dtSim, extensions.crashPatientCare.append, elapsed)
       extensions.crashMedicalInterventions.fieldTick(patient,dtSim,extensions.crashPatientCare.append,elapsed,clock,
         incident.task and incident.task.key==patient.key and incident.task.cpr~=nil)
+      if patient.otherVehicle then
+        extensions.crashSecondaryPatients.advance(patient,dtSim)
+        local refreshed={};for k,v in pairs(patient) do refreshed[k]=v end
+        refreshed.key=patient.seatKey;refreshed.dead=patient.fieldCare.medicalDeath==true
+        refreshed.deathCause=patient.fieldCare.medicalCause
+        updateRecords({refreshed},incident.vehicles[patient.vehicleId])
+      end
       extensions.crashPatientCare.samplePressure(patient, elapsed)
     end
   end

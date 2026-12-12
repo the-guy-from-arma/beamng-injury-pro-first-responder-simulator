@@ -19,6 +19,7 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
       var emsAudioQueue = [];
       var fatalityRadioIncidents = new Set();
       var emsAudioCurrent = null;
+      var nativeRadioSerial = 0;
       var deathAudio = null;
       var deathMonitorPlayed = false;
       var optionalEmsClips = __THUNDERLINK_EMS_CLIPS__;
@@ -74,7 +75,10 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
         if (entry.preview) return true;
         var response = scope.response;
         if (!response.active || response.incidentId !== entry.incidentId || response.settings.racingMode) return false;
-        if (entry.unit && (!response.units[entry.unit] || response.units[entry.unit].status !== entry.status)) return false;
+        if (entry.unit) {
+          var status = response.units[entry.unit] && response.units[entry.unit].status;
+          if (status !== entry.status && !(entry.status === 'responding' && status === 'on_scene')) return false;
+        }
         if (!started && entry.task) {
           var task = response.task;
           return !!task && task.token === entry.task.token && task.step === entry.task.step;
@@ -140,12 +144,31 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
         }
         sound.onerror = failed;
         current.timeout = setTimeout(failed, 15000);
-        sound.play().catch(failed);
+        sound.play().catch(function(error) {
+          if (!error || error.name !== 'NotAllowedError' || !window.bngApi || !window.bngApi.engineLua) { failed(); return; }
+          clearTimeout(current.timeout);
+          var token = Date.now() + '-' + (++nativeRadioSerial);
+          current.nativeToken = token;
+          current.timeout = setTimeout(failed, 8000);
+          window.bngApi.engineLua('extensions.crashSceneRadio and extensions.crashSceneRadio.play(' +
+            JSON.stringify(entry.clip) + ',' + Math.max(0,Math.min(1,Number(emsAudio.volume)/100)) + ',' + JSON.stringify(token) + ')', function(result) {
+            if (emsAudioCurrent !== current) {
+              window.bngApi.engineLua('extensions.crashSceneRadio and extensions.crashSceneRadio.stop(' + JSON.stringify(token) + ')');
+              return;
+            }
+            if (!result || result.ok !== true) { failed(); return; }
+            clearTimeout(current.timeout);
+            current.nativeActive = true;
+            if (sound.onplaying) sound.onplaying();
+            current.timeout = setTimeout(function(){if(sound.onended)sound.onended();}, Math.max(100, result.duration*1000+100));
+          });
+        });
       }
 
       function finishEmsAudio(current) {
         if (emsAudioCurrent !== current) return;
         clearTimeout(current.timeout);
+        if (current.nativeToken && window.bngApi) window.bngApi.engineLua('extensions.crashSceneRadio and extensions.crashSceneRadio.stop(' + JSON.stringify(current.nativeToken) + ')');
         current.sound.onended = current.sound.onplaying = current.sound.onerror = null;
         current.sound.pause();
         emsAudioCurrent = null;

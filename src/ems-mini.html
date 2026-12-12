@@ -44,6 +44,7 @@
         </div>
       </dl>
     </section>
+    <section class="injury-ems-other-vehicles" ng-if="ems.vehicles.length>1 && damagePanelOpen !== false"><h3>Other involved vehicles</h3><button class="injury-ems-button" ng-repeat="v in ems.vehicles" ng-if="v.id!==response.vehicleId" ng-disabled="!response.atScene" ng-click="emsOpen();ems.vehicle=v.id;emsSelectVehicle()">{{v.label}} · Driver →</button></section>
     <div class="injury-ems-access" ng-if="damagePanelOpen !== false && !ems.miniSettings && !ems.resetPrompt && response.active">
       <div class="injury-scene-unit-summary" ng-if="response.dispatched">
         <span><b>{{ sceneCommand.arrivedCount }}</b> on scene</span>

@@ -155,3 +155,13 @@ Switch to Medications to select fentanyl or naloxone, a Small/Standard/Large gam
 Mouse: select a site or contact the patient directly; use the wheel over the body to adjust application control. Keyboard: focus the application button and hold Space. Controller: use the focused application button with A, and LB/RB to cycle body sites. CPR uses repeated compressions rather than a held application. Another crew’s patients remain viewable with their current provider and status, but cannot receive player treatment.
 
 Choose a transport destination directly. The patient continues to change until handoff; the nearer facility may have a different transfer duration for a critical patient. The complete chart and medication ledger remain in Crash History. This is a 2D treatment workbench with simplified physiology, not a physical 3D procedure simulation.
+
+## v0.5.0 involved vehicles and radio
+
+A second vehicle contacting the player car is recorded by a vehicle-VM contact sampler. Its simulated driver appears under the vehicle selector in Patient care and under Other involved vehicles on the mini HUD. Each driver has a distinct chart, treatment ownership, supplies, medication response and transport outcome. The second driver uses an estimated game injury model based on that vehicle’s recorded change in velocity and acceleration. Age, body mass, restraint use and extra passengers are not known; these are not copied from your driver. Current-scene profile assumptions remain marked unknown.
+
+After installing, finish or reset the active incident to activate upgraded contact tracking without losing its care records. Only contacts recorded after tracking is active can add another vehicle. Avoid resetting an involved vehicle while treating its driver. Involved vehicles remain at the scene instead of being moved by automatic traffic clearing.
+
+Handed-off patients and patients assigned to another crew are read only. Use Treat an available patient to return to your work. An examination needs head, chest and arm checks; the board marks completed checks and selects the next unchecked site. Other treatments become usable after the primary survey.
+
+ThunderLink recordings are detected from the installed files on update. If the browser blocks autoplay, BeamNG plays the same local WAV through native audio. Scanner mute, voice selection and volume settings remain in effect; no generated voice is substituted while ThunderLink is selected.

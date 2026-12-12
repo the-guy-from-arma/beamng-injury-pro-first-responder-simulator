@@ -2,7 +2,7 @@
 
 # Injury Pro & First Responder Simulator
 
-Current release: **v0.4.3**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
+Current release: **v0.5.0**. A professional EMS workspace with an interactive injury map, instrument-style monitor, illustrated treatment kit and visual Crash History reconstruction. [Changes](CHANGELOG.md)
 
 A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash into a dispatch, rescue, and investigation. Switch from the driver’s seat to an aerial command view, manage responders and traffic, treat individual occupants, then review the crash and its aftermath.
 
@@ -19,6 +19,8 @@ A **Thunder Buddies** companion for BeamNG.drive that turns a Freeroam crash int
 | **Crash reconstruction and replay** | Step through impact pulses, direction, speed change, and measured deformation. Inspect the vehicle’s JBeam structure and review supported captures in BeamNG’s native replay player with camera, seek, speed, and frame controls. |
 | **Crash History and costs** | Reopen local incident records with vehicle and occupant details, treatment charts, coroner cases, and replay links. Compare simulated medical, collision, labor, insurance, and total-loss estimates. |
 | **ThunderLink Radio** | Play matching dispatch, turnout, arrival, and fatality recordings from your local callout audio folder. Read scene radio captions and adjust injury sounds and visual effects in game. [ThunderLink Radio guide](radio/README.md) |
+
+Other involved vehicles now have a separate vehicle selector and driver care record. Contact is recorded in each vehicle VM; generated injuries are estimates for a simulated driver, with unknown age, mass and restraints left unknown. Existing accidents cannot be reconstructed retrospectively. Finish or reset an active scene to activate upgraded tracking.
 
 ## In-game screenshots
 

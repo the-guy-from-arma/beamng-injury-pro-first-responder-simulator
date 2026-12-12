@@ -30,7 +30,7 @@ function audioInterface(thunderLink = true, requireGesture = false, emsClips = [
     window: { bngApi: {
       engineLua(command, callback) {
         nativeCalls.push(command);
-        if (callback) callback(true);
+        if (callback) callback(command.includes('crashSceneRadio.play')?{ok:true,duration:2}:true);
       }
     } },
     gameMasterVolume: 1,
@@ -55,7 +55,7 @@ function audioInterface(thunderLink = true, requireGesture = false, emsClips = [
   function fatality(clip, voice) {
     listeners.get('CrashEmergencyRadio')(null, { incidentId: 1, clip, voice, text: 'Fatal outcome' });
   }
-  return { scope, sounds, send, fatality, updateFatality, nativeCalls };
+  return { scope, sounds, send, fatality, updateFatality, nativeCalls, responseChanged:()=>listeners.get('CrashEmergencyResponse')() };
 }
 
 test('independent turnout calls play the corresponding ThunderLink recording', () => {
@@ -189,3 +189,7 @@ test('a cockpit fatality plays a native tone when the HUD lacks a browser gestur
   updateFatality();
   assert.match(nativeCalls[1], /\.stopFatalityTone\(\)/);
 });
+
+test('arrival does not cut off a turnout recording or discard queued human voices',()=>{const a=audioInterface();a.send('engine','responding');a.send('ems','responding');a.scope.response.units.engine.status='on_scene';a.scope.response.units.ems.status='on_scene';a.responseChanged();assert.notEqual(a.sounds[0].paused,true);a.sounds[0].onended();assert.equal(a.sounds[1].filename,'thunderlink_medic_turnout.wav');});
+
+test('CEF autoplay denial plays the same human recording through native audio',async()=>{const a=audioInterface(true,true);a.scope.previewEmsAudio('ems_responding');await Promise.resolve();await Promise.resolve();assert.ok(a.nativeCalls.some(c=>c.includes('crashSceneRadio.play("thunderlink_medic_turnout"')));assert.equal(a.scope.emsAudio.previewStatus,'Playing scanner sample…');});

@@ -30,7 +30,10 @@ $sceneName = 'crashSceneCommand.lua'
 $sceneCameraName = 'injurySceneCamera.lua'
 $captureName = 'crashInjuryProCapture.lua'
 $captureRelative = "lua/vehicle/extensions/auto/$captureName"
-$luaNames = @($medicalName, $mouseName, $repairName, $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName)
+$radioName = 'crashSceneRadio.lua'
+$secondaryName = 'crashSecondaryPatients.lua'
+$contactName = 'crashOtherVehicleCapture.lua'
+$luaNames = @($radioName, $secondaryName, $contactName, $medicalName, $mouseName, $repairName, $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/thunderlink-radio.json') | ConvertFrom-Json -AsHashtable
@@ -44,6 +47,9 @@ $generatedAudioNames = @($sceneVoiceLines.Keys | ForEach-Object { "$_.wav" }) + 
 $destinations = @{
     'app.js' = Join-Path $appFolder 'app.js'
     'app.html' = Join-Path $appFolder 'app.html'
+    $radioName = Join-Path $userPath "lua/ge/extensions/$radioName"
+    $secondaryName = Join-Path $userPath "lua/ge/extensions/$secondaryName"
+    $contactName = Join-Path $userPath "lua/vehicle/extensions/auto/$contactName"
     $repairName = Join-Path $userPath "lua/ge/extensions/$repairName"
     $passengerName = Join-Path $userPath "lua/ge/extensions/$passengerName"
     $passengerAssetsName = Join-Path $userPath "mods/$passengerAssetsName"
@@ -420,8 +426,11 @@ $js = [regex]::Replace($js, '(?m)^      scope\.setRacingMode=function[^\r\n]*', 
       };
 '@)
 $js = $js.Replace('          var vol = Number(ret);', "          if (ret == null || ret === '') return;`n          var vol = Number(ret);")
-$hasThunderLink = ([bool]$RadioAudioFolder).ToString().ToLowerInvariant()
-$installedEmsClips = @($extraVoiceFiles.Keys | Where-Object { $audio.ContainsKey($_) } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
+$availableRecordings = @($recordedVoiceNames | Where-Object {
+    $audio.ContainsKey($_) -or (Test-Path -LiteralPath $destinations[$_] -PathType Leaf)
+})
+$hasThunderLink = ($availableRecordings.Count -gt 0).ToString().ToLowerInvariant()
+$installedEmsClips = @($extraVoiceFiles.Keys | Where-Object { $availableRecordings -contains $_ } | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
 $audioIntegration = (Get-Asset 'ems-audio.js').Replace('__HAS_THUNDERLINK__', $hasThunderLink).Replace('__HAS_SCENE_VOICE__', $hasSceneVoice.ToString().ToLowerInvariant()).Replace('__THUNDERLINK_EMS_CLIPS__', (ConvertTo-Json -InputObject $installedEmsClips -Compress))
 $js = Replace-Once $js "        window.bngApi.engineLua('extensions.crashInjuryPro.setRealisticControlState(' + JSON.stringify(jsonStr) + ')');" '        updateDriverInjuryControl(payload);'
 $js = Replace-Once $js "        var jsonStr = JSON.stringify(payload);`n        updateDriverInjuryControl(payload);" '        updateDriverInjuryControl(payload);'

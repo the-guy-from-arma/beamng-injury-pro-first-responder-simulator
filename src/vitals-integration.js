@@ -45,6 +45,7 @@
 
           bySeat[seat.key] = monitorModel.vitalSigns(seat, activeOccupants[seat.key], state.bySeat[seat.key], seat.patientElapsedS);
         });
+        Object.keys(scope.response&&scope.response.patients||{}).forEach(function(key){var p=scope.response.patients[key];if(p.otherVehicle)bySeat[key]=Object.assign({},p.vitals,{dead:p.dead,arrest:p.arrest,status:p.priority});});
         state.bySeat = bySeat;
         state.seat = seats.find(function (seat) { return seat.key === scope.selectedReportSeat; }) || seats[0] || null;
         state.current = state.seat ? bySeat[state.seat.key] : null;
@@ -66,6 +67,7 @@
         scope.selectedReportSeat = key;
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
+      scope.$watch('response', syncVitalSigns);
       scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback', 'ems.open', 'ems.seat', 'ems.unit', 'ems.care.tab',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
