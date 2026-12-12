@@ -540,6 +540,7 @@ $moduleCode = foreach ($file in $modules.Keys) {
 }
 $js = $js.Replace('    link: function (scope, element) {', @'
     link: function (scope, element) {
+      if (!element[0].querySelector('.cip-app')) { scope.$destroy(); return; }
       var responderStyles = element[0].querySelectorAll('style');
       if (responderStyles.length) {
         var retainedStyle = document.getElementById('cip-responder-styles');
@@ -549,9 +550,10 @@ $js = $js.Replace('    link: function (scope, element) {', @'
       var previousResponder = window.__cipResponderInstance;
       if (previousResponder && previousResponder.scope !== scope) {
         if (!previousResponder.scope.$$destroyed) previousResponder.scope.$destroy();
-        if (previousResponder.element[0] !== element[0]) previousResponder.element.empty();
+        var previousHud = previousResponder.root;
+        if (previousHud && previousHud !== element[0].querySelector('.cip-app')) previousHud.remove();
       }
-      var responderInstance = {scope:scope,element:element};
+      var responderInstance = {scope:scope,element:element,root:element[0].querySelector('.cip-app')};
       window.__cipResponderInstance = responderInstance;
       scope.$on('$destroy',function(){if(window.__cipResponderInstance===responderInstance)delete window.__cipResponderInstance;});
 '@)

@@ -1,5 +1,11 @@
 # Releases
 
+## 0.4.2 — 2026-12-11
+
+- Guard redundant UI mount callbacks before they can destroy the active HUD; remove only a replaced HUD root instead of emptying the app container.
+- Keep the restored compact HUD and its upstream styling through UI reloads.
+
+
 ## 0.4.1 — 2026-12-11
 
 - Restore the compact responder HUD, damage/injury toggle and its independent bottom-right anchor. The patient workbench remains separate.
