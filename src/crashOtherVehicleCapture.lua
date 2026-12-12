@@ -16,7 +16,7 @@ function M.updateGFX(dt)
     local sensors=sensors or {}
     s.peakG=math.min(200,math.max(s.peakG,math.sqrt((sensors.gx2 or 0)^2+(sensors.gy2 or 0)^2+(sensors.gz2 or 0)^2)/9.81))
     if time-s.started>=.4 then
-      local data={vehicleId=obj:getId(),otherId=id,deltaV=s.deltaV,peakG=s.peakG,model=obj:getJBeamFilename()}
+      local data={vehicleId=obj:getId(),otherId=id,deltaV=s.deltaV,peakG=s.peakG}
       obj:queueGameEngineLua('if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.recordVehicleContact then extensions.crashEmergencyResponse.recordVehicleContact('..serialize(data)..') end')
       pending[id]=nil
     end

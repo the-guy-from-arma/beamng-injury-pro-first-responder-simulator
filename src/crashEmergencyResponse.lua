@@ -525,7 +525,7 @@ function M.recordVehicleContact(value)
   local model=vehicle:getJBeamFilename()
   local metadata=core_vehicles and core_vehicles.getModel and core_vehicles.getModel(model)
   local kind=metadata and metadata.model and metadata.model.Type
-  if kind=='Prop' or kind=='Trailer' or model=='unicycle' then return false end
+  if kind=='Prop' or kind=='Trailer' or model=='unicycle' or (model and model:match('^pdtd_')) then return false end
   local dv,g=tonumber(data.deltaV),tonumber(data.peakG)
   if not dv or dv~=dv or dv<0 or dv>100 or not g or g~=g or g<0 or g>200 then return false end
   if incident then for _,responder in pairs(incident.fleet.vehicles or {}) do if responder.id==id then return false end end end

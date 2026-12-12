@@ -3,7 +3,7 @@ local mt={}
 mt.__sub=function(a,b)return setmetatable({x=a.x-b.x,length=function(s)return math.abs(s.x)end},mt)end
 obj={getVelocity=function()return setmetatable({x=speed,length=function(s)return math.abs(s.x)end},mt)end,
  getObjectCollisionIds=function(_,ids)if contact then ids[1]=48 end end,getId=function()return 71 end,
- getJBeamFilename=function()return 'testcar'end,queueGameEngineLua=function(_,code)queued[#queued+1]=code end}
+ queueGameEngineLua=function(_,code)queued[#queued+1]=code end}
 sensors={gx2=98.1,gy2=0,gz2=0}
 serialize=function(data)packets[#packets+1]=data;return '{}'end
 local capture=dofile('src/crashOtherVehicleCapture.lua')

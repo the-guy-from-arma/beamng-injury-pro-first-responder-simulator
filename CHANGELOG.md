@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.1 — 2026-12-11
+
+- Remove a GE-only method from the vehicle-VM contact recorder, preventing contact errors on stock vehicles and destruction-mod proxy objects. Exclude destruction proxy models from driver creation.
+
+
 ## 0.5.0 — 2026-12-11
 
 - Detect existing ThunderLink/BlueLine recordings when rebuilding the UI. Keep the original voice files and preferences. Allow turnout recordings to finish after the unit arrives.
