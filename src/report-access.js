@@ -1,6 +1,8 @@
-      scope.injuryHasCurrentReport = function () { return !!lastFullReport; };
+      scope.savedFullReport = null;
+      scope.injuryHasCurrentReport = function () { return !!lastFullReport && !scope.savedFullReport; };
 
       function setFullReportOpen(open) {
+        if (!open) scope.savedFullReport = null;
         if (scope.fullscreen === open) return;
         scope.fullscreen = open;
         applyFullscreenDom(open);
@@ -8,6 +10,7 @@
       }
 
       function showLiveCrashReport(key) {
+        scope.savedFullReport = null;
         if (lastFullReport && scope.hudState !== 'report') {
           pendingTimeouts.forEach(function (timer) { $timeout.cancel(timer); });
           pendingTimeouts = [];
@@ -24,12 +27,54 @@
       }
 
       scope.openReport = function (key) {
-        if (!lastFullReport && !(scope.response && scope.response.crash) &&
-            Array.isArray(sceneRecords) && sceneRecords.length) {
-          scope.openCrashHistory(sceneRecords[0]);
-          return;
+        if (!lastFullReport && Array.isArray(sceneRecords)) {
+          var response = scope.response || {};
+          var record = response.active && response.crash
+            ? sceneRecords.find(function (item) { return item.key === response.recordKey; })
+            : sceneRecords[0];
+          if (record) {
+            scope.savedFullReport = {record: record, tab: 'occupants', seatKey: key, page: 0};
+            refreshSavedFullReport();
+            setFullReportOpen(true);
+            return;
+          }
         }
         showLiveCrashReport(key);
+      };
+
+      function refreshSavedFullReport() {
+        var report = scope.savedFullReport;
+        var section = report.tab === 'reconstruction' ? 'impact' : report.tab;
+        report.model = window.BeamNGHistoryViewer.build(report.record, section, report.seatKey, {
+          width: window.innerWidth || 1440,
+          height: window.innerHeight || 900
+        });
+        var seat = report.model.seat;
+        report.seatKey = seat.key || seat.label;
+        report.page = Math.min(report.model.pages.length - 1, Math.max(0, report.page));
+      }
+
+      scope.selectFullReportTab = function (tab) {
+        var report = scope.savedFullReport;
+        if (!report) {
+          scope.selectInjuryReportTab(tab);
+          return;
+        }
+        report.tab = tab;
+        report.page = 0;
+        refreshSavedFullReport();
+      };
+
+      scope.selectSavedReportSeat = function (seat) {
+        var report = scope.savedFullReport;
+        report.seatKey = seat.key || seat.label;
+        report.page = 0;
+        refreshSavedFullReport();
+      };
+
+      scope.stepSavedFullReport = function (step) {
+        var report = scope.savedFullReport;
+        report.page = Math.min(report.model.pages.length - 1, Math.max(0, report.page + step));
       };
 
       scope.toggleFullscreen = function () {

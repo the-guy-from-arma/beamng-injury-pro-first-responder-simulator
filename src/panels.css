@@ -705,6 +705,29 @@
 }
 .injury-report-empty h2 { margin: 0; }
 .injury-report-empty p { margin: 8px 0 16px; color: #b5cbd8; }
+.injury-saved-report {
+  flex: 1;
+  min-height: 0;
+  width: min(1120px, 100%);
+  align-self: center;
+  overflow: auto;
+  padding: 10px 4px;
+  color: #edf5fb;
+  font: 13px/1.45 system-ui, sans-serif;
+}
+.injury-saved-report-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 12px; }
+.injury-saved-report-pages dl { margin: 7px 0 0; }
+.injury-saved-report-pages dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid #344450;
+}
+.injury-saved-report-pages dt { color: #b5cbd8; }
+.injury-saved-report-pages dd { margin: 0; overflow-wrap: anywhere; }
+.injury-saved-report-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0; }
 .injury-monitor-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
 .injury-monitor-conditions { margin: 9px 0 0; }
 .injury-monitor-conditions > div {

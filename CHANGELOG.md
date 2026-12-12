@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.8 — 2026-12-12
+
+- Keep Full report in the report panel after a reset. It can display the latest saved incident with its occupant findings, recorded vitals, medical bills, insurance, repairs, reconstruction and replay. Crash History stays a separate entry point.
+
+
 ## 0.5.7 — 2026-12-12
 
 - Open the current Full report during injury intake, blackout, or fatality. When the current crash has been reset, open the most recent saved incident. An empty report explains what is available when there are no records.

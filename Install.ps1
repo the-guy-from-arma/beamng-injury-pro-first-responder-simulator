@@ -554,7 +554,8 @@ $html = $html.Replace('Medic 1 automatically starts 20-second external bleeding 
 $anchor = '  <div class="cip-body-row">'
 $emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
-    (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') + (Get-Asset 'report-toolbar.html') + $anchor)
+    (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') +
+    (Get-Asset 'report-toolbar.html') + (Get-Asset 'report-saved.html') + $anchor)
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)

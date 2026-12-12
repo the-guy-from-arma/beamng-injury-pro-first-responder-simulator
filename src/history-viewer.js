@@ -66,13 +66,23 @@
       rows('Incident timings',[row('Response elapsed',time(scene.elapsed)),row('First recorded arrival',time(scene.firstArrival)),row('Last recorded arrival',time(scene.lastArrival)),row('Total units',list(scene.units).length)]);
     }else if(section==='radio'){
       list(scene.log).slice().reverse().forEach(function(e){text(time(e.time)+' · '+e.speaker,e.text);});
-    }else if(section==='costs'){
-      rows('Collision & recovery',[row('Decision',estimate.disposition),row('Pre-loss value',money(estimate.value)),row('Value source',estimate.valueSource),row('Shop estimate',money(estimate.shop)),row('Insurer estimate',money(estimate.market)),row('Repair / value',Number.isFinite(estimate.repairShare)?Math.round(estimate.repairShare*100)+'%':null),row('Salvage',money(estimate.salvage)),row('Payout',money((estimate.collision||{}).paid)),row('Deductible',money((estimate.collision||{}).deductible))]);
-      text('Claim rationale',estimate.reason);
-      rows('Medical ledger',[row('Region',estimate.medicalRegion),row('Billed',money(estimate.billed)),row('Plan allowed',money(estimate.allowed)),row('Insurer share',money(estimate.insurer)),row('Patient share',money(estimate.patient))]);
-      rows('Repair operations',list(estimate.repairLines).map(function(l){return row(l.label+' · '+value(l.quantity,l.unit),money(l.amount));}));
-      list(estimate.bills).forEach(function(b){rows(b.label+' · itemized medical bill',list(b.rows).map(function(l){return row(l.label,money(l.billed));}));});
-      rows('Citation references',list(record.citations).map(function(id){return row('Citation',id);}));
+    }else if(['costs','medical','insurance','repair'].indexOf(section)>=0){
+      var allCosts = section === 'costs';
+      if (allCosts || section === 'insurance') {
+        rows('Collision & recovery',[row('Decision',estimate.disposition),row('Pre-loss value',money(estimate.value)),row('Value source',estimate.valueSource),row('Shop estimate',money(estimate.shop)),row('Insurer estimate',money(estimate.market)),row('Repair / value',Number.isFinite(estimate.repairShare)?Math.round(estimate.repairShare*100)+'%':null),row('Salvage',money(estimate.salvage)),row('Payout',money((estimate.collision||{}).paid)),row('Deductible',money((estimate.collision||{}).deductible))]);
+        if (estimate.reason) text('Claim rationale',estimate.reason);
+      }
+      if (allCosts || section === 'medical') {
+        rows('Medical ledger',[row('Region',estimate.medicalRegion),row('Billed',money(estimate.billed)),row('Plan allowed',money(estimate.allowed)),row('Insurer share',money(estimate.insurer)),row('Patient share',money(estimate.patient))]);
+      }
+      if (allCosts || section === 'repair') {
+        if (!allCosts) rows('Vehicle repair estimate', [row('Vehicle',record.vehicle), row('Shop',money(estimate.shop)), row('Insurer',money(estimate.market))]);
+        rows('Repair operations',list(estimate.repairLines).map(function(l){return row(l.label+' · '+value(l.quantity,l.unit),money(l.amount));}));
+      }
+      if (allCosts || section === 'medical') {
+        list(estimate.bills).forEach(function(b){rows(b.label+' · itemized medical bill',list(b.rows).map(function(l){return row(l.label,money(l.billed));}));});
+      }
+      if (allCosts || section === 'insurance') rows('Citation references',list(record.citations).map(function(id){return row('Citation',id);}));
     }else{
       rows('Archive provenance',[row('Case reference',record.key),row('Schema version',record.version||'Legacy'),row('Created',record.date?new Date(record.date).toLocaleString('en-US'):null),row('Updated',record.updated?new Date(record.updated).toLocaleString('en-US'):null),row('Source release',record.release),row('Replay file',record.replay),row('Pulse retention',list(imp.events).length+' / '+value(imp.pulseCount)),row('Capture retention',list(imp.captures).length+' / '+value(imp.captureCount==null?list(imp.captures).length:imp.captureCount))]);
       text('Reading the evidence','Approach speed, speed change and peak acceleration describe different measurements. Snapshot readings are not necessarily the values at impact. Patient trends use retained samples, not continuous hospital monitoring. Missing values remain “Not recorded”; older incidents cannot gain telemetry that was never saved.');

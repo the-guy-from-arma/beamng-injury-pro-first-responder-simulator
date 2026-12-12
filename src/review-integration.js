@@ -44,9 +44,9 @@
         );
       }
 
-      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'injuryReplayPlayback'], function () {
+      scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'injuryReplayPlayback', function () { return !!scope.savedFullReport; }], function () {
         if (staleInstance()) return;
-        var reconstructing = scope.fullscreen && scope.injuryReport.tab === 'reconstruction';
+        var reconstructing = scope.fullscreen && !scope.savedFullReport && scope.injuryReport.tab === 'reconstruction';
         var paused = scope.injuryReplayPlayback || reconstructing;
         if (paused && !scope.injuryReviewPaused) reviewNeedsClockBaseline = true;
         if (!paused && scope.injuryReviewPaused && bufferQueue.length && !bufferDrainScheduled) {

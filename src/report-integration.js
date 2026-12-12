@@ -29,7 +29,7 @@
       }
 
       function refreshCostEstimate() {
-        if (!scope.fullscreen) return;
+        if (!scope.fullscreen || scope.savedFullReport) return;
         var state = scope.injuryReport;
         var info = scope.vehicleInfo || {};
         var vehicle = reportVehicle && reportVehicle.id === reportVehicleId()
@@ -203,11 +203,13 @@
       });
       scope.$watch('fullscreen', function (open) {
         if (!open) {
+          scope.savedFullReport = null;
           stopReconstruction();
           scope.injuryReport.tab = 'occupants';
           pendingReportVehicleId = null;
           return;
         }
+        if (scope.savedFullReport) return;
         requestReportVehicle();
         refreshCostEstimate();
       });

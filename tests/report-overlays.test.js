@@ -13,17 +13,18 @@ test('full crash report hides the native map and closing it restores the map',()
  scope.emsTreatmentVisible=()=>false;changed(predicate());assert.equal(commands.at(-1).hidden,false);
 });
 
-function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false} = {}) {
+function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false, recordKey} = {}) {
   const calls = [];
   const scope = {
     hudState: state, fullscreen: false, realisticMode: true, deathFadeActive: fatal, unconsciousFadeActive: unconscious,
-    response: {crash: scene},
+    response: {active: scene, crash: scene, recordKey},
     openCrashHistory(record) { calls.push(['history', record && record.key]); }
   };
   const timeout = () => {};
   timeout.cancel = () => {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../src/report-access.js'), 'utf8'), {
     scope, lastFullReport: current, sceneRecords: saved, pendingTimeouts: [], pendingSettleTimeout: null,
+    window: {BeamNGHistoryViewer: require('../src/history-viewer.js')},
     applyFullscreenDom: open => calls.push(['fullscreen', open]),
     enterReportState: () => { scope.hudState = 'report'; },
     flattenReportInjuries: () => [], landInjury() {}, paintReportFigures() {}, trackTimeout() {}, $timeout: timeout
@@ -31,11 +32,29 @@ function reportEntry({state = 'idle', current = null, saved = [], fatal = false,
   return {scope, calls};
 }
 
-test('Full report opens the newest saved incident after reset and shows an empty report when there is no saved crash', () => {
-  const saved = reportEntry({saved: [{key: 'latest'}, {key: 'earlier'}]});
+test('Full report opens the newest saved incident inside Full report, without opening Crash History', () => {
+  const latest = {
+    key: 'latest', vehicle: 'Grand Marshal',
+    occupants: [{key: 'driver', label: 'Driver'}, {key: 'rearRight', label: 'Rear right', vitals: {respiratory: 7, oxygen: 81}}],
+    estimate: {shop: 3500, bills: [{label: 'Rear-right treatment', rows: [{label: 'Observation', billed: 300}]}]}
+  };
+  const saved = reportEntry({saved: [latest, {key: 'earlier'}]});
   saved.scope.openReport();
-  assert.deepEqual(saved.calls, [['history', 'latest']]);
+  assert.deepEqual(saved.calls, [['fullscreen', true]]);
+  assert.equal(saved.scope.savedFullReport.record, latest);
+  assert.equal(saved.scope.savedFullReport.model.seat.key, 'driver');
+  saved.scope.selectSavedReportSeat(latest.occupants[1]);
+  assert.equal(saved.scope.savedFullReport.model.seat.vitals.respiratory, 7);
+  saved.scope.selectFullReportTab('medical');
+  assert.equal(saved.scope.savedFullReport.model.pages[0].cards[0].title, 'Medical ledger');
+  saved.scope.selectFullReportTab('repair');
+  assert.equal(saved.scope.savedFullReport.model.pages[0].cards[0].title, 'Vehicle repair estimate');
+  saved.scope.toggleFullscreen();
+  assert.equal(saved.scope.savedFullReport, null);
+  assert.deepEqual(saved.calls, [['fullscreen', true], ['fullscreen', false]]);
+});
 
+test('Full report shows an empty state if nothing was recorded and can reopen a matching saved incident', () => {
   const empty = reportEntry();
   empty.scope.openReport();
   assert.equal(empty.scope.fullscreen, true);
@@ -46,6 +65,11 @@ test('Full report opens the newest saved incident after reset and shows an empty
   const pending = reportEntry({scene: true, saved: [{key: 'earlier'}]});
   pending.scope.openReport();
   assert.deepEqual(pending.calls, [['fullscreen', true]], 'An active crash must not fall back to an unrelated record');
+  assert.equal(pending.scope.savedFullReport, null);
+
+  const same = reportEntry({scene: true, recordKey: 'active', saved: [{key: 'different'}, {key: 'active'}]});
+  same.scope.openReport();
+  assert.equal(same.scope.savedFullReport.record.key, 'active');
 });
 
 test('Full report opens during intake or unconsciousness and closes independently of the gameplay state', () => {
