@@ -17,10 +17,15 @@
             <div class="injury-cabin-legend" aria-label="Seat status"><span>Empty</span><span>Occupied</span></div>
           </div>
           <p ng-if="!injuryCabinRows.length">This configuration has no passenger seats installed.</p>
+          <nav class="injury-cabin-decks" ng-if="injuryCabinDecks.length > 1" aria-label="Bus decks">
+            <button type="button" ng-repeat="deck in injuryCabinDecks track by deck.key"
+                    ng-attr-aria-pressed="{{ injuryOccupantEditor.deck === deck.key }}"
+                    ng-click="selectInjuryCabinDeck(deck.key)">{{ deck.label }}</button>
+          </nav>
           <div class="injury-cabin-row injury-cabin-side-labels" ng-if="injuryCabinRows.length" aria-hidden="true">
             <span>Row</span><div><span>Left</span><span>Right</span></div>
           </div>
-          <div class="injury-cabin-row" ng-repeat="row in injuryCabinRows track by row.number">
+          <div class="injury-cabin-row" ng-repeat="row in (injuryCabinRows | filter:{deck:injuryOccupantEditor.deck}:true) track by row.number">
             <span>{{ row.number }}</span>
             <div class="injury-cabin-row-seats" role="group" ng-attr-aria-label="Row {{ row.number }}">
               <button type="button" ng-repeat="seat in row.seats track by seat.key"
@@ -38,9 +43,9 @@
              ng-if="injuryOccupantEditor.key === seat.key">
           <div class="injury-occupant-profile-heading">
             <div><h3>{{ seat.label }}</h3>
-              <p ng-if="injuryCabinLayout">{{ seat.key === 'driver' ? 'Driver profile' : (seatByKey[seat.key].occupied ? 'Passenger aboard' : 'Seat empty') }}</p>
+              <p ng-if="injuryCabinLayout">{{ seat.key === 'driver' ? 'Driver profile' : (seat.stockOccupant ? 'Passenger supplied by vehicle configuration' : (seatByKey[seat.key].occupied ? 'Passenger aboard' : 'Seat empty')) }}</p>
             </div>
-            <button type="button" class="injury-ems-button" ng-if="seat.key !== 'driver'"
+            <button type="button" class="injury-ems-button" ng-if="seat.key !== 'driver' && !seat.stockOccupant"
                     ng-class="{'is-primary': injuryCabinLayout && !seatByKey[seat.key].occupied}"
                     ng-click="toggleSeatOccupied(seat.key)">
               {{ seatByKey[seat.key].occupied ? 'Remove passenger' : 'Add passenger' }}

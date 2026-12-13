@@ -73,6 +73,49 @@ local function clearPassengerModels(id, seatSystem)
   visiblePassengers[id] = nil
 end
 
+-- The Capsule defines its seating positions in optional passenger ballast parts.
+-- Read the compatible parts for the installed interior without fitting the ballast.
+local function capsuleCabinSeats(data)
+  if not data.ioCtx then return {} end
+  local partIO = require('jbeam/io')
+  local compatible = partIO.getAvailableSlotNameMap(data.ioCtx) or {}
+  local activeSlots, installedNodes, seats = {}, {}, {}
+  for _, node in pairs(data.vdata.nodes or {}) do
+    if node.name then installedNodes[node.name] = true end
+  end
+  for _, part in pairs(data.vdata.activePartsData) do
+    for _, slot in ipairs(part.slots2 or {}) do
+      if type(slot.name) == 'string' and slot.name:match('^capsule_.*seats.*_ballast$') then
+        activeSlots[slot.name] = true
+      end
+    end
+  end
+  for slotName in pairs(activeSlots) do
+    for _, partName in ipairs(compatible[slotName] or {}) do
+      local part = partIO.getPart(data.ioCtx, partName)
+      for _, slot in ipairs(part and part.slots2 or {}) do
+        local id, deck
+        if type(slot.name) == 'string' then
+          id, deck = slot.name:match('^capsule_dummy_sit_(([lu])%d+%l+)$')
+        end
+        local pos = slot.nodeMove
+        local row, letter
+        if type(slot.description) == 'string' then row, letter = slot.description:match('(%d+)([A-Z]+)$') end
+        if id and row and pos and tonumber(pos.x) and tonumber(pos.y) and tonumber(pos.z) and not seats[id] then
+          local prefix = slot.variables and slot.variables['$prefix']
+          local rotation = slot.nodeRotate or slot.nodeRotate1
+          seats[id] = {id = 'capsule_' .. id, deck = deck == 'u' and 'upper' or 'lower', row = tonumber(row), letter = letter,
+            x = tonumber(pos.x), y = tonumber(pos.y), z = tonumber(pos.z) + .45, yaw = tonumber(rotation and rotation.z) or 0,
+            stockOccupant = prefix and installedNodes[prefix .. '_0'] or false}
+        end
+      end
+    end
+  end
+  local result = {}
+  for _, seat in pairs(seats) do result[#result + 1] = seat end
+  return result
+end
+
 local cachedCabinData, cachedCabin
 local function cabinFor(vehicle)
   local data = core_vehicle_manager and core_vehicle_manager.getVehicleData(vehicle:getId())
@@ -80,7 +123,8 @@ local function cabinFor(vehicle)
   if not vdata or not vdata.activePartsData then return end
   if cachedCabinData == vdata then return cachedCabin end
 
-  local seats, seen = {}, {}
+  local model = vehicle:getJBeamFilename()
+  local seats, seen = model == 'capsule' and capsuleCabinSeats(data) or {}, {}
   for _, part in pairs(vdata.activePartsData) do
     for _, slot in ipairs(part.slots2 or {}) do
       local id = type(slot.name) == 'string' and slot.name:match('^seat_occupant_(%d+[LRC][A-Z]?)$')
@@ -92,13 +136,14 @@ local function cabinFor(vehicle)
     end
   end
   table.sort(seats, function(a, b)
-    local rowA, rowB = tonumber(a.id:match('^%d+')), tonumber(b.id:match('^%d+'))
+    if a.deck ~= b.deck then return (a.deck or '') < (b.deck or '') end
+    local rowA, rowB = a.row or tonumber(a.id:match('^%d+')), b.row or tonumber(b.id:match('^%d+'))
     if rowA ~= rowB then return rowA < rowB end
     if a.x ~= b.x then return a.x > b.x end
     return a.id < b.id
   end)
   cachedCabinData = vdata
-  cachedCabin = (#seats > 3 or vehicle:getJBeamFilename() == 'citybus') and {id = vehicle:getId(), seats = seats} or nil
+  cachedCabin = (#seats > 3 or model == 'citybus' or model == 'capsule') and {id = vehicle:getId(), seats = seats} or nil
   return cachedCabin
 end
 
@@ -130,7 +175,7 @@ function M.syncPassengerModels(value)
     local profile = data.seats[key]
     local mass = tonumber(type(profile) == 'table' and profile.mass or profile)
     modelSeats[key] = seat or cabinSeat
-    if mass then
+    if mass and not (cabinSeat and cabinSeat.stockOccupant) then
       profiles[key] = {age = type(profile) == 'table' and (tonumber(profile.age) or 35) or 35}
     end
     if mass and seat and not seat.isDriver and seat.partPath then

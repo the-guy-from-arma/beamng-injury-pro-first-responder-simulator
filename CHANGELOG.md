@@ -1,5 +1,9 @@
 # Releases
 
+## 0.5.14 — 2026-12-12
+
+- Add the Cycjos Capsule to the bus seating chart. Read the positions defined for its installed cabin configuration and show deck tabs on double-deck versions.
+
 ## 0.5.13 — 2026-12-12
 
 - List the installed passenger seats of the Wentward bus by row. Add or remove a passenger in each seat and set individual profiles. Occupied seats have separate injury reports and EMS patient records.

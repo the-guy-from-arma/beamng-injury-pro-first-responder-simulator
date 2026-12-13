@@ -1,4 +1,7 @@
 .cip-seat-overlay .cip-seat-panel {
+  --ems-text: #f1f5f9;
+  --ems-raised: #1e2834;
+  --ems-accent: #ffbb6d;
   width: min(440px, calc(100vw - 28px));
   max-height: calc(100vh - 36px);
   overflow-y: auto;
@@ -134,6 +137,8 @@
 .injury-cabin-map button[aria-pressed="true"] { border-color: #85e5cf; box-shadow: inset 0 0 0 1px #85e5cf; }
 .injury-cabin-map button.is-occupied { background: #24514b; }
 .injury-cabin-map .injury-cabin-driver { padding-inline: 11px; }
+.injury-cabin-decks { display: flex; gap: 5px; margin: 3px 0; }
+.injury-cabin-map .injury-cabin-decks button { padding-inline: 12px; }
 .injury-cabin-occupants .injury-occupant-profile-heading { display: grid; gap: 10px; }
 .injury-cabin-occupants .injury-occupant-profile-heading button { justify-self: stretch; }
 .injury-cabin-occupants .injury-occupant-slider input { width: 100%; min-width: 0; }

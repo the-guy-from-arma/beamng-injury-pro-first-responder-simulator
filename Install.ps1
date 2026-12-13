@@ -310,6 +310,8 @@ $js = Replace-Once $js "          ['driver', 'frontRight', 'rearLeft', 'rearRigh
           });
 '@
 $js = Replace-Once $js "        if (seatOverride[key]) return true;" "        if (scope.injuryCabinLayout) return !!seatDef(key);`n        if (seatOverride[key]) return true;"
+$js = Replace-Once $js '        return !!(entry && entry.occupied);' "        var def = seatDef(key);`n        return !!((def && def.stockOccupant) || (entry && entry.occupied));"
+$js = Replace-Once $js "      scope.toggleSeatOccupied = function (key) {`n        if (key === 'driver') return;" "      scope.toggleSeatOccupied = function (key) {`n        if (key === 'driver' || !seatDef(key) || seatDef(key).stockOccupant) return;"
 $js = Replace-Once $js "        var x = (def.side === 'right' ? 1 : -1) * SEAT_OFFSET_LATERAL_M;" "        var x = (def.side === 'right' ? 1 : def.side === 'center' ? 0 : -1) * SEAT_OFFSET_LATERAL_M;"
 $js = Replace-Once $js "        return { x: x, y: (def.row === 'front' ? 1 : -1) * SEAT_OFFSET_LONGITUDINAL_M };" "        return { x: x, y: (def.cabinSeat ? def.longitudinal : (def.row === 'front' ? 1 : -1)) * SEAT_OFFSET_LONGITUDINAL_M };"
 $vehicleInfoHandler = [regex]::Match($js, '(?ms)^      scope\.\$on\(''CrashInjuryProVehicleInfo'', function \(event, info\) \{.*?^      \}\);')

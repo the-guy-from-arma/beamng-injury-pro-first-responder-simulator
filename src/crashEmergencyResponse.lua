@@ -400,7 +400,7 @@ local function updateRecords(seats, source)
     local key=source and ('vehicle:'..source.id..':'..seatKey) or seatKey
     local label = seatLabels[seatKey]
     local seatSeed = #seatKey * 701
-    if not source and seatKey:match('^bus_%d+[LRC][A-Z]?$') and type(data.label) == 'string' then
+    if not source and (seatKey:match('^bus_%d+[LRC][A-Z]?$') or seatKey:match('^bus_capsule_[lu]%d+%l+$')) and type(data.label) == 'string' then
       label = data.label:sub(1, 64)
       for index = 1, #seatKey do seatSeed = (seatSeed * 31 + seatKey:byte(index)) % 32749 end
     end

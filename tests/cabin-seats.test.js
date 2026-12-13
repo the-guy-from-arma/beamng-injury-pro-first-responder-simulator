@@ -11,7 +11,7 @@ test('a bus supplies independent seats by row without changing car seat settings
   const context = {
     scope, SEAT_DEFS: carSeats, window: {}, syncTierFromGear() {},
     ensureOccupantProfile(key) { profiles.add(key); },
-    seatDef(key) { return scope.injuryEffectsSeats.find(seat => seat.key === key); }
+    seatDef(key) { return context.SEAT_DEFS.find(seat => seat.key === key); }
   };
   runInNewContext(source, context);
   const ids = ['1LA', '1LB', '1RA', '1RB', '2LW', '2LA', '2RA', '2RW', '8LW', '8LA', '8C', '8RA', '8RW'];
@@ -32,4 +32,14 @@ test('a bus supplies independent seats by row without changing car seat settings
   assert.equal(scope.settings.seats.rearLeft.occupied, true);
   context.applyCabinSeats(info);
   assert.equal(scope.settings.seats.bus_1LB.occupied, true);
+  context.applyCabinSeats({objID: 14, cabin: {seats: [
+    {id: 'capsule_l01a', deck: 'lower', row: 1, letter: 'A', x: -0.9, y: 1.9},
+    {id: 'capsule_u01a', deck: 'upper', row: 1, letter: 'A', x: 0.25, y: -4.8, stockOccupant: true}
+  ]}});
+  assert.deepEqual(Array.from(scope.injuryCabinDecks, deck => deck.key), ['lower', 'upper']);
+  assert.equal(scope.injuryCabinRows[0].seats[0].label, 'Lower deck · Seat 1A');
+  assert.equal(scope.injuryCabinRows[1].seats[0].stockOccupant, true);
+  scope.selectInjuryCabinDeck('upper');
+  assert.equal(scope.injuryOccupantEditor.key, 'bus_capsule_u01a');
+  assert.equal(scope.injuryOccupantEditor.deck, 'upper');
 });

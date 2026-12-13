@@ -597,10 +597,12 @@ print('PASS confirmed other-vehicle contact, duplicate suppression, separate dri
 ems.resetForVehicle(vehicleId)
 ems.updatePatients({vehicleId = vehicleId, patients = {
   {key = 'bus_1LA', label = 'Row 1 left A', injured = true, maxSeverity = 3, vitals = {pulse = 87}},
-  {key = 'bus_8C', label = 'Row 8 center', injured = true, maxSeverity = 3, vitals = {pulse = 104}}
+  {key = 'bus_8C', label = 'Row 8 center', injured = true, maxSeverity = 3, vitals = {pulse = 104}},
+  {key = 'bus_capsule_u01a', label = 'Upper deck · Seat 1A', injured = true, maxSeverity = 2, vitals = {pulse = 91}}
 }})
 local busPatients = current().patients
 assert(busPatients.bus_1LA.label == 'Row 1 left A' and busPatients.bus_8C.label == 'Row 8 center')
 assert(busPatients.bus_1LA.vitals.pulse == 87 and busPatients.bus_8C.vitals.pulse == 104)
 assert(busPatients.bus_1LA.careSeed ~= busPatients.bus_8C.careSeed)
+assert(busPatients.bus_capsule_u01a.label == 'Upper deck · Seat 1A' and busPatients.bus_capsule_u01a.vitals.pulse == 91)
 print('PASS bus seats have independent EMS records.')
