@@ -72,6 +72,7 @@ test('the archive updates one crash across dispatch and retains the stored vital
     occupantIdentity: () => ({ name: 'Avery Reed', id: 'BL-123456789' }),
     activeOccupants: { driver: { age: 21, massKg: 65 } },
     window: { BeamNGClinicalVisuals: require('../src/clinical-visuals'), BeamNGCaseReconstruction: require('../src/case-reconstruction'), addEventListener() {}, removeEventListener() {}, BeamNGHistoryViewer: require('../src/history-viewer'), BeamNGInjuryHistory: history, BeamNGInjuryReportCosts: { estimate },
+      BeamNGOtherVehicles: require('../src/report-other-vehicles'),
       BeamNGInjuryReconstruction: { damageZones: () => [{ key: 'FL', cm: 20 }] } },
     replayStore: () => ({ items: [impact] }), currentImpactEvents: () => [],
     injuryEffectsApi: { readPreference: () => disk }, injuryEffectsStorage: { setItem: (_, json) => { if (quotaFailure) throw Error('Quota exceeded'); disk = JSON.parse(json); } }
@@ -95,10 +96,13 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.equal(disk[0].occupants[0].vitals.pulse, 125);
   assert.equal(disk[0].occupants[0].identity.name, 'Avery Reed');
   scope.response = { active: true, vehicleId: 10, recordKey: 'dispatch-1', location: 'East Coast',
+    vehicles: {15: {id: 15, label: 'Capsule', occupancy: 'recorded', evidence: {deltaV: 9, peakG: 12}}},
     patients: { driver: {
       chart: { entries: [{ id: 1, title: 'Breathing support', before: { oxygen: 69 }, after: { oxygen: 84 } }] },
       coroner: { state: 'received', reference: 'ME-dispatch-1-driver', receivedAt: 95, notes: 'Identity pending.' }
-    } } };
+    }, 'vehicle:15:R8A': {key: 'vehicle:15:R8A', label: 'Row 8 · Capsule', seatLabel: 'Row 8', vehicleId: 15,
+      otherVehicle: true, age: 32, massKg: 70, restraint: 'Belted', identity: {name: 'Jo Vega'}, vitals: {pulse: 91},
+      chart: {entries: [{title: 'Assessment', time: 3}]} } } };
   scope.reportSeats[0].patientElapsedS = 21;
   scope.injuryVitals.bySeat.driver.pulse = 100;
   scope.openCrashHistory();
@@ -107,6 +111,14 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.deepEqual(disk[0].occupants[0].readings.map(sample => sample.pulse), [125, 100]);
   assert.equal(disk[0].occupants[0].chart.entries[0].after.oxygen, 84);
   assert.equal(disk[0].occupants[0].coroner.receivedAt, 95);
+  assert.equal(disk[0].otherVehicles[0].evidence.peakG, 12);
+  assert.equal(disk[0].occupants[1].identity.name, 'Jo Vega');
+  assert.equal(disk[0].occupants[1].vitals.pulse, 91);
+  delete scope.response.vehicles;
+  delete scope.response.patients['vehicle:15:R8A'];
+  scope.openCrashHistory();
+  assert.equal(disk[0].otherVehicles[0].label, 'Capsule');
+  assert.equal(disk[0].occupants[1].chart.entries[0].title, 'Assessment');
   Object.assign(scope.response, { atScene: true, incidentId: 42, vehicleDisposition: 'impound', totalLoss: true });
   scope.concludeEmsScene();
   assert.equal(recoveryRequest.disposition, 'impound');

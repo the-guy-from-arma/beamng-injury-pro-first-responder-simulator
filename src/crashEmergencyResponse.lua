@@ -1,5 +1,6 @@
-local M = {version = 40, release = '0.5.5', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 41, release = '0.5.15', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
+local occupantRosters = {}
 local say
 local serial, clock, publishAfter = 0, 0, 0
 local controlsRequested, controlsLive, gameMenu = false, false, false
@@ -235,6 +236,49 @@ local function inReplay()
   return core_replay and core_replay.getState and core_replay.getState() == 'playback'
 end
 
+local function cabinSeatKey(key)
+  return key:match('^bus_%d+[LRC][A-Z]?$') or key:match('^bus_capsule_[lu]%d+%l+$')
+end
+
+local function labelText(value, limit)
+  if type(value) ~= 'string' or #value > limit then return nil end
+  local text = value:gsub('%c', ' '):match('^%s*(.-)%s*$')
+  return text ~= '' and text or nil
+end
+
+local function profileNumber(value, minimum, maximum)
+  local number = tonumber(value)
+  return number and number >= minimum and number <= maximum and number or nil
+end
+
+function M.recordOccupantRoster(value)
+  if inReplay() then return false end
+  local data = object(value)
+  local id = tonumber(data.vehicleId)
+  if not id or id ~= playerId() or type(data.occupants) ~= 'table' then return false end
+  local occupants, seen = {}, {}
+  for _, seat in ipairs(data.occupants) do
+    local key = type(seat) == 'table' and labelText(seat.key, 48)
+    local label = key and (seatLabels[key] or cabinSeatKey(key) and labelText(seat.label, 64))
+    if label and not seen[key] then
+      local identity
+      if type(seat.identity) == 'table' then
+        local name = labelText(seat.identity.name, 96)
+        if name then
+          identity = {name = name, id = labelText(seat.identity.id, 48),
+            birthDate = labelText(seat.identity.birthDate, 32), age = profileNumber(seat.identity.age, 1, 100)}
+        end
+      end
+      occupants[#occupants + 1] = {key = key, label = label, age = profileNumber(seat.age, 1, 100),
+        massKg = profileNumber(seat.massKg, 2, 300), restraint = labelText(seat.restraint, 48), identity = identity}
+      seen[key] = true
+    end
+  end
+  if not seen.driver then return false end
+  occupantRosters[id] = occupants
+  return true
+end
+
 local function firstOnScene(role, otherRole)
   if not incident then return end
   local first, time
@@ -398,23 +442,30 @@ local function updateRecords(seats, source)
   for _, data in ipairs(seats) do
     local seatKey=type(data.key) == 'string' and data.key or ''
     local key=source and ('vehicle:'..source.id..':'..seatKey) or seatKey
-    local label = seatLabels[seatKey]
+    local seatLabel = source and data.seatLabel or seatLabels[seatKey]
     local seatSeed = #seatKey * 701
-    if not source and (seatKey:match('^bus_%d+[LRC][A-Z]?$') or seatKey:match('^bus_capsule_[lu]%d+%l+$')) and type(data.label) == 'string' then
-      label = data.label:sub(1, 64)
+    if not source and cabinSeatKey(seatKey) and type(data.label) == 'string' then
+      seatLabel = data.label:sub(1, 64)
+    end
+    if source or cabinSeatKey(seatKey) then
       for index = 1, #seatKey do seatSeed = (seatSeed * 31 + seatKey:byte(index)) % 32749 end
     end
-    if source and label then label=label..' · '..source.label end
-    if label then
+    if seatLabel then
+      local label = source and (seatLabel .. ' · ' .. source.label) or seatLabel
       local record = incident.patients[key] or {key = key, label = label, state = 'awaiting_ems',
-        careSeed = incident.id * 7919 + seatSeed, completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
+        careSeed = incident.id * 7919 + seatSeed + (source and source.id % 32749 or 0),
+        completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
       incident.patients[key] = record
-      record.seatKey=seatKey;record.vehicleId=source and source.id or incident.vehicleId
+      record.seatKey=seatKey;record.seatLabel=seatLabel;record.vehicleId=source and source.id or incident.vehicleId
       record.vehicleLabel=source and source.label or 'Your vehicle';record.otherVehicle=source~=nil
       record.evidence=source and source.evidence or nil
       record.neckRisk = data.neckRisk == true
       record.age = tonumber(data.age)
       record.massKg = tonumber(data.massKg)
+      if source then
+        record.restraint = data.restraint
+        record.identity = data.identity
+      end
       if record.fieldCare.medicalDeath then data.dead=true;data.deathCause=record.fieldCare.medicalCause end
       record.injured = data.injured == true
       record.unconscious = data.unconscious == true
@@ -482,8 +533,6 @@ function M.onRegisterQuickAccessMenus()
     end})
 end
 
-M.onExtensionLoaded = M.onRegisterQuickAccessMenus
-
 local function beginIncident(vehicle, crash)
   local id = vehicle:getId()
   serial = serial + 1
@@ -525,6 +574,53 @@ function M.noticeImpact(id)
   emit()
 end
 
+local function otherVehicleOccupants(id)
+  if occupantRosters[id] then return occupantRosters[id], 'recorded' end
+  local occupants = {{key = 'driver', label = seatLabels.driver}}
+  local seatSystem = gameplay_seatOccupants
+  if not seatSystem or not seatSystem.getSeats then return occupants, 'driver_only' end
+  local ok, seats = pcall(seatSystem.getSeats, id)
+  if not ok or type(seats) ~= 'table' then return occupants, 'driver_only' end
+  local labels = {FL = 'Front passenger', FR = 'Front passenger', RL = 'Rear left', RR = 'Rear right',
+    R1L = 'Rear left', R1R = 'Rear right'}
+  local found = {}
+  for _, seat in ipairs(seats) do
+    local key = labelText(seat.seatId, 32)
+    if key and key:match('^[%w_-]+$') and seat.occupied == true and not found[key] then
+      local mass = profileNumber(seat.weight, 2, 300)
+      if seat.isDriver then
+        occupants[1].massKg = mass
+      else
+        occupants[#occupants + 1] = {key = 'native_' .. key,
+          label = labels[key] or labelText(seat.displayName, 64) or ('Seat ' .. key), massKg = mass}
+      end
+      found[key] = true
+    end
+  end
+  return occupants, #occupants > 1 and 'native' or 'driver_only'
+end
+
+local function otherVehicleSource(vehicle, id, model, metadata, deltaV, peakG)
+  local details
+  if core_vehicles and core_vehicles.getVehicleDetails then
+    local ok, result = pcall(core_vehicles.getVehicleDetails, id)
+    if ok and type(result) == 'table' then details = result end
+  end
+  local config = details and details.configs or {}
+  local current = details and details.current or {}
+  local modelName = metadata and labelText(metadata.Name, 96)
+  local brand = metadata and labelText(metadata.Brand, 64)
+  local plate
+  if core_vehicles and core_vehicles.getVehicleLicenseText then
+    local ok, result = pcall(core_vehicles.getVehicleLicenseText, vehicle)
+    if ok then plate = labelText(result, 32) end
+  end
+  local label = modelName and brand and (brand .. ' ' .. modelName) or modelName or model or ('Vehicle ' .. id)
+  return {id = id, label = label, model = model, plate = plate,
+    config = labelText(config.Configuration, 160) or labelText(current.config_key, 160),
+    evidence = {deltaV = deltaV, peakG = peakG, method = 'Measured vehicle contact; estimated occupant injuries'}}
+end
+
 -- Only contact evidence from a vehicle VM can add a second vehicle; no proximity guesses.
 function M.recordVehicleContact(value)
   if settings.racingMode or inReplay() then return false end
@@ -534,8 +630,9 @@ function M.recordVehicleContact(value)
   local vehicle=getObjectByID and getObjectByID(id)
   if not vehicle or vehicle:getClassName()~='BeamNGVehicle' then return false end
   local model=vehicle:getJBeamFilename()
-  local metadata=core_vehicles and core_vehicles.getModel and core_vehicles.getModel(model)
-  local kind=metadata and metadata.model and metadata.model.Type
+  local modelInfo=core_vehicles and core_vehicles.getModel and core_vehicles.getModel(model)
+  local metadata=modelInfo and modelInfo.model
+  local kind=metadata and metadata.Type
   if kind=='Prop' or kind=='Trailer' or model=='unicycle' or (model and model:match('^pdtd_')) then return false end
   local dv,g=tonumber(data.deltaV),tonumber(data.peakG)
   if not dv or dv~=dv or dv<0 or dv>100 or not g or g~=g or g<0 or g>200 then return false end
@@ -545,20 +642,30 @@ function M.recordVehicleContact(value)
   if incident.vehicles[id] then return false end
   local count=0;for _ in pairs(incident.vehicles) do count=count+1 end
   if count>=8 then return false end
-  local source={id=id,label=(metadata and metadata.model and metadata.model.Name) or model or ('Vehicle '..id),
-    evidence={deltaV=dv,peakG=g,method='Measured vehicle contact; estimated game driver injuries',profile='Adult game baseline; age, mass and restraint unknown'}}
+  local occupants, occupancy = otherVehicleOccupants(id)
+  local source = otherVehicleSource(vehicle, id, model, metadata, dv, g)
+  source.occupancy, source.occupantCount = occupancy, #occupants
   incident.vehicles[id]=source
   incident.fleet.protectedVehicles=incident.fleet.protectedVehicles or {};incident.fleet.protectedVehicles[id]=true
   vehicle:queueLuaCommand('ai.setMode("disabled"); input.event("parkingbrake",1,"FILTER_AI")')
-  updateRecords({extensions.crashSecondaryPatients.create(source.evidence)},source)
-  say('Scene','Another involved vehicle: '..source.label..'. Its simulated driver is available in the vehicle selector.')
+  local patients = {}
+  for _, seat in ipairs(occupants) do
+    patients[#patients + 1] = extensions.crashSecondaryPatients.create(source.evidence, seat)
+  end
+  updateRecords(patients, source)
+  say('Scene', 'Another involved vehicle: ' .. source.label .. '. Its occupant records are available in the vehicle selector.')
   emit();return true
 end
 function M.onVehicleSpawned(id)
+  occupantRosters[id] = nil
   local vehicle=getObjectByID and getObjectByID(id)
   if vehicle and vehicle.queueLuaCommand then vehicle:queueLuaCommand("extensions.load('auto/crashOtherVehicleCapture')") end
 end
+function M.onVehicleDestroyed(id)
+  occupantRosters[id] = nil
+end
 function M.onExtensionLoaded()
+  M.onRegisterQuickAccessMenus()
   if be and be.getObjectCount then for i=0,be:getObjectCount()-1 do local v=be:getObject(i);if v then M.onVehicleSpawned(v:getId()) end end end
 end
 
@@ -621,6 +728,7 @@ function M.updatePatients(value)
   if settings.racingMode or inReplay() then return end
   local data = object(value)
   if not data.vehicleId or data.vehicleId ~= playerId() or type(data.patients) ~= 'table' then return end
+  if type(data.occupants) == 'table' then M.recordOccupantRoster(data) end
   if incident and incident.vehicleId ~= data.vehicleId then clear() end
   latest = data
   if incident then
@@ -1288,6 +1396,7 @@ function M.conclude(value)
 end
 
 function M.onClientEndMission()
+  occupantRosters = {}
   cursorRequested = false
   releaseMenuCursor(false)
   M.setGameMasterControls(false)

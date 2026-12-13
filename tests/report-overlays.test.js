@@ -13,11 +13,12 @@ test('full crash report hides the native map and closing it restores the map',()
  scope.emsTreatmentVisible=()=>false;changed(predicate());assert.equal(commands.at(-1).hidden,false);
 });
 
-function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false, recordKey, historyOpen = false} = {}) {
+function reportEntry({state = 'idle', current = null, saved = [], fatal = false, unconscious = false, scene = false, recordKey, historyOpen = false, live = {}} = {}) {
   const calls = [];
   const scope = {
     hudState: state, fullscreen: false, realisticMode: true, deathFadeActive: fatal, unconsciousFadeActive: unconscious,
-    response: {active: scene, crash: scene, recordKey}, ems: {historyOpen},
+    response: {active: scene, crash: scene, recordKey, ...live}, ems: {historyOpen}, injuryReport: {tab: 'occupants'},
+    selectInjuryReportTab(tab) { this.injuryReport.tab = tab; },
     openCrashHistory() { throw new Error('Full report tried to open Crash History'); },
     closeCrashHistory() { this.ems.historyOpen = false; }
   };
@@ -27,11 +28,12 @@ function reportEntry({state = 'idle', current = null, saved = [], fatal = false,
     fs.readFileSync(require.resolve('../src/' + name), 'utf8')).join('\n');
   vm.runInNewContext(source, {
     scope, lastFullReport: current, sceneRecords: saved, pendingTimeouts: [], pendingSettleTimeout: null,
-    window: {BeamNGHistoryViewer: require('../src/history-viewer.js')},
+    window: {BeamNGHistoryViewer: require('../src/history-viewer.js'), BeamNGOtherVehicles: require('../src/report-other-vehicles.js')},
     injuryModules: {BeamNGClinicalVisuals: require('../src/clinical-visuals.js')},
     applyFullscreenDom: open => calls.push(['fullscreen', open]),
     enterReportState: () => { scope.hudState = 'report'; },
-    flattenReportInjuries: () => [], landInjury() {}, paintReportFigures() {}, trackTimeout() {}, $timeout: timeout
+    flattenReportInjuries: () => [], landInjury() {}, paintReportFigures() {}, trackTimeout() {}, $timeout: timeout,
+    reportVehicleId: () => 2
   });
   return {scope, calls};
 }
@@ -135,4 +137,44 @@ test('postmortem report opens through the fatality button while the fatality rem
   assert.equal(scope.fullscreen, true);
   assert.equal(scope.viewingReportPostMortem, true);
   assert.equal(scope.deathFadeActive, true);
+});
+
+test('Full Report opens the secondary patient directly and keeps primary seats separate', () => {
+  const passenger = {key: 'vehicle:15:rearRight', label: 'Rear right', otherVehicle: true, vehicleId: 15, vehicleLabel: 'Capsule'};
+  const record = {key: 'multi', occupants: [{key: 'driver', label: 'Driver'}, passenger]};
+  const {scope} = reportEntry({saved: [record]});
+  scope.openReport(passenger.key);
+  assert.equal(scope.savedFullReport.tab, 'otherVehicles');
+  assert.equal(scope.reportOtherVehicles.patient.key, passenger.key);
+  scope.selectFullReportTab('occupants');
+  assert.equal(scope.savedFullReport.monitor.seats.length, 1);
+  assert.equal(scope.savedFullReport.model.seat.key, 'driver');
+  scope.selectFullReportTab('otherVehicles');
+  assert.equal(scope.reportOtherVehicles.patient.key, passenger.key);
+});
+
+test('a live contact-only report opens even without player injuries and ignores unrelated incidents', () => {
+  const live = {vehicleId: 2, incidentId: 5, vehicles: {15: {id: 15, label: 'Capsule'}}};
+  const current = reportEntry({scene: true, live, saved: [{key: 'unrelated'}]}).scope;
+  current.openReport();
+  assert.equal(current.injuryHasCurrentReport(), true);
+  assert.equal(current.savedFullReport, null);
+  assert.equal(current.injuryReport.tab, 'otherVehicles');
+  assert.equal(current.reportOtherVehicles.vehicle.label, 'Capsule');
+  const unrelated = reportEntry({scene: true, live: {...live, vehicleId: 3}}).scope;
+  unrelated.openReport();
+  assert.equal(unrelated.injuryHasCurrentReport(), false);
+  const primaryOnly = reportEntry({scene: true, live: {...live, vehicles: {2: {id: 2, primary: true}}}}).scope;
+  primaryOnly.openReport();
+  assert.equal(primaryOnly.injuryHasCurrentReport(), false);
+});
+
+test('the current report retains its matched archived secondary records after response clears', () => {
+  const saved = [{key: 'earlier'}, {key: 'current', otherVehicles: [{id: 15, label: 'Capsule'}]}];
+  const {scope} = reportEntry({current: {}, saved});
+  scope.ems.activeRecordVehicle = 2;
+  scope.ems.activeRecordKey = 'current';
+  scope.openReport();
+  scope.selectFullReportTab('otherVehicles');
+  assert.equal(scope.reportOtherVehicles.vehicle.label, 'Capsule');
 });

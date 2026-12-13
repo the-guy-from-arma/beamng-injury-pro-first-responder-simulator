@@ -3,6 +3,7 @@
 
         var monitor = { seats: [], bySeat: Object.create(null), paused: true, archived: true };
         (record.occupants || []).forEach(function (patient, index) {
+          if (window.BeamNGOtherVehicles.otherPatientVehicleId(patient)) return;
           var key = patient.key || patient.label;
           var vital = patient.vitals || {};
           var conditions = (patient.conditions || []).map(function (condition, index) {

@@ -1,0 +1,110 @@
+    <section class="injury-involved-report"
+             ng-if="fullscreen && (savedFullReport ? savedFullReport.tab : injuryReport.tab) === 'otherVehicles'"
+             aria-label="Other vehicles in this crash">
+      <div class="injury-involved-empty" ng-if="!reportOtherVehicles.vehicles.length">
+        <h2>No other-vehicle records</h2>
+        <p>{{ savedFullReport ? 'This saved report contains no records for another vehicle.' : 'No contact with another vehicle has been recorded for this crash.' }}</p>
+      </div>
+      <nav class="injury-involved-vehicles" aria-label="Select an involved vehicle" ng-if="reportOtherVehicles.vehicles.length > 1">
+        <button type="button" ng-repeat="vehicle in reportOtherVehicles.vehicles track by vehicle.id"
+                ng-click="selectReportOtherVehicle(vehicle.id)"
+                ng-class="{'is-selected': reportOtherVehicles.vehicleId === vehicle.id}"
+                ng-attr-aria-pressed="{{ reportOtherVehicles.vehicleId === vehicle.id }}">
+          <b>{{ vehicle.label }}</b>
+          <small>Vehicle {{ $index + 1 }}<span ng-if="vehicle.config"> · {{ vehicle.config }}</span></small>
+        </button>
+      </nav>
+      <div ng-repeat="vehicle in (reportOtherVehicles.vehicle ? [reportOtherVehicles.vehicle] : []) track by vehicle.id">
+        <header class="injury-involved-vehicle">
+          <div>
+            <h2>{{ vehicle.label }}</h2>
+            <p ng-if="vehicle.model || vehicle.config || vehicle.plate">
+              <span ng-if="vehicle.model">{{ vehicle.model }}</span><span ng-if="vehicle.model && vehicle.config"> · </span><span ng-if="vehicle.config">{{ vehicle.config }}</span><span ng-if="(vehicle.model || vehicle.config) && vehicle.plate"> · </span><span ng-if="vehicle.plate">Plate {{ vehicle.plate }}</span>
+            </p>
+            <p ng-if="vehicle.occupancy">{{ vehicle.occupancy }}</p>
+          </div>
+          <dl class="injury-involved-impact" aria-label="This vehicle’s measured impact">
+            <div><dt>Speed change</dt><dd>{{ historyValue(vehicle.evidence.deltaVMph, 'mph') }}</dd></div>
+            <div><dt>Peak acceleration</dt><dd>{{ historyValue(vehicle.evidence.peakG, 'g') }}</dd></div>
+          </dl>
+          <p class="injury-involved-evidence" ng-if="vehicle.evidence.method">{{ vehicle.evidence.method }}</p>
+        </header>
+        <div class="injury-involved-workspace" ng-if="vehicle.patients.length">
+          <nav class="injury-involved-seats" aria-label="Select a driver or passenger">
+            <button type="button" ng-repeat="occupant in vehicle.patients track by occupant.key"
+                    ng-click="selectReportOtherPatient(occupant.key)"
+                    ng-class="{'is-selected': reportOtherVehicles.patientKey === occupant.key, 'is-urgent': occupant.status === 'Immediate' || occupant.status === 'Cardiac arrest' || occupant.status === 'Deceased'}"
+                    ng-attr-aria-pressed="{{ reportOtherVehicles.patientKey === occupant.key }}">
+              <b>{{ occupant.seatLabel }}</b>
+              <span ng-if="occupant.name">{{ occupant.name }}</span>
+              <small>{{ occupant.status || 'Condition not recorded' }}</small>
+            </button>
+          </nav>
+          <article class="injury-involved-patient" ng-repeat="patient in (reportOtherVehicles.patient ? [reportOtherVehicles.patient] : []) track by patient.key"
+                   aria-label="Selected occupant details">
+            <header class="injury-involved-patient-heading">
+              <div>
+                <h3>{{ patient.name || patient.seatLabel }}</h3>
+                <p ng-if="patient.name">{{ patient.seatLabel }}</p>
+                <p ng-if="patient.source">{{ patient.source }}</p>
+              </div>
+              <strong ng-class="{'is-urgent': patient.status === 'Immediate' || patient.status === 'Cardiac arrest' || patient.status === 'Deceased'}">{{ patient.status || 'Condition not recorded' }}</strong>
+            </header>
+            <dl class="injury-involved-profile">
+              <div><dt>Age</dt><dd>{{ patient.age == null ? 'Not recorded' : historyValue(patient.age, 'yr', 0) }}</dd></div>
+              <div><dt>Mass</dt><dd>{{ patient.mass == null ? 'Not recorded' : historyValue(patient.mass, 'kg') }}</dd></div>
+              <div><dt>Restraint</dt><dd>{{ patient.restraint || 'Not recorded' }}</dd></div>
+              <div><dt>Disposition</dt><dd>{{ patient.disposition || 'Not recorded' }}</dd></div>
+              <div ng-if="patient.identityId"><dt>Identity reference</dt><dd>{{ patient.identityId }}</dd></div>
+              <div ng-if="patient.birthDate"><dt>Birth date</dt><dd>{{ patient.birthDate }}</dd></div>
+              <div ng-if="patient.provider"><dt>Care provider</dt><dd>{{ patient.provider }}</dd></div>
+            </dl>
+            <p class="injury-involved-note" ng-if="patient.summary">{{ patient.summary }}</p>
+            <p class="injury-involved-note" ng-if="patient.cause"><b>Recorded cause</b> · {{ patient.cause }}</p>
+            <div class="injury-involved-clinical">
+              <section aria-label="Latest vital signs">
+                <h4>Latest vital signs</h4>
+                <dl class="injury-involved-vitals">
+                  <div><dt>Pulse</dt><dd>{{ historyValue(patient.vitals.pulse, 'bpm', 0) }}</dd></div>
+                  <div><dt>SpO₂</dt><dd>{{ historyValue(patient.vitals.oxygen, '%', 0) }}</dd></div>
+                  <div><dt>Respiration</dt><dd>{{ historyValue(patient.vitals.respiration, '/min', 0) }}</dd></div>
+                  <div><dt>Blood pressure</dt><dd>{{ patient.vitals.systolic == null || patient.vitals.diastolic == null ? '—' : patient.vitals.systolic + '/' + patient.vitals.diastolic + ' mmHg' }}</dd></div>
+                  <div><dt>Blood remaining</dt><dd>{{ historyValue(patient.vitals.remaining, 'mL', 0) }}</dd></div>
+                  <div><dt>Blood lost</dt><dd>{{ historyValue(patient.vitals.lost, 'mL', 0) }}</dd></div>
+                  <div><dt>Ongoing blood loss</dt><dd>{{ historyValue(patient.vitals.bleed, 'mL/min', 0) }}</dd></div>
+                </dl>
+              </section>
+              <section aria-label="Injury findings">
+                <h4>Injury findings</h4>
+                <p ng-if="!patient.findings.length">No injury findings recorded.</p>
+                <ul class="injury-involved-findings" ng-if="patient.findings.length">
+                  <li ng-repeat="finding in patient.findings track by $index">
+                    <b>{{ finding.title }}</b>
+                    <small ng-if="finding.severity || finding.region">{{ finding.severity }}<span ng-if="finding.severity && finding.region"> · </span>{{ finding.region }}</small>
+                    <p ng-if="finding.description">{{ finding.description }}</p>
+                    <p ng-if="finding.cause">{{ finding.cause }}</p>
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <section class="injury-involved-care" ng-if="patient.treatment.length || patient.careEntries.length || patient.handoff">
+              <h4>Documented care</h4>
+              <ul class="injury-involved-treatments" ng-if="patient.treatment.length">
+                <li ng-repeat="treatment in patient.treatment track by $index">{{ treatment }}</li>
+              </ul>
+              <p ng-if="patient.handoff"><b>Hospital handoff</b> · {{ patient.handoff }}</p>
+              <details ng-if="patient.careEntries.length">
+                <summary>Care chart · {{ patient.careEntries.length }} {{ patient.careEntries.length === 1 ? 'entry' : 'entries' }}</summary>
+                <ol class="injury-involved-chart">
+                  <li ng-repeat="entry in patient.careEntries track by $index">
+                    <b>{{ entry.title || 'Care note' }}</b><small ng-if="entry.provider || entry.time != null">{{ entry.provider }}<span ng-if="entry.provider && entry.time != null"> · </span><span ng-if="entry.time != null">{{ emsTime(entry.time) }}</span></small>
+                    <p ng-if="entry.text">{{ entry.text }}</p>
+                  </li>
+                </ol>
+              </details>
+            </section>
+          </article>
+        </div>
+        <p class="injury-involved-note" ng-if="!vehicle.patients.length">No occupant details were recorded for this vehicle.</p>
+      </div>
+    </section>

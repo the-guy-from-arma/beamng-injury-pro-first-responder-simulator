@@ -1,5 +1,11 @@
 # Releases
 
+## 0.5.15 — 2026-12-13
+
+- Add **Other vehicles** after **Replay** in live and saved Crash Reports. Select an involved vehicle and a seat to see the recorded profile, estimated injuries, latest vitals, and documented care.
+- Carry occupied player-configured seats and BeamNG-reported occupied seats into the other vehicle’s EMS roster when contact is recorded. If passenger occupancy is unknown, show the modeled driver and identify the missing roster.
+- Preserve other-vehicle records in Crash History. Older reports display the other-vehicle details they retained.
+
 ## 0.5.14 — 2026-12-12
 
 - Add the Cycjos Capsule to the bus seating chart. Read the positions defined for its installed cabin configuration and show deck tabs on double-deck versions.

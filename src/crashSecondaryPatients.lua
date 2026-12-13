@@ -1,7 +1,8 @@
 -- Estimated game patients for contacted vehicles without a local Injury Mod occupant model.
 local M = {}
 local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
-function M.create(evidence)
+function M.create(evidence, seat)
+  seat = seat or {}
   local dv=clamp(tonumber(evidence.deltaV) or 0,0,100)
   local g=clamp(tonumber(evidence.peakG) or 0,0,200)
   local level=dv>=14 and 4 or dv>=8 and 3 or dv>=3 and 2 or g>=8 and 2 or 1
@@ -9,7 +10,8 @@ function M.create(evidence)
   if level>=2 then findings[#findings+1]={title='Simulated chest contusion',region='chest',severity=level>=3 and 'Serious' or 'Moderate'} end
   if level>=3 then findings[#findings+1]={title='Simulated right lower-leg fracture with open wound',region='lowerLeg',severity='Serious'} end
   if level>=4 then findings[#findings+1]={title='Suspected simulated internal injury',region='abdomen',severity='Severe'} end
-  return {key='driver',injured=level>=2,maxSeverity=level,critical=level>=4,unconscious=level>=4,
+  return {key=seat.key or 'driver',seatLabel=seat.label or 'Driver',age=seat.age,massKg=seat.massKg,
+    restraint=seat.restraint,identity=seat.identity,injured=level>=2,maxSeverity=level,critical=level>=4,unconscious=level>=4,
     distress=level>=3,failingBreathing=false,internal=level>=4,external=level>=3,limb=level>=3,
     bleedingLimb=level>=3,bleedingTarget='Right lower-leg open wound',limbTarget='Right lower-leg fracture',
     bleeding=level>=3 and 180 or 0,neckRisk=level>=2,findings=findings,

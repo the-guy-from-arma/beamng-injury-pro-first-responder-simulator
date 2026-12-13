@@ -3207,3 +3207,189 @@ body.cip-gm-active :is(.ui-app-host, .bngApp, .app-infobar-wrapper) { visibility
 .cip-app.cip-fullscreen .cip-content-col{overflow-y:auto!important;overscroll-behavior:contain;scrollbar-gutter:stable}.cip-app.cip-fullscreen .injury-monitor{flex-shrink:0}.injury-monitor-screen{grid-template-columns:minmax(0,1fr) minmax(122px,.32fr)}.injury-monitor-readouts>div:last-child b{font-size:clamp(18px,2vw,27px);white-space:nowrap}
 
 body:has(.cip-portal-root.injury-treatment-open) .minimap-container-wrapper{visibility:hidden!important;pointer-events:none!important}
+
+.injury-involved-report {
+  --involved-panel: #17222d;
+  --involved-deep: #101923;
+  --involved-line: #36495a;
+  --involved-text: #e9f0f5;
+  --involved-muted: #a9becf;
+  --involved-accent: #93d4ee;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 2px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  color: var(--involved-text);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.injury-involved-report :is(h2, h3, h4, p, dl, dd, ul, ol) { margin: 0; }
+.injury-involved-report h2 { font-size: 22px; }
+.injury-involved-report h3 { font-size: 18px; }
+.injury-involved-report h4 { font-size: 13px; }
+.injury-involved-report :is(p, dt, small) { color: var(--involved-muted); }
+.injury-involved-report :is(dd, h2, h3, b, small, p) { overflow-wrap: anywhere; }
+.injury-involved-report :is(.is-urgent, .is-urgent small) { color: #ffc1b5; }
+
+.injury-involved-vehicles,
+.injury-involved-treatments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.injury-involved-vehicles { margin-bottom: 8px; }
+.injury-involved-vehicles button,
+.injury-involved-seats button {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--involved-line);
+  border-radius: 6px;
+  background: var(--involved-panel);
+  color: var(--involved-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.injury-involved-report button:hover,
+.injury-involved-report button.is-selected {
+  border-color: var(--involved-accent);
+  background: #20384a;
+}
+
+.injury-involved-report :is(button, summary):focus-visible {
+  outline: 2px solid var(--involved-accent);
+  outline-offset: 2px;
+}
+
+.injury-involved-report button.is-selected { box-shadow: inset 3px 0 var(--involved-accent); }
+
+.injury-involved-vehicle,
+.injury-involved-empty,
+.injury-involved-patient {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--involved-line);
+  border-radius: 8px;
+  background: var(--involved-panel);
+}
+
+.injury-involved-vehicle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.injury-involved-vehicle > div > p { margin-top: 3px; }
+.injury-involved-evidence { grid-column: 1 / -1; font-size: 11px; }
+
+.injury-involved-impact,
+.injury-involved-profile,
+.injury-involved-vitals {
+  display: grid;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.injury-involved-impact { grid-template-columns: repeat(2, minmax(105px, 1fr)); }
+.injury-involved-profile { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.injury-involved-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.injury-involved-report dl > div {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--involved-line);
+  border-radius: 5px;
+  background: var(--involved-deep);
+}
+
+.injury-involved-report dt { font-size: 11px; }
+.injury-involved-report dd { font-weight: 650; }
+.injury-involved-impact dd { color: var(--involved-accent); font-size: 15px; }
+
+.injury-involved-workspace {
+  display: grid;
+  grid-template-columns: minmax(132px, .27fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.injury-involved-seats {
+  display: grid;
+  gap: 5px;
+  max-height: 400px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.injury-involved-seats button > span { color: var(--involved-muted); }
+.injury-involved-seats button small { font-size: 11px; }
+
+.injury-involved-patient-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.injury-involved-patient-heading strong { color: var(--involved-accent); }
+.injury-involved-report .injury-involved-note { margin-top: 8px; }
+.injury-involved-report .injury-involved-empty p { margin-top: 6px; }
+
+.injury-involved-clinical {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.injury-involved-clinical h4,
+.injury-involved-care h4 { margin-bottom: 5px; }
+.injury-involved-findings,
+.injury-involved-chart,
+.injury-involved-treatments { padding: 0; list-style: none; }
+
+.injury-involved-findings > li,
+.injury-involved-chart > li {
+  display: grid;
+  gap: 2px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--involved-line);
+}
+
+.injury-involved-findings > li:first-child { padding-top: 0; }
+.injury-involved-chart > li { grid-template-columns: minmax(0, 1fr) auto; }
+.injury-involved-chart > li p { grid-column: 1 / -1; }
+.injury-involved-care { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--involved-line); }
+
+.injury-involved-treatments li {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--involved-deep);
+  color: var(--involved-muted);
+}
+
+.injury-involved-care :is(details, p) { margin-top: 6px; }
+.injury-involved-care summary { color: var(--involved-accent); cursor: pointer; }
+
+@media (max-width: 740px) {
+  .injury-involved-vehicle,
+  .injury-involved-workspace { grid-template-columns: 1fr; }
+  .injury-involved-seats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); max-height: 175px; }
+  .injury-involved-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 460px) {
+  .injury-involved-clinical { grid-template-columns: 1fr; }
+}

@@ -584,7 +584,7 @@ $anchor = '  <div class="cip-body-row">'
 $emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
     (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') +
-    (Get-Asset 'report-toolbar.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html') + (Get-Asset 'report-cabin-figures.html'))
+    (Get-Asset 'report-toolbar.html') + (Get-Asset 'report-other-vehicles.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html') + (Get-Asset 'report-cabin-figures.html'))
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -607,7 +607,7 @@ foreach ($seatKey in @('driver', 'frontRight', 'rearLeft', 'rearRight')) {
     $vital = "injuryVitals.bySeat.$seatKey"
     $html = Replace-Once $html "{{ $label }}" "{{ ($vital.dead ? $label : $vital.summary) || $label }}"
 }
-$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-class="{''injury-saved-layout'': savedFullReport || (fullscreen && injuryCabinLayout), ''injury-saved-no-figures'': savedFullReport && !savedFullReport.monitor.seats.length}" ng-show="!fullscreen || injuryHasCurrentReport() || savedFullReport">'
+$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-class="{''injury-saved-layout'': savedFullReport || (fullscreen && injuryCabinLayout), ''injury-saved-no-figures'': savedFullReport && !savedFullReport.monitor.seats.length}" ng-show="!fullscreen || ((injuryHasCurrentReport() || savedFullReport) && !showReportOtherVehicles())">'
 $html = Replace-Once $html 'ng-if="hudState !== ''idle'' && !compactBodiesOnly()" ng-style="contentColStyle()"' 'ng-if="savedFullReport || (hudState !== ''idle'' && !compactBodiesOnly())" ng-style="savedFullReport || (fullscreen && injuryCabinLayout) ? {} : contentColStyle()"'
 $html = Replace-Once $html '<div class="cip-figure-col" ng-class=' '<div class="cip-figure-col" ng-show="!savedFullReport && !(fullscreen && injuryCabinLayout)" ng-class='
 $html = Replace-Once $html 'realisticMode && unconsciousFadeVisible && !viewingReportPostMortem' 'realisticMode && unconsciousFadeVisible && !fullscreen'
@@ -621,6 +621,7 @@ $modules = [ordered]@{
     'report-vitals.js' = 'BeamNGInjuryVitals'
     'history-snapshot.js' = 'BeamNGInjuryHistory'
     'history-viewer.js' = 'BeamNGHistoryViewer'
+    'report-other-vehicles.js' = 'BeamNGOtherVehicles'
     'care-workspace.js' = 'BeamNGCareWorkspace'
     'clinical-visuals.js' = 'BeamNGClinicalVisuals'
     'case-reconstruction.js' = 'BeamNGCaseReconstruction'

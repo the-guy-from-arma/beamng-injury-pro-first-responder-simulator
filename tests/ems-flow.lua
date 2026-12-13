@@ -579,6 +579,8 @@ assert(ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=12,peakG=
 assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=15,peakG=30}),'Repeat contact must not reset care')
 local otherKey='vehicle:71:driver';local otherPatient=current().patients[otherKey]
 assert(otherPatient.otherVehicle and otherPatient.vehicleId==71 and current().vehicles[71].label=='Test Coupe')
+assert(current().vehicles[71].occupancy=='driver_only' and current().vehicles[71].occupantCount==1)
+assert(otherPatient.seatLabel=='Driver' and not otherPatient.identity and not otherPatient.age and not otherPatient.massKg and not otherPatient.restraint)
 ems.updatePatients({vehicleId=vehicleId,patients={{key='driver',injured=true,maxSeverity=2,vitals={pulse=88}}}})
 assert(current().patients.driver~=current().patients[otherKey],'Drivers must have independent care records')
 incident=current().incidentId;assert(ems.dispatch({incidentId=incident,units={'ems'}}));ems.onUpdate(12,12);ems.requestState()
@@ -593,6 +595,66 @@ for i=1,70 do ems.fieldContact({incidentId=incident,token=t,site='rightLeg',cont
 ems.requestState();assert(current().patients[otherKey].fieldCare.bleeding and not current().patients.driver.fieldCare.bleeding)
 replayState='playback';assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=14,peakG=22}));replayState='inactive'
 print('PASS confirmed other-vehicle contact, duplicate suppression, separate driver identity and working examination/tourniquet care.')
+
+-- A vehicle used earlier in the mission keeps its explicit occupant roster when control changes.
+ems.resetForVehicle(vehicleId)
+local primaryId = vehicleId
+vehicleId = 71
+assert(not ems.recordOccupantRoster({vehicleId=primaryId,occupants={{key='driver'}}}))
+local recordedRoster = {
+  {key='driver',age=32,massKg=79.5,restraint='Seatbelt',identity={name='Test Driver',id='SIM-32',age=32}},
+  {key='frontRight',age=25,massKg=62,restraint='No belt',identity={name='Test Passenger'}},
+  {key='bus_capsule_u01a',label='Upper deck · Seat 1A',age=40,massKg=90},
+  {key='frontRight',age=55},
+  {key='not_a_seat',label='Invalid'}
+}
+ems.updatePatients({vehicleId=vehicleId,patients={},occupants=recordedRoster})
+assert(not ems.recordOccupantRoster({vehicleId=vehicleId,occupants={{key='frontRight'}}}),
+  'An incomplete publication cannot replace the recorded roster')
+recordedRoster[1].identity.name = 'Mutated input'
+recordedRoster[2].massKg = 5
+vehicleId = primaryId
+core_vehicles.getVehicleDetails=function(id)
+  assert(id==71)
+  return {current={config_key='sport'},configs={Configuration='Sport (Manual)'}}
+end
+core_vehicles.getVehicleLicenseText=function() return 'TEST 71' end
+assert(ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=12,peakG=25}))
+local partner=current().vehicles[71]
+local driver=current().patients[otherKey]
+local passenger=current().patients['vehicle:71:frontRight']
+local upper=current().patients['vehicle:71:bus_capsule_u01a']
+assert(partner.occupancy=='recorded' and partner.occupantCount==3 and partner.model=='testcar')
+assert(partner.config=='Sport (Manual)' and partner.plate=='TEST 71' and partner.evidence.deltaV==12)
+assert(driver.identity.name=='Test Driver' and driver.age==32 and driver.massKg==79.5 and driver.restraint=='Seatbelt')
+assert(passenger.identity.name=='Test Passenger' and passenger.massKg==62 and passenger.seatLabel=='Front passenger')
+assert(upper.seatLabel=='Upper deck · Seat 1A' and upper.age==40 and upper.otherVehicle)
+driver.fieldCare.bleeding = true
+ems.onUpdate(.1,.1);ems.requestState()
+assert(current().patients[otherKey].fieldCare.bleeding and not current().patients[passenger.key].fieldCare.bleeding)
+assert(current().patients[upper.key].seatLabel==upper.seatLabel and current().patients[passenger.key].identity.name=='Test Passenger')
+assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=16,peakG=34}))
+assert(current().patients[otherKey].fieldCare.bleeding and current().vehicles[71].evidence.deltaV==12)
+
+-- An object that reuses the vehicle ID cannot inherit the old profiles. Native occupancy is explicit.
+ems.resetForVehicle(vehicleId)
+ems.onVehicleDestroyed(71)
+gameplay_seatOccupants = {getSeats = function(id)
+  assert(id==71)
+  return {
+    {seatId='FL',isDriver=true,occupied=true,weight=82},
+    {seatId='FR',occupied=false},
+    {seatId='RL',occupied=true,weight=69},
+  }
+end}
+assert(ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=3,peakG=10}))
+assert(current().vehicles[71].occupancy=='native' and current().vehicles[71].occupantCount==2)
+assert(not current().patients[otherKey].identity and current().patients[otherKey].massKg==82)
+assert(not current().patients['vehicle:71:native_FR'])
+local nativePassenger=current().patients['vehicle:71:native_RL']
+assert(nativePassenger and nativePassenger.seatLabel=='Rear left' and nativePassenger.massKg==69)
+gameplay_seatOccupants=nil
+print('PASS other-vehicle configuration, explicit roster and native occupancy, stable patient profiles, and cleanup on vehicle destruction.')
 
 ems.resetForVehicle(vehicleId)
 ems.updatePatients({vehicleId = vehicleId, patients = {

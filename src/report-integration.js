@@ -13,7 +13,8 @@
           structure: null, loadingStructure: false },
         tabs: [{ key: 'occupants', label: 'Occupants' }, { key: 'medical', label: 'Medical bills' },
           { key: 'insurance', label: 'Insurance' }, { key: 'repair', label: 'Vehicle repair' },
-          { key: 'reconstruction', label: 'Reconstruction' }, { key: 'replay', label: 'Replay' }] };
+          { key: 'reconstruction', label: 'Reconstruction' }, { key: 'replay', label: 'Replay' },
+          { key: 'otherVehicles', label: 'Other vehicles' }] };
 
       function reportVehicleId() {
         var id = Number(currentVehId || scope.vehicleInfo && scope.vehicleInfo.objID);

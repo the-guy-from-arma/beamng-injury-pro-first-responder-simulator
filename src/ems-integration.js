@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.14';
+      ems.uiVersion = '0.5.15';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -40,7 +40,7 @@
         c.page=Math.max(0,Math.min(Math.floor(c.page||0),c.pageCount-1));
         c.pageData=model.pages[Math.min(c.page,model.pages.length-1)];
         c.visibleActions=c.actions.slice(c.page*perPage,(c.page+1)*perPage);
-        c.identity=patient.otherVehicle ? {name:'Simulated other-vehicle driver'} : patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
+        c.identity=patient.otherVehicle ? patient.identity || {} : patient.key && typeof occupantIdentity==='function' ? occupantIdentity(patient.key) : {};
         c.region=c.region||'all';c.zones=clinicalVisuals.body(patient);
         var region=c.zones.find(function(z){return z.key===c.region;});
         c.regionLabel=region?region.label:'Injuries found';
@@ -272,7 +272,13 @@
               : 'No injury findings on this assessment.'
           };
         });
-        emsCommand('updatePatients', { vehicleId: Number(currentVehId), patients: patients });
+        var occupants = seats.map(function (seat, index) {
+          var profile = patients[index];
+          var identity = identities && identities[seat.key];
+          return { key: profile.key, label: profile.label, age: profile.age, massKg: profile.massKg,
+            restraint: seat.restraintLabel, identity: identity && identity.age === Math.round(profile.age) ? identity : undefined };
+        });
+        emsCommand('updatePatients', { vehicleId: Number(currentVehId), patients: patients, occupants: occupants });
       }
 
       function syncPassengerModels(seats) {
@@ -489,13 +495,14 @@
         if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
         if(!data.active && !ems.backendUpgraded && emsApi && emsApi.engineLua){
           ems.backendUpgraded=true;
-          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=40 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.load('crashEmergencyFleet','crashEmergencyResponse') end");
+          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=41 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.unload('crashSecondaryPatients');extensions.load('crashSecondaryPatients','crashEmergencyFleet','crashEmergencyResponse') end");
         }
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });
         ems.roster = Object.keys(data.patients || {}).map(function (key) { return data.patients[key]; });
         var priority = { Immediate: 0, Delayed: 1, Minor: 2, Deceased: 3 };
         ems.roster.sort(function (a, b) { return priority[a.priority] - priority[b.priority]; });
         ems.patientAssignments=careWorkspace.assignments(data);
+        if (scope.fullscreen && !scope.savedFullReport && scope.showReportOtherVehicles()) refreshReportOtherVehicles();
         ems.coronerRoster = ems.roster.filter(function (patient) { return patient.dead && patient.coroner; });
         if (!data.active || !data.atScene || scope.injuryReplayPlayback) ems.open = false;
         if (!ems.roster.some(function (patient) { return patient.key === ems.seat; })) {

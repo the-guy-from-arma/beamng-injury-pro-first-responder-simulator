@@ -33,10 +33,12 @@
 
       function recordCrash(status, replayPath) {
         if (staleInstance() || scope.injuryReviewPaused || scope.injuryReplayPlayback || currentVehId == null) return false;
-        var response = scope.response || {};
+        var response = scope.response && Number(scope.response.vehicleId) === Number(currentVehId) ? scope.response : {};
+        var otherVehicleModel = window.BeamNGOtherVehicles;
+        var involvedVehicles = otherVehicleModel.snapshotVehicles(response);
         var seats = scope.reportSeats || [];
         var impacted = seats.some(function (seat) { return seat.dead || (seat.injuries && seat.injuries.length); });
-        if (!impacted && !(sessionCrashPeakG >= 8)) return false;
+        if (!impacted && !(sessionCrashPeakG >= 8) && !(response.crash && involvedVehicles.length)) return false;
         var items = replayStore().items;
         var capture = items.find(function (item) { return item && item.injuryHistoryKey; });
         var linked = response.vehicleId === Number(currentVehId) ? response.recordKey : null;
@@ -88,10 +90,32 @@
           saved.readings = readings.length > 16 ? [readings[0]].concat(readings.slice(-15)) : readings;
           return saved;
         });
-        Object.keys(response.patients||{}).forEach(function(key){var p=response.patients[key];if(!p.otherVehicle)return;
-          var seat={key:key,label:p.label,dead:p.dead,stateText:p.priority,patientElapsedS:response.elapsed,fieldCare:p.fieldCare,injuries:(p.findings||[]).map(function(f){return {title:f.title,region:f.region,severityWord:f.severity};})};
-          var saved=historyModel.patientSnapshot(seat,{},p.vitals||{},p);saved.vehicleId=p.vehicleId;saved.vehicleLabel=p.vehicleLabel;saved.evidence=p.evidence;saved.identity={name:'Simulated other-vehicle driver'};patients.push(saved);
+        var secondaryPatients = new Map();
+        (old && old.occupants || []).forEach(function (patient) {
+          if (otherVehicleModel.otherPatientVehicleId(patient)) secondaryPatients.set(patient.key, patient);
         });
+        Object.values(response.patients || {}).forEach(function (patient) {
+          if (!otherVehicleModel.otherPatientVehicleId(patient)) return;
+          var previous = secondaryPatients.get(patient.key) || {};
+          var seat = { key: patient.key, label: patient.label, dead: patient.dead, stateText: patient.priority,
+            deathCause: patient.cause, patientElapsedS: response.elapsed, fieldCare: patient.fieldCare,
+            restraintLabel: patient.restraint, injuries: (patient.findings || []).map(function (finding) {
+              return { title: finding.title, region: finding.region, severityWord: finding.severity,
+                aisSeverity: finding.ais, cause: finding.cause, plainDescription: finding.description };
+            }) };
+          var saved = historyModel.patientSnapshot(seat, { age: patient.age, massKg: patient.massKg }, patient.vitals || {}, patient);
+          var assignment = ems.patientAssignments && ems.patientAssignments[patient.key];
+          secondaryPatients.set(patient.key, Object.assign(saved, {
+            otherVehicle: true, vehicleId: patient.vehicleId, vehicleLabel: patient.vehicleLabel, seatLabel: patient.seatLabel,
+            evidence: patient.evidence, identity: patient.identity || previous.identity, summary: patient.summary,
+            assignment: assignment ? { provider: assignment.provider, action: assignment.action,
+              stage: assignment.stage, status: assignment.status } : previous.assignment,
+            chart: saved.chart || previous.chart, coroner: saved.coroner || previous.coroner
+          }));
+        });
+        secondaryPatients.forEach(function (patient) { patients.push(patient); });
+        var savedVehicles = new Map((old && old.otherVehicles || []).map(function (vehicle) { return [String(vehicle.id), vehicle]; }));
+        involvedVehicles.forEach(function (vehicle) { savedVehicles.set(String(vehicle.id), vehicle); });
         var scene = {
           elapsed: response.elapsed,
           equipment: response.scene && Array.isArray(response.scene.props) ? response.scene.props.slice() : [],
@@ -110,13 +134,14 @@
         scene.firstArrival = arrivalTimes.length ? Math.min.apply(null,arrivalTimes) : null;
         scene.lastArrival = arrivalTimes.length ? Math.max.apply(null,arrivalTimes) : null;
         var record = {
-          version: 5, release: '0.5.0',
+          version: 6, release: '0.5.15',
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),
           status: status,
           location: response.location || old && old.location || 'Crash scene',
           vehicle: vehicle.name, vehicleData: vehicle, impacts: impacts, occupants: patients,
+          otherVehicles: Array.from(savedVehicles.values()),
           estimate: historyModel.estimateSnapshot(estimate), scene: scene.log.length ? scene : old && old.scene || scene,
           injuryCount: patients.filter(function (patient) { return patient.dead || patient.findings.length; }).length,
           deaths: patients.filter(function (patient) { return patient.dead; }).length,
