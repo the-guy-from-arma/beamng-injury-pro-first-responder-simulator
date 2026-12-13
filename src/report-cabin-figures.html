@@ -1,0 +1,14 @@
+    <aside class="injury-saved-figures injury-cabin-figures" ng-if="fullscreen && injuryCabinLayout && !savedFullReport" aria-label="Cabin injury diagrams">
+      <div class="cip-occupant-grid cip-multi">
+        <button type="button" class="cip-occupant-cell injury-saved-figure" ng-repeat="seat in reportSeats track by seat.key"
+                ng-class="{'cip-seat-dead': seat.dead}" ng-attr-aria-pressed="{{ injuryVitals.seat.key === seat.key }}"
+                ng-click="selectInjuryMonitorSeat(seat.key); selectFullReportTab('occupants')">
+          <span class="cip-pax-body-target" data-cip-report-figure="{{ seat.key }}" aria-hidden="true"></span>
+          <span class="cip-seat-readout">
+            <b class="cip-seat-pct" ng-if="seat.survivalPercent !== null" ng-class="'cip-band-' + seatBandKey(seat.survivalPercent)">{{ pct(seat.survivalPercent) }}%</b>
+            <span class="cip-seat-state">{{ injuryVitals.bySeat[seat.key].summary || seat.stateText }}</span>
+            <span class="cip-seat-label">{{ seat.label }}</span>
+          </span>
+        </button>
+      </div>
+    </aside>

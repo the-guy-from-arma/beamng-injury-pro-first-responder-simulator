@@ -1,5 +1,9 @@
 # Releases
 
+## 0.5.13 — 2026-12-12
+
+- List the installed passenger seats of the Wentward bus by row. Add or remove a passenger in each seat and set individual profiles. Occupied seats have separate injury reports and EMS patient records.
+
 ## 0.5.12 — 2026-12-12
 
 - Show **Reset vehicle** in the mini HUD outside an EMS incident and **Reset scene** during an active incident. Both actions confirm the reset of the current vehicle.

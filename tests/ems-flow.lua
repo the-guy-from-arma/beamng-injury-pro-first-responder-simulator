@@ -593,3 +593,14 @@ for i=1,70 do ems.fieldContact({incidentId=incident,token=t,site='rightLeg',cont
 ems.requestState();assert(current().patients[otherKey].fieldCare.bleeding and not current().patients.driver.fieldCare.bleeding)
 replayState='playback';assert(not ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=14,peakG=22}));replayState='inactive'
 print('PASS confirmed other-vehicle contact, duplicate suppression, separate driver identity and working examination/tourniquet care.')
+
+ems.resetForVehicle(vehicleId)
+ems.updatePatients({vehicleId = vehicleId, patients = {
+  {key = 'bus_1LA', label = 'Row 1 left A', injured = true, maxSeverity = 3, vitals = {pulse = 87}},
+  {key = 'bus_8C', label = 'Row 8 center', injured = true, maxSeverity = 3, vitals = {pulse = 104}}
+}})
+local busPatients = current().patients
+assert(busPatients.bus_1LA.label == 'Row 1 left A' and busPatients.bus_8C.label == 'Row 8 center')
+assert(busPatients.bus_1LA.vitals.pulse == 87 and busPatients.bus_8C.vitals.pulse == 104)
+assert(busPatients.bus_1LA.careSeed ~= busPatients.bus_8C.careSeed)
+print('PASS bus seats have independent EMS records.')

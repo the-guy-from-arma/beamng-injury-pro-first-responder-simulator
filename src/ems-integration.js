@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.12';
+      ems.uiVersion = '0.5.13';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -251,7 +251,7 @@
           var awareness = conditions.find(function (entry) { return entry.key === 'consciousness'; }) || {};
           var monitor = scope.injuryVitals && scope.injuryVitals.bySeat[seat.key] || {};
           return {
-            key: seat.key, age: occupantForSeat(seat).age, massKg: occupantForSeat(seat).massKg,
+            key: seat.key, label: seat.label, age: occupantForSeat(seat).age, massKg: occupantForSeat(seat).massKg,
             neckRisk: sessionCrashPeakG >= 12 || sessionRolloverQuarterTurns > 0 || findings.some(function (f) { return /neck|cervical/i.test(f.region || f.title || ''); }), dead: !!seat.dead, deathCause: seat.deathCause,
             injured: findings.length > 0, bleeding: seat.bloodLossMlMin || 0,
             maxSeverity: findings.reduce(function (worst, injury) { return Math.max(worst, injury.aisSeverity || 0); }, 0),

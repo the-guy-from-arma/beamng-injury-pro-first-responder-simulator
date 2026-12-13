@@ -23,8 +23,8 @@
       scope.injuryOccupantEditor = { key: 'driver', restraint: {} };
       scope.injuryEffectsQueuedOccupants = false;
 
-      occupantSeats.forEach(function (seat) {
-        var key = seat.key;
+      function ensureOccupantProfile(key) {
+        if (activeOccupants[key]) return;
         var preset = typeof testProfileFor === 'function' ? testProfileFor(key) : {};
         var priorAge = injuryEffectsApi.readAge(priorAges && priorAges[key], injuryEffectsApi.readAge(preset.age, 35));
         var saved = savedOccupants[key] || {};
@@ -33,7 +33,9 @@
           massKg: injuryEffectsApi.readWeight(saved.massKg, injuryEffectsApi.readWeight(preset.massKg, 75))
         };
         scope.injuryEffectsOccupants[key] = Object.assign({}, savedOccupants[key]);
-      });
+        activeOccupants[key] = Object.assign({}, savedOccupants[key]);
+      }
+      occupantSeats.forEach(function (seat) { ensureOccupantProfile(seat.key); });
 
       function occupantsCanApplyNow() {
         return !(sessionEvents && sessionEvents.length) &&
@@ -42,7 +44,7 @@
       }
 
       function activateSavedOccupants() {
-        occupantSeats.forEach(function (seat) {
+        scope.injuryEffectsSeats.forEach(function (seat) {
           activeOccupants[seat.key] = Object.assign({}, savedOccupants[seat.key]);
         });
         scope.injuryEffectsQueuedOccupants = false;
@@ -61,7 +63,7 @@
         savedOccupants[key][field] = value;
         injuryEffectsApi.savePreference(injuryEffectsStorage, occupantStorageKey, savedOccupants);
         if (occupantsCanApplyNow()) activeOccupants[key][field] = value;
-        scope.injuryEffectsQueuedOccupants = occupantSeats.some(function (seat) {
+        scope.injuryEffectsQueuedOccupants = scope.injuryEffectsSeats.some(function (seat) {
           var saved = savedOccupants[seat.key];
           var active = activeOccupants[seat.key];
           return saved.age !== active.age || saved.massKg !== active.massKg;

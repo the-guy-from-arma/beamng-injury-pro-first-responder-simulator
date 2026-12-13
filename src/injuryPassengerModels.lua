@@ -57,6 +57,12 @@ local function anchorFor(vehicle, vdata, key, seat)
   if seat and seat.partPath then
     local stem = 'ocp' .. seat.seatId
     source = {nodes = {stem .. '2l', stem .. '2r'}, blend = .5, forward = .105, height = .06}
+  elseif seat and seat.x then
+    local ref = vdata.refNodes and vdata.refNodes[0]
+    local node = ref and vdata.nodes[ref.ref]
+    local base = node and node.pos
+    return {cabin = true, x = seat.x - (base and base.x or 0), y = seat.y - (base and base.y or 0),
+      z = seat.z - (base and base.z or 0), yaw = math.rad(seat.yaw)}
   else
     local legacy = legacySeats[vehicle:getJBeamFilename()]
     source = legacy and legacy[key]
@@ -75,9 +81,17 @@ local function anchorFor(vehicle, vdata, key, seat)
 end
 
 local function positionObject(object, vehicle, anchor, origin, forward, up, rotation)
-  local a = vehicle:getNodePosition(anchor.a)
-  local b = vehicle:getNodePosition(anchor.b)
-  local pos = origin + a + (b - a) * anchor.blend + forward * anchor.forward + up * anchor.height
+  local pos
+  if anchor.cabin then
+    local left = up:cross(forward)
+    local facing = forward * math.cos(anchor.yaw) + left * math.sin(anchor.yaw)
+    pos = origin + left * anchor.x - forward * anchor.y + up * (anchor.z + .06) - facing * .015
+    rotation = quatFromDir(facing, up)
+  else
+    local a = vehicle:getNodePosition(anchor.a)
+    local b = vehicle:getNodePosition(anchor.b)
+    pos = origin + a + (b - a) * anchor.blend + forward * anchor.forward + up * anchor.height
+  end
   object:setPosRot(pos.x, pos.y, pos.z, rotation.x, rotation.y, rotation.z, rotation.w)
 end
 
@@ -132,9 +146,13 @@ function M.sync(vehicle, seats, owned, profiles, enabled)
   if not vdata or not vdata.nodes then return end
   vehicleId = id
 
-  for key, model in pairs(models) do
-    local profile, seat = profiles[key], seats[key]
-    local show = profile and profile.age >= 18 and (not seat or owned[seat.seatId])
+  for key in pairs(occupants) do
+    if not profiles[key] then remove(key); refreshOriginals(id) end
+  end
+  for key, profile in pairs(profiles) do
+    local model = models[key] or (key:match('^bus_') and 'tee')
+    local seat = seats[key]
+    local show = model and profile.age >= 18 and (not seat or seat.x or owned[seat.seatId])
     local occupant = occupants[key]
     if not show and occupant then
       remove(key)

@@ -298,6 +298,25 @@ if (!$legacyReportOpen.Success) { throw 'Unsupported Injury Mod crash report ent
 $js = Replace-Once $js $legacyReportOpen.Value ''
 $anchor = '      function currentOccupant() {'
 $js = Replace-Once $js $anchor ($include + "`n" + $anchor)
+$anchor = '      var FRONT_ROW_RESTRAINTS = '
+$js = Replace-Once $js $anchor ((Get-Asset 'cabin-seats.js') + "`n" + $anchor)
+$js = Replace-Once $js "return def.row === 'rear' ? REAR_ROW_RESTRAINTS : FRONT_ROW_RESTRAINTS;" "return def.cabinSeat || def.row === 'rear' ? REAR_ROW_RESTRAINTS : FRONT_ROW_RESTRAINTS;"
+$js = Replace-Once $js "return seatDefByKey(key).row === 'front' && vehicleHasAirbags();" "return !seatDefByKey(key).cabinSeat && seatDefByKey(key).row === 'front' && vehicleHasAirbags();"
+$js = Replace-Once $js "return e.airbag && seatDefByKey(key).row === 'front' ? 'beltedAirbag' : 'beltedOnly';" "return e.airbag && !seatDefByKey(key).cabinSeat && seatDefByKey(key).row === 'front' ? 'beltedAirbag' : 'beltedOnly';"
+$js = Replace-Once $js "          ['driver', 'frontRight', 'rearLeft', 'rearRight'].forEach(syncTierFromGear);" @'
+          SEAT_DEFS.forEach(function (def) {
+            if (def.cabinSeat) ensureCabinSeatSettings(def.key);
+            syncTierFromGear(def.key);
+          });
+'@
+$js = Replace-Once $js "        if (seatOverride[key]) return true;" "        if (scope.injuryCabinLayout) return !!seatDef(key);`n        if (seatOverride[key]) return true;"
+$js = Replace-Once $js "        var x = (def.side === 'right' ? 1 : -1) * SEAT_OFFSET_LATERAL_M;" "        var x = (def.side === 'right' ? 1 : def.side === 'center' ? 0 : -1) * SEAT_OFFSET_LATERAL_M;"
+$js = Replace-Once $js "        return { x: x, y: (def.row === 'front' ? 1 : -1) * SEAT_OFFSET_LONGITUDINAL_M };" "        return { x: x, y: (def.cabinSeat ? def.longitudinal : (def.row === 'front' ? 1 : -1)) * SEAT_OFFSET_LONGITUDINAL_M };"
+$vehicleInfoHandler = [regex]::Match($js, '(?ms)^      scope\.\$on\(''CrashInjuryProVehicleInfo'', function \(event, info\) \{.*?^      \}\);')
+if (!$vehicleInfoHandler.Success) { throw 'Unsupported Injury Mod vehicle information handler.' }
+$updatedVehicleInfo = $vehicleInfoHandler.Value.Replace('scope.$evalAsync(function () {', 'withCabinSeats(info, function (updatedInfo) { scope.$evalAsync(function () {').Replace('          scope.vehicleInfo = info || null;', "          info = updatedInfo;`n          applyCabinSeats(info);`n          scope.vehicleInfo = info || null;")
+$updatedVehicleInfo = [regex]::Replace($updatedVehicleInfo, '(?m)^        \}\);$', '        }); });')
+$js = Replace-Once $js $vehicleInfoHandler.Value $updatedVehicleInfo
 $driverPattern = '(?m)(^      function currentOccupant\(\) \{\r?\n        return \{\r?\n          )massKg: [^\r\n]+(\r?\n          )age: [^\r\n]+'
 $passengerPattern = '(?m)(^      function occupantForSeat\(def\) \{\r?\n        var tier = [^\r\n]+\r?\n        return \{\r?\n          )massKg: [^\r\n]+(\r?\n          )age: [^\r\n]+'
 if ([regex]::Matches($js,$driverPattern).Count -ne 1 -or [regex]::Matches($js,$passengerPattern).Count -ne 1) {
@@ -561,7 +580,7 @@ $anchor = '  <div class="cip-body-row">'
 $emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
     (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') +
-    (Get-Asset 'report-toolbar.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html'))
+    (Get-Asset 'report-toolbar.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html') + (Get-Asset 'report-cabin-figures.html'))
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -584,9 +603,9 @@ foreach ($seatKey in @('driver', 'frontRight', 'rearLeft', 'rearRight')) {
     $vital = "injuryVitals.bySeat.$seatKey"
     $html = Replace-Once $html "{{ $label }}" "{{ ($vital.dead ? $label : $vital.summary) || $label }}"
 }
-$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-class="{''injury-saved-layout'': savedFullReport, ''injury-saved-no-figures'': savedFullReport && !savedFullReport.monitor.seats.length}" ng-show="!fullscreen || injuryHasCurrentReport() || savedFullReport">'
-$html = Replace-Once $html 'ng-if="hudState !== ''idle'' && !compactBodiesOnly()" ng-style="contentColStyle()"' 'ng-if="savedFullReport || (hudState !== ''idle'' && !compactBodiesOnly())" ng-style="savedFullReport ? {} : contentColStyle()"'
-$html = Replace-Once $html '<div class="cip-figure-col" ng-class=' '<div class="cip-figure-col" ng-show="!savedFullReport" ng-class='
+$html = Replace-Once $html '<div class="cip-body-row">' '<div class="cip-body-row" ng-class="{''injury-saved-layout'': savedFullReport || (fullscreen && injuryCabinLayout), ''injury-saved-no-figures'': savedFullReport && !savedFullReport.monitor.seats.length}" ng-show="!fullscreen || injuryHasCurrentReport() || savedFullReport">'
+$html = Replace-Once $html 'ng-if="hudState !== ''idle'' && !compactBodiesOnly()" ng-style="contentColStyle()"' 'ng-if="savedFullReport || (hudState !== ''idle'' && !compactBodiesOnly())" ng-style="savedFullReport || (fullscreen && injuryCabinLayout) ? {} : contentColStyle()"'
+$html = Replace-Once $html '<div class="cip-figure-col" ng-class=' '<div class="cip-figure-col" ng-show="!savedFullReport && !(fullscreen && injuryCabinLayout)" ng-class='
 $html = Replace-Once $html 'realisticMode && unconsciousFadeVisible && !viewingReportPostMortem' 'realisticMode && unconsciousFadeVisible && !fullscreen'
 $html = Replace-Once $html '{{ occupantStateText }}' '{{ (injuryVitals.bySeat.driver.dead ? occupantStateText : injuryVitals.bySeat.driver.summary) || occupantStateText }}'
 $html = "<!-- $marker -->`n<style>`n" + (Get-Asset 'panels.css') + "</style>`n" + $html

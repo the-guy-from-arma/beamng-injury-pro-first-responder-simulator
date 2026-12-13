@@ -73,6 +73,40 @@ local function clearPassengerModels(id, seatSystem)
   visiblePassengers[id] = nil
 end
 
+local cachedCabinData, cachedCabin
+local function cabinFor(vehicle)
+  local data = core_vehicle_manager and core_vehicle_manager.getVehicleData(vehicle:getId())
+  local vdata = data and data.vdata
+  if not vdata or not vdata.activePartsData then return end
+  if cachedCabinData == vdata then return cachedCabin end
+
+  local seats, seen = {}, {}
+  for _, part in pairs(vdata.activePartsData) do
+    for _, slot in ipairs(part.slots2 or {}) do
+      local id = type(slot.name) == 'string' and slot.name:match('^seat_occupant_(%d+[LRC][A-Z]?)$')
+      local pos = slot.nodeMove
+      if id and not seen[id] and pos and tonumber(pos.x) and tonumber(pos.y) and tonumber(pos.z) then
+        seen[id] = true
+        seats[#seats + 1] = {id = id, x = pos.x, y = pos.y, z = pos.z, yaw = tonumber(slot.nodeRotate1 and slot.nodeRotate1.z) or 0}
+      end
+    end
+  end
+  table.sort(seats, function(a, b)
+    local rowA, rowB = tonumber(a.id:match('^%d+')), tonumber(b.id:match('^%d+'))
+    if rowA ~= rowB then return rowA < rowB end
+    if a.x ~= b.x then return a.x > b.x end
+    return a.id < b.id
+  end)
+  cachedCabinData = vdata
+  cachedCabin = (#seats > 3 or vehicle:getJBeamFilename() == 'citybus') and {id = vehicle:getId(), seats = seats} or nil
+  return cachedCabin
+end
+
+function M.cabinSeats(id)
+  local vehicle = id and getObjectByID(id) or getPlayerVehicle(0)
+  return vehicle and cabinFor(vehicle) or nil
+end
+
 -- Only manage native dummy occupants that this extension placed itself.
 function M.syncPassengerModels(value)
   local seatSystem = gameplay_seatOccupants
@@ -91,11 +125,11 @@ function M.syncPassengerModels(value)
     if seat.isDriver then driverOnRight = seat.seatId == 'FR' end
   end
   local desired, modelSeats, profiles = {}, {}, {}
-  local function add(key, seatId)
+  local function add(key, seatId, cabinSeat)
     local seat = seats[seatId]
     local profile = data.seats[key]
     local mass = tonumber(type(profile) == 'table' and profile.mass or profile)
-    modelSeats[key] = seat
+    modelSeats[key] = seat or cabinSeat
     if mass then
       profiles[key] = {age = type(profile) == 'table' and (tonumber(profile.age) or 35) or 35}
     end
@@ -103,9 +137,14 @@ function M.syncPassengerModels(value)
       desired[seatId] = math.min(300, math.max(1, mass))
     end
   end
-  add('frontRight', driverOnRight and 'FL' or 'FR')
-  add('rearLeft', seats.RL and 'RL' or 'R1L')
-  add('rearRight', seats.RR and 'RR' or 'R1R')
+  local cabin = cabinFor(vehicle)
+  if cabin then
+    for _, seat in ipairs(cabin.seats) do add('bus_' .. seat.id, seat.id, seat) end
+  else
+    add('frontRight', driverOnRight and 'FL' or 'FR')
+    add('rearLeft', seats.RL and 'RL' or 'R1L')
+    add('rearRight', seats.RR and 'RR' or 'R1R')
+  end
   local owned = visiblePassengers[id] or {}
   for seatId in pairs(owned) do
     local seat = seats[seatId]

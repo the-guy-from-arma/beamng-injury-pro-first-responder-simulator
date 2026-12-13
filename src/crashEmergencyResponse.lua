@@ -396,13 +396,18 @@ end
 
 local function updateRecords(seats, source)
   for _, data in ipairs(seats) do
-    local seatKey=data.key
+    local seatKey=type(data.key) == 'string' and data.key or ''
     local key=source and ('vehicle:'..source.id..':'..seatKey) or seatKey
     local label = seatLabels[seatKey]
+    local seatSeed = #seatKey * 701
+    if not source and seatKey:match('^bus_%d+[LRC][A-Z]?$') and type(data.label) == 'string' then
+      label = data.label:sub(1, 64)
+      for index = 1, #seatKey do seatSeed = (seatSeed * 31 + seatKey:byte(index)) % 32749 end
+    end
     if source and label then label=label..' · '..source.label end
     if label then
       local record = incident.patients[key] or {key = key, label = label, state = 'awaiting_ems',
-        careSeed = incident.id * 7919 + #data.key * 701, completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
+        careSeed = incident.id * 7919 + seatSeed, completed = {}, fieldCare = {}, chart = {entries = {}, nextEntry = 0}}
       incident.patients[key] = record
       record.seatKey=seatKey;record.vehicleId=source and source.id or incident.vehicleId
       record.vehicleLabel=source and source.label or 'Your vehicle';record.otherVehicle=source~=nil
