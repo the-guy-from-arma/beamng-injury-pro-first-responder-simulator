@@ -3293,8 +3293,7 @@ body:has(.cip-portal-root.injury-treatment-open) .minimap-container-wrapper{visi
 .injury-involved-evidence { grid-column: 1 / -1; font-size: 11px; }
 
 .injury-involved-impact,
-.injury-involved-profile,
-.injury-involved-vitals {
+.injury-involved-profile {
   display: grid;
   gap: 5px;
   font-variant-numeric: tabular-nums;
@@ -3302,7 +3301,6 @@ body:has(.cip-portal-root.injury-treatment-open) .minimap-container-wrapper{visi
 
 .injury-involved-impact { grid-template-columns: repeat(2, minmax(105px, 1fr)); }
 .injury-involved-profile { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.injury-involved-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .injury-involved-report dl > div {
   min-width: 0;
@@ -3349,10 +3347,15 @@ body:has(.cip-portal-root.injury-treatment-open) .minimap-container-wrapper{visi
 
 .injury-involved-clinical {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
   gap: 8px 12px;
   margin-top: 10px;
 }
+
+.injury-involved-monitor { margin: 0; }
+.injury-involved-monitor .injury-monitor-heading h4 { margin: 0; }
+.injury-involved-monitor .injury-monitor-readouts small { color: inherit; }
 
 .injury-involved-clinical h4,
 .injury-involved-care h4 { margin-bottom: 5px; }
@@ -3390,6 +3393,16 @@ body:has(.cip-portal-root.injury-treatment-open) .minimap-container-wrapper{visi
   .injury-involved-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 900px) {
   .injury-involved-clinical { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 520px) {
+  .injury-involved-monitor .injury-monitor-screen { grid-template-columns: minmax(0, 1fr); }
+  .injury-involved-monitor .injury-monitor-readouts {
+    grid-template: auto auto / repeat(2, minmax(0, 1fr));
+  }
+  .injury-involved-monitor .injury-monitor-readouts > div { border-top: 1px solid #273a43; }
+  .injury-involved-monitor .injury-monitor-circulation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .injury-involved-monitor .injury-monitor-blood { grid-column: 1 / -1; }
 }

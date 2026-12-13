@@ -1,9 +1,9 @@
-      function buildSavedReportMonitor(record) {
+      function buildSavedReportMonitor(record, secondary) {
         function measured(value) { return Number.isFinite(value) ? value : null; }
 
         var monitor = { seats: [], bySeat: Object.create(null), paused: true, archived: true };
         (record.occupants || []).forEach(function (patient, index) {
-          if (window.BeamNGOtherVehicles.otherPatientVehicleId(patient)) return;
+          if (!!window.BeamNGOtherVehicles.otherPatientVehicleId(patient) !== !!secondary) return;
           var key = patient.key || patient.label;
           var vital = patient.vitals || {};
           var conditions = (patient.conditions || []).map(function (condition, index) {
@@ -27,7 +27,7 @@
             condition: conditions, injuries: injuries, vehicleLabel: patient.vehicleLabel });
 
           var baseline = measured(vital.baseline), remaining = measured(vital.remaining);
-          var readings = (patient.readings || []).slice();
+          var readings = Object.values(patient.readings || {}).filter(Boolean);
           var last = readings[readings.length - 1];
           if (!last || last.time !== vital.time) readings.push(vital);
           else readings[readings.length - 1] = vital;

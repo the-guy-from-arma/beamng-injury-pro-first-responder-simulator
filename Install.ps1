@@ -583,10 +583,12 @@ $miniReplayButton = '  <button class="cip-damage-toggle" ng-click="toggleDamageP
 $html = [regex]::Replace($html, '(?ms)^  <section class="cip-response" ng-if="!fullscreen">.*?^  </section>\r?\n', '')
 $html = $html.Replace('Medic 1 automatically starts 20-second external bleeding care for living bleeding occupants on arrival. Internal injuries and fractures remain in the report. DOA records a simulated death before EMS arrival.', 'Medic 1 opens the treatment panel on arrival. Assess each patient before choosing care.')
 $anchor = '  <div class="cip-body-row">'
+$monitorDisplay = Get-Asset 'report-monitor-display.html'
+$otherVehiclesReport = (Get-Asset 'report-other-vehicles.html').Replace('__INJURY_MONITOR_DISPLAY__', $monitorDisplay)
 $emsTreatment = Get-Asset 'ems-treatment.html'
 $html = Replace-Once $html $anchor ($miniReplayButton + $miniReplay + (Get-Asset 'ems-mini.html') +
     (Get-Asset 'scene-command.html') + $emsTreatment + (Get-Asset 'ems-audio-settings.html') + (Get-Asset 'ems-history.html') +
-    (Get-Asset 'report-toolbar.html') + (Get-Asset 'report-other-vehicles.html') + $anchor + "`n" + (Get-Asset 'report-saved-figures.html') + (Get-Asset 'report-cabin-figures.html'))
+    (Get-Asset 'report-toolbar.html') + $otherVehiclesReport + $anchor + "`n" + (Get-Asset 'report-saved-figures.html') + (Get-Asset 'report-cabin-figures.html'))
 $html = [regex]::Replace($html, '(?m)^  <button class="cip-damage-toggle"[^\r\n]*</button>',
     [System.Text.RegularExpressions.MatchEvaluator]{
         param($match)
@@ -596,7 +598,8 @@ $reportPanelPattern = '(?m)^    <div class="cip-report-panel" ng-if="([^"]+)">'
 if ([regex]::Matches($html, $reportPanelPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod report layout.'
 }
-$reportPages = (Get-Asset 'report-overview.html') + (Get-Asset 'report-vitals.html') + (Get-Asset 'report-saved.html') +
+$reportVitals = (Get-Asset 'report-vitals.html').Replace('__INJURY_MONITOR_DISPLAY__', $monitorDisplay)
+$reportPages = (Get-Asset 'report-overview.html') + $reportVitals + (Get-Asset 'report-saved.html') +
     '    <div ng-if="!savedFullReport">' + "`n" + (Get-Asset 'report-finances.html') + (Get-Asset 'report-reconstruction.html') +
     $replayPanel.Replace('__REPLAY_CLASS__', 'injury-replay-full').Replace('__REPLAY_SHOW__', 'fullscreen &amp;&amp; injuryReport.tab === &quot;replay&quot;') + "`n    </div>`n"
 $html = [regex]::Replace($html, $reportPanelPattern,

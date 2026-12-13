@@ -101,7 +101,7 @@ test('the archive updates one crash across dispatch and retains the stored vital
       chart: { entries: [{ id: 1, title: 'Breathing support', before: { oxygen: 69 }, after: { oxygen: 84 } }] },
       coroner: { state: 'received', reference: 'ME-dispatch-1-driver', receivedAt: 95, notes: 'Identity pending.' }
     }, 'vehicle:15:R8A': {key: 'vehicle:15:R8A', label: 'Row 8 · Capsule', seatLabel: 'Row 8', vehicleId: 15,
-      otherVehicle: true, age: 32, massKg: 70, restraint: 'Belted', identity: {name: 'Jo Vega'}, vitals: {pulse: 91},
+      otherVehicle: true, age: 32, massKg: 70, restraint: 'Belted', identity: {name: 'Jo Vega'}, vitals: {pulse: 91}, findings: {},
       chart: {entries: [{title: 'Assessment', time: 3}]} } } };
   scope.reportSeats[0].patientElapsedS = 21;
   scope.injuryVitals.bySeat.driver.pulse = 100;
@@ -114,6 +114,11 @@ test('the archive updates one crash across dispatch and retains the stored vital
   assert.equal(disk[0].otherVehicles[0].evidence.peakG, 12);
   assert.equal(disk[0].occupants[1].identity.name, 'Jo Vega');
   assert.equal(disk[0].occupants[1].vitals.pulse, 91);
+  assert.deepEqual(disk[0].occupants[1].findings, []);
+  scope.response.elapsed = 15;
+  scope.response.patients['vehicle:15:R8A'].vitals.pulse = 96;
+  scope.openCrashHistory();
+  assert.deepEqual(disk[0].occupants[1].readings.map(sample => sample.pulse), [91, 96]);
   delete scope.response.vehicles;
   delete scope.response.patients['vehicle:15:R8A'];
   scope.openCrashHistory();

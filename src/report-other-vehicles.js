@@ -56,7 +56,7 @@
         }));
   }
 
-  function patientModel(patient, assignment) {
+  function patientModel(patient, assignment, archived) {
     var identity = patient.identity || {};
     var name = identity.name;
     var vitals = patient.vitals || {};
@@ -67,6 +67,7 @@
     var arrest = patient.arrest || vitals.arrest || vitals.status === 'arrest';
     return {
       key: patient.key,
+      recordedPatient: archived ? patient : null,
       seatLabel: patient.seatLabel || (patient.label || 'Occupant').split(' · ')[0],
       name: name === 'Simulated other-vehicle driver' ? '' : name,
       age: measured(patient.age, identity.age), mass: measured(patient.mass, patient.massKg),
@@ -106,8 +107,9 @@
       var method = evidence.method === 'engine' ? (mph === null ? 'Contact confirmed by BeamNG.'
         : 'Contact confirmed by BeamNG. Speed change uses game-engine samples.')
         : mph !== null || Number.isFinite(evidence.peakG) ? 'Recorded contact telemetry' : '';
-      var model = { id: id, label: vehicle.label || vehicle.vehicleLabel || 'Vehicle ' + id,
-        model: vehicle.model, config: vehicle.config, plate: vehicle.plate, patients: [],
+      var trafficName = vehicle.model === 'simple_traffic' && vehicle.config;
+      var model = { id: id, label: trafficName || vehicle.label || vehicle.vehicleLabel || 'Vehicle ' + id,
+        model: trafficName ? null : vehicle.model, config: trafficName ? null : vehicle.config, plate: vehicle.plate, patients: [],
         occupancy: occupancyLabels[vehicle.occupancy],
         evidence: { deltaVMph: mph, peakG: measured(evidence.peakG), method: method }
       };
@@ -122,7 +124,7 @@
       if (!id || id === primaryId || !patient.key) return;
       var vehicle = group.get(id) || addVehicle(id, { vehicleLabel: patient.vehicleLabel, evidence: patient.evidence });
       if (!vehicle.patients.some(function (seat) { return seat.key === patient.key; })) {
-        vehicle.patients.push(patientModel(patient, assignments && assignments[patient.key]));
+        vehicle.patients.push(patientModel(patient, assignments && assignments[patient.key], archived));
       }
     });
     var vehicles = Array.from(group.values());
@@ -136,7 +138,7 @@
     });
     var vehicle = group.get(vehicleId) || vehicles[0];
     var patient = vehicle && (vehicle.patients.find(function (item) { return item.key === patientKey; }) || vehicle.patients[0]);
-    return { vehicles: vehicles, vehicle: vehicle, patient: patient,
+    return { vehicles: vehicles, vehicle: vehicle, patient: patient, archived: !!archived,
       vehicleId: vehicle && vehicle.id, patientKey: patient && patient.key };
   }
 

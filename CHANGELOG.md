@@ -1,5 +1,12 @@
 # Releases
 
+## 0.5.17 — 2026-12-13
+
+- Save multi-vehicle reports even when BeamNG sends an empty injury list as a Lua table.
+- Show the configured model name for simplified traffic vehicles when it is available.
+- Explain when the running collision recorder still needs the installed upgrade.
+- Use the animated Occupant Monitor for the selected other-vehicle patient. Saved reports display the observations and trends recorded during the crash.
+
 ## 0.5.16 — 2026-12-13
 
 - Use BeamNG’s shared vehicle-contact tracking to add involved cars when their vehicle recorder misses a collision. Speed changes can come from game-engine samples when the vehicle recorder is unavailable.

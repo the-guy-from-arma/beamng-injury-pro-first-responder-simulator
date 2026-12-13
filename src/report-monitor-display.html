@@ -1,0 +1,32 @@
+          <div class="injury-monitor-screen">
+            <canvas ng-if="!vitals.archived" class="injury-monitor-waveforms" width="720" height="246" aria-label="Simulated pulse, oxygen plethysmography and respiratory waveforms" role="img"></canvas>
+            <div ng-if="vitals.archived" class="injury-monitor-recorded">
+              <b>Recorded observations</b>
+              <div ng-repeat="series in (vitals.current.hasTrend ? vitals.current.plots : []) track by series.key" ng-class="'recorded-' + series.key">
+                <span>{{ series.label }}</span>
+                <svg ng-if="series.count >= 2" viewBox="0 0 360 44" preserveAspectRatio="none" role="img" ng-attr-aria-label="{{ series.label }} across {{ series.count }} samples">
+                  <polyline ng-attr-points="{{ series.points }}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"></polyline>
+                </svg>
+                <small ng-if="series.count < 2">{{ series.count === 1 ? 'One reading' : 'No readings' }}</small>
+              </div>
+              <p ng-if="!vitals.current.hasTrend">{{ vitals.current.pulse === null && vitals.current.oxygen === null && vitals.current.respiration === null ? 'No readings were saved.' : 'Only one set of readings was saved.' }}</p>
+            </div>
+            <div class="injury-monitor-readouts">
+              <div><span>Pulse</span><b>{{ vitals.current.pulse === null ? '—' : vitals.current.pulse }}</b><small>bpm</small></div>
+              <div><span>SpO₂</span><b>{{ vitals.current.oxygen === null ? '—' : (vitals.current.oxygen | number:0) }}</b><small>%</small></div>
+              <div><span>{{ vitals.current.assisted ? 'Assisted breaths' : 'Breathing' }}</span><b>{{ vitals.current.respiration === null ? '—' : vitals.current.respiration }}</b><small>breaths/min</small></div>
+              <div><span>Estimated blood pressure</span><b>{{ vitals.current.systolic === null || vitals.current.diastolic === null ? '—' : vitals.current.systolic + '/' + vitals.current.diastolic }}</b><small>mmHg</small></div>
+            </div>
+          </div>
+          <div class="injury-monitor-circulation">
+            <div class="injury-monitor-blood" ng-if="vitals.current.baselineMl !== null || vitals.current.remainingMl !== null">
+              <div><span>Estimated blood remaining</span><b>{{ vitals.current.remainingMl === null ? '—' : (vitals.current.remainingMl | number:0) + ' mL' }}</b></div>
+              <div ng-if="vitals.current.bloodShare !== null" class="injury-monitor-meter" role="progressbar" aria-label="Estimated blood volume remaining"
+                   aria-valuemin="0" aria-valuemax="100" ng-attr-aria-valuenow="{{ vitals.current.bloodShare * 100 | number:0 }}">
+                <span ng-style="{'width': (vitals.current.bloodShare * 100) + '%'}"></span>
+              </div>
+              <small ng-if="vitals.current.bloodShare !== null">{{ vitals.current.bloodShare * 100 | number:0 }}% of estimated starting volume</small>
+            </div>
+            <div><span>Blood lost</span><b>{{ vitals.current.lostMl === null ? '—' : (vitals.current.lostMl | number:0) + ' mL' }}</b></div>
+            <div><span>Ongoing blood loss</span><b>{{ vitals.current.bleed === null ? '—' : (vitals.current.bleed | number:0) + ' mL/min' }}</b></div>
+          </div>

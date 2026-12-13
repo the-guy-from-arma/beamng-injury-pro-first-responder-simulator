@@ -3,7 +3,8 @@
              aria-label="Other vehicles in this crash">
       <div class="injury-involved-empty" ng-if="!reportOtherVehicles.vehicles.length">
         <h2>No other-vehicle records</h2>
-        <p>{{ savedFullReport ? 'This saved report contains no records for another vehicle.' : 'No contact with another vehicle has been recorded for this crash.' }}</p>
+        <p ng-if="!savedFullReport && ems.collisionRecorderVersion != null && ems.collisionRecorderVersion < 42">BeamNG is still running the previous collision recorder. Restart BeamNG to load the update for new crashes.</p>
+        <p ng-if="savedFullReport || ems.collisionRecorderVersion == null || ems.collisionRecorderVersion >= 42">{{ savedFullReport ? 'This saved report contains no records for another vehicle.' : 'No contact with another vehicle has been recorded for this crash.' }}</p>
       </div>
       <nav class="injury-involved-vehicles" aria-label="Select an involved vehicle" ng-if="reportOtherVehicles.vehicles.length > 1">
         <button type="button" ng-repeat="vehicle in reportOtherVehicles.vehicles track by vehicle.id"
@@ -62,17 +63,19 @@
             <p class="injury-involved-note" ng-if="patient.summary">{{ patient.summary }}</p>
             <p class="injury-involved-note" ng-if="patient.cause"><b>Recorded cause</b> · {{ patient.cause }}</p>
             <div class="injury-involved-clinical">
-              <section aria-label="Latest vital signs">
-                <h4>Latest vital signs</h4>
-                <dl class="injury-involved-vitals">
-                  <div><dt>Pulse</dt><dd>{{ historyValue(patient.vitals.pulse, 'bpm', 0) }}</dd></div>
-                  <div><dt>SpO₂</dt><dd>{{ historyValue(patient.vitals.oxygen, '%', 0) }}</dd></div>
-                  <div><dt>Respiration</dt><dd>{{ historyValue(patient.vitals.respiration, '/min', 0) }}</dd></div>
-                  <div><dt>Blood pressure</dt><dd>{{ patient.vitals.systolic == null || patient.vitals.diastolic == null ? '—' : patient.vitals.systolic + '/' + patient.vitals.diastolic + ' mmHg' }}</dd></div>
-                  <div><dt>Blood remaining</dt><dd>{{ historyValue(patient.vitals.remaining, 'mL', 0) }}</dd></div>
-                  <div><dt>Blood lost</dt><dd>{{ historyValue(patient.vitals.lost, 'mL', 0) }}</dd></div>
-                  <div><dt>Ongoing blood loss</dt><dd>{{ historyValue(patient.vitals.bleed, 'mL/min', 0) }}</dd></div>
-                </dl>
+              <section class="injury-monitor injury-monitor-panel injury-involved-monitor" aria-label="Vital signs"
+                       ng-repeat="vitals in [reportOtherMonitor] track by $index"
+                       ng-class="'monitor-' + vitals.current.status">
+                <header class="injury-monitor-heading">
+                  <h4>Vital signs</h4>
+                  <span class="injury-monitor-feed" ng-if="vitals.current" ng-class="{'is-paused': vitals.paused}">
+                    <i></i>{{ vitals.archived ? 'Recorded readings' : (vitals.paused ? 'Simulation paused' : 'Live simulation') }}
+                  </span>
+                </header>
+                <div ng-if="vitals.current">
+__INJURY_MONITOR_DISPLAY__
+                </div>
+                <p class="injury-monitor-caption" ng-if="!vitals.current">No vital signs recorded.</p>
               </section>
               <section aria-label="Injury findings">
                 <h4>Injury findings</h4>

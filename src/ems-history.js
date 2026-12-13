@@ -31,6 +31,15 @@
         return true;
       }
 
+      function retainVitalReadings(previous, current) {
+        var readings = Object.values(previous && previous.readings || {}).filter(Boolean);
+        var last = readings[readings.length - 1];
+        if (!last || (current.time > last.time && (current.time >= last.time + 10 || current.status !== last.status))) {
+          readings.push(current);
+        }
+        return readings.length > 16 ? [readings[0]].concat(readings.slice(-15)) : readings;
+      }
+
       function recordCrash(status, replayPath) {
         if (staleInstance() || scope.injuryReviewPaused || scope.injuryReplayPlayback || currentVehId == null) return false;
         var response = scope.response && Number(scope.response.vehicleId) === Number(currentVehId) ? scope.response : {};
@@ -81,13 +90,7 @@
           saved.identity = previous && previous.identity || occupantIdentity(seat.key);
           saved.chart = saved.chart || previous && previous.chart || null;
           saved.coroner = saved.coroner || previous && previous.coroner || null;
-          var readings = previous && previous.readings ? previous.readings.slice() : [];
-          var last = readings[readings.length - 1];
-          if (!last || (saved.vitals.time > last.time &&
-              (saved.vitals.time >= last.time + 10 || saved.vitals.status !== last.status))) {
-            readings.push(saved.vitals);
-          }
-          saved.readings = readings.length > 16 ? [readings[0]].concat(readings.slice(-15)) : readings;
+          saved.readings = retainVitalReadings(previous, saved.vitals);
           return saved;
         });
         var secondaryPatients = new Map();
@@ -99,11 +102,15 @@
           var previous = secondaryPatients.get(patient.key) || {};
           var seat = { key: patient.key, label: patient.label, dead: patient.dead, stateText: patient.priority,
             deathCause: patient.cause, patientElapsedS: response.elapsed, fieldCare: patient.fieldCare,
-            restraintLabel: patient.restraint, injuries: (patient.findings || []).map(function (finding) {
+            restraintLabel: patient.restraint, injuries: Object.values(patient.findings || {}).filter(Boolean).map(function (finding) {
               return { title: finding.title, region: finding.region, severityWord: finding.severity,
                 aisSeverity: finding.ais, cause: finding.cause, plainDescription: finding.description };
             }) };
-          var saved = historyModel.patientSnapshot(seat, { age: patient.age, massKg: patient.massKg }, patient.vitals || {}, patient);
+          var vital = scope.injuryVitals.bySeat[patient.key] || Object.assign({
+            arrest: patient.arrest, status: patient.dead ? 'dead' : patient.arrest ? 'arrest' : patient.priority
+          }, patient.vitals);
+          var saved = historyModel.patientSnapshot(seat, { age: patient.age, massKg: patient.massKg }, vital, patient);
+          saved.readings = retainVitalReadings(previous, saved.vitals);
           var assignment = ems.patientAssignments && ems.patientAssignments[patient.key];
           secondaryPatients.set(patient.key, Object.assign(saved, {
             otherVehicle: true, vehicleId: patient.vehicleId, vehicleLabel: patient.vehicleLabel, seatLabel: patient.seatLabel,

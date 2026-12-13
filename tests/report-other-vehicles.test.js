@@ -50,3 +50,11 @@ test('legacy history can display a secondary driver with unavailable identity an
   assert.equal(view.vehicle.evidence.deltaVMph, null);
   assert.match(view.vehicle.occupancy, /unknown/);
 });
+
+test('simplified traffic displays the configured car name when BeamNG provides it', () => {
+  const view = build({otherVehicles: [{id: 7, model: 'simple_traffic', label: 'Simplified Traffic Vehicles',
+    config: 'Bruckell Bastion Base', plate: 'TEST123'}]}, true);
+  assert.equal(view.vehicle.label, 'Bruckell Bastion Base');
+  assert.equal(view.vehicle.plate, 'TEST123');
+  assert.equal(view.vehicle.config, null);
+});

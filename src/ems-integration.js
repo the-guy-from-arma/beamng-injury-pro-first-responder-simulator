@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.16';
+      ems.uiVersion = '0.5.17';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -189,6 +189,27 @@
         var invocation = extension + '.' + command + '(' + (value == null ? '' : emsApi.serializeToLua(JSON.stringify(value))) + ')';
         if (callback) emsApi.engineLua(extension + ' and ' + invocation, callback);
         else emsApi.engineLua('if ' + extension + ' then ' + invocation + ' end');
+      }
+
+      function checkCollisionRecorder(allowUpgrade) {
+        if (!emsApi || !emsApi.engineLua || ems.checkingCollisionRecorder) return;
+        ems.checkingCollisionRecorder = true;
+        emsApi.engineLua([
+          "(function()",
+          "local response = rawget(extensions, 'crashEmergencyResponse')",
+          "if " + allowUpgrade + " and response and (response.version or 0) < 42 then",
+          "extensions.unload('crashEmergencyResponse'); extensions.unload('crashSecondaryPatients');",
+          "extensions.load('crashSecondaryPatients', 'crashEmergencyResponse');",
+          "response = rawget(extensions, 'crashEmergencyResponse') end",
+          "return response and response.version or 0 end)()"
+        ].join(' '), function (version) {
+          if (staleInstance()) return;
+          scope.$evalAsync(function () {
+            ems.checkingCollisionRecorder = false;
+            ems.collisionRecorderVersion = Number(version) || 0;
+            if (!allowUpgrade && !scope.response.active && ems.collisionRecorderVersion < 42) checkCollisionRecorder(true);
+          });
+        });
       }
 
       var towRequestedFor;
@@ -489,13 +510,13 @@
           ems.coronerNotes = {};
           ems.careNotes = {};
         }
+        var wasActive = scope.response.active;
         var previousTask=scope.response.task;
         scope.response = data;
         tickSceneExposure(data);
         if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
-        if(!data.active && !ems.backendUpgraded && emsApi && emsApi.engineLua){
-          ems.backendUpgraded=true;
-          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=42 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.unload('crashSecondaryPatients');extensions.load('crashSecondaryPatients','crashEmergencyFleet','crashEmergencyResponse') end");
+        if (ems.collisionRecorderVersion == null || (wasActive && !data.active && ems.collisionRecorderVersion < 42)) {
+          checkCollisionRecorder(!data.active);
         }
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });
         ems.roster = Object.keys(data.patients || {}).map(function (key) { return data.patients[key]; });

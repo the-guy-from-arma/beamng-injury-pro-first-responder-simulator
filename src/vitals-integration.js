@@ -1,38 +1,69 @@
       var monitorModel = window.BeamNGInjuryVitals;
       var monitorFrame = null;
       var monitorTime = null;
+      var monitorPatientKey = null;
       var pulsePhase = { pulse: 0, breath: 0 };
       scope.injuryVitals = { bySeat: {}, current: null, seat: null };
+      scope.reportOtherMonitor = null;
+
+      function syncOtherVehicleMonitor() {
+        var view = scope.reportOtherVehicles;
+        var patient = scope.fullscreen && scope.showReportOtherVehicles() && view.patient;
+        if (!patient) {
+          scope.reportOtherMonitor = null;
+          return;
+        }
+        if (view.archived) {
+          if (scope.reportOtherMonitor && scope.reportOtherMonitor.record === patient.recordedPatient) return;
+          var recorded = buildSavedReportMonitor({ occupants: [patient.recordedPatient] }, true);
+          scope.reportOtherMonitor = { archived: true, paused: true, record: patient.recordedPatient,
+            current: recorded.bySeat[patient.key] };
+          return;
+        }
+        scope.reportOtherMonitor = { archived: false, paused: simPaused || scope.injuryReplayPlayback,
+          current: scope.injuryVitals.bySeat[patient.key] };
+        if (scope.reportOtherMonitor.current) requestMonitorDraw();
+      }
 
       function drawVitalSigns(now) {
         monitorFrame = null;
         if (staleInstance()) return;
-        if (scope.savedFullReport) {
+        var other = scope.fullscreen && scope.showReportOtherVehicles() && scope.reportOtherMonitor;
+        if (scope.savedFullReport || (other && other.archived)) {
           monitorTime = null;
           return;
         }
         var state = scope.injuryVitals;
         var sceneMonitor = scope.ems && scope.ems.open && !scope.fullscreen;
-        var model = sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;
+        var model = other ? other.current : sceneMonitor ? state.bySeat[scope.ems.seat] : state.current;
+        var patientKey = other ? scope.reportOtherVehicles.patientKey : sceneMonitor ? scope.ems.seat : state.seat && state.seat.key;
+        if (patientKey !== monitorPatientKey) {
+          monitorPatientKey = patientKey;
+          monitorTime = null;
+          pulsePhase.pulse = pulsePhase.breath = 0;
+        }
         var task = sceneMonitor && scope.response.task;
         var cpr = task && task.key === scope.ems.seat && task.step === 2 && task.cpr;
         if (model && model.arrest && cpr && cpr.rate && scope.response.clock - cpr.lastAt <= 1) {
           model = Object.assign({}, model, { compressions: cpr.rate });
         }
-        var canvas = portalRoot.querySelector(sceneMonitor ? '.injury-ems-waveforms' : '.injury-monitor-waveforms');
+        var selector = other ? '.injury-involved-monitor .injury-monitor-waveforms'
+          : sceneMonitor ? '.injury-ems-waveforms' : '.cip-body-row .injury-monitor-waveforms';
+        var canvas = portalRoot.querySelector(selector);
         if (!model || !canvas || !canvas.getClientRects().length) {
           monitorTime = null;
           return;
         }
         var deltaMs = monitorTime === null ? 0 : now - monitorTime;
-        if (deltaMs >= 32 || state.paused || monitorTime === null) {
-          var dt = state.paused ? 0 : Math.min(deltaMs / 1000, .12);
+        var paused = other ? other.paused : state.paused;
+        if (deltaMs >= 32 || paused || monitorTime === null) {
+          var dt = paused ? 0 : Math.min(deltaMs / 1000, .12);
           pulsePhase.pulse = (pulsePhase.pulse + dt * (model.compressions || model.pulse) / 60) % 1;
           pulsePhase.breath = (pulsePhase.breath + dt * model.respiration / 60) % 1;
           monitorTime = now;
           monitorModel.drawMonitor(canvas, model, pulsePhase);
         }
-        if (!state.paused && !model.dead) requestMonitorDraw();
+        if (!paused && !model.dead) requestMonitorDraw();
         else monitorTime = null;
       }
 
@@ -53,8 +84,17 @@
         Object.keys(response.patients || {}).forEach(function (key) {
           var patient = response.patients[key];
           if (!patient.otherVehicle) return;
-          var model = Object.assign({}, patient.vitals, {
-            time: response.elapsed || 0, dead: patient.dead, arrest: patient.arrest, status: patient.priority,
+          var model = {};
+          var readings = patient.vitals || {};
+          ['pulse', 'oxygen', 'respiration', 'systolic', 'diastolic', 'remainingMl', 'lostMl', 'bleed'].forEach(function (key) {
+            model[key] = Number.isFinite(readings[key]) ? readings[key] : null;
+          });
+          var baseline = model.remainingMl !== null && model.lostMl !== null ? model.remainingMl + model.lostMl : null;
+          Object.assign(model, {
+            time: response.elapsed || 0, dead: patient.dead, arrest: patient.arrest,
+            status: patient.dead ? 'dead' : patient.arrest ? 'arrest' : patient.priority === 'Immediate' ? 'critical'
+              : patient.priority === 'Delayed' ? 'watch' : 'stable',
+            baselineMl: baseline, bloodShare: baseline > 0 ? model.remainingMl / baseline : null,
             breathingFailing: patient.failingBreathing, assisted: !!(patient.fieldCare && patient.fieldCare.ventilation)
           });
           model.breathing = monitorModel.breathingObservation({
@@ -68,6 +108,7 @@
         state.current = state.seat ? bySeat[state.seat.key] : null;
         state.care = scope.ems ? bySeat[scope.ems.seat] : null;
         state.paused = simPaused;
+        syncOtherVehicleMonitor();
         if (scope.fullscreen && scope.injuryReport.tab === 'occupants' ||
             scope.ems && scope.ems.open && !scope.ems.unit) requestMonitorDraw();
       }
@@ -78,6 +119,8 @@
         scope.injuryVitals.current = null;
         scope.injuryVitals.seat = null;
         scope.injuryVitals.care = null;
+        scope.reportOtherMonitor = null;
+        monitorPatientKey = null;
         pulsePhase.pulse = pulsePhase.breath = 0;
         monitorTime = null;
       }
@@ -90,6 +133,7 @@
       };
       scope.$watchCollection('reportSeats', syncVitalSigns);
       scope.$watch('response', syncVitalSigns);
+      scope.$watch('reportOtherVehicles', syncOtherVehicleMonitor);
       scope.$watchGroup(['fullscreen', 'injuryReport.tab', 'selectedReportSeat', 'injuryReplayPlayback', 'ems.open', 'ems.seat', 'ems.unit', 'ems.care.tab',
         function () { return simPaused; }], syncVitalSigns);
       scope.$on('$destroy', function () {
