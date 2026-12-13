@@ -21,6 +21,7 @@ extensions = {crashEmergencyFleet = {
 extensions.crashMedicalInterventions = dofile('src/crashMedicalInterventions.lua')
 extensions.crashPatientCare = dofile('src/crashPatientCare.lua')
 extensions.crashSecondaryPatients = dofile('src/crashSecondaryPatients.lua')
+extensions.crashVehicleContacts = dofile('src/crashVehicleContacts.lua')
 core_replay = {getState = function() return replayState end}
 guihooks = {trigger = function(event, data)
   if event == 'CrashEmergencyResponse' then states[#states + 1] = data end
@@ -655,6 +656,36 @@ local nativePassenger=current().patients['vehicle:71:native_RL']
 assert(nativePassenger and nativePassenger.seatLabel=='Rear left' and nativePassenger.massKg==69)
 gameplay_seatOccupants=nil
 print('PASS other-vehicle configuration, explicit roster and native occupancy, stable patient profiles, and cleanup on vehicle destruction.')
+
+-- Native map contacts must create a crash even if the other vehicle VM never reports.
+ems.resetForVehicle(vehicleId)
+local playerMap = {vel={x=20,y=0,z=0},objectCollisions={}}
+local trafficMap = {vel={x=0,y=0,z=0},objectCollisions={}}
+map = {objects={[vehicleId]=playerMap,[71]=trafficMap}}
+ems.onUpdate(.1,.1);ems.requestState()
+assert(not current().active,'Proximity and motion alone must never start a collision report')
+playerMap.objectCollisions[71]=1
+trafficMap.vel.x=8
+ems.onUpdate(.1,.1)
+playerMap.objectCollisions={}
+ems.onUpdate(.5,.5);ems.requestState()
+assert(current().crash and current().patients[otherKey],'A one-frame native collision must populate the driver')
+assert(current().vehicles[71].evidence.method=='engine' and current().vehicles[71].evidence.deltaV==8)
+assert(current().vehicles[71].evidence.peakG==nil)
+current().patients[otherKey].fieldCare.collar=true
+assert(ems.recordVehicleContact({vehicleId=71,otherId=vehicleId,deltaV=10,peakG=13}))
+assert(current().vehicles[71].evidence.method=='vehicle' and current().vehicles[71].evidence.peakG==13)
+assert(current().patients[otherKey].fieldCare.collar,'Late telemetry preserves treatment')
+ems.resetForVehicle(vehicleId)
+map.objects[71]=nil
+playerMap.objectCollisions[71]=1
+ems.onUpdate(.1,.1)
+playerMap.objectCollisions={}
+ems.onUpdate(.5,.5);ems.requestState()
+assert(current().patients[otherKey] and current().vehicles[71].evidence.deltaV==nil,
+  'Player-side contact must include the other car even when its speed is unavailable')
+map=nil
+print('PASS native map contacts cover a missing vehicle recorder and late telemetry preserves care.')
 
 ems.resetForVehicle(vehicleId)
 ems.updatePatients({vehicleId = vehicleId, patients = {

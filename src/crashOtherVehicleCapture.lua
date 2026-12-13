@@ -5,7 +5,13 @@ local function reset() previous=nil;contacts={};pending={};history={};time=0 end
 function M.updateGFX(dt)
   if not dt or dt<=0 then return end
   time=time+dt
-  local velocity=obj:getVelocity();local ids={};obj:getObjectCollisionIds(ids)
+  local velocity=obj:getVelocity()
+  -- BeamNG samples native contacts into this table before it calls extension updateGFX.
+  local ids=mapmgr and mapmgr.objectCollisionIds
+  if not ids then
+    ids={}
+    obj:getObjectCollisionIds(ids)
+  end
   local current={}
   for _,id in ipairs(ids) do
     current[id]=true

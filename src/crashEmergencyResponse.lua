@@ -1,4 +1,4 @@
-local M = {version = 41, release = '0.5.15', dependencies = {'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 42, release = '0.5.16', dependencies = {'crashVehicleContacts', 'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local occupantRosters = {}
 local say
@@ -600,7 +600,7 @@ local function otherVehicleOccupants(id)
   return occupants, #occupants > 1 and 'native' or 'driver_only'
 end
 
-local function otherVehicleSource(vehicle, id, model, metadata, deltaV, peakG)
+local function otherVehicleSource(vehicle, id, model, metadata, evidence)
   local details
   if core_vehicles and core_vehicles.getVehicleDetails then
     local ok, result = pcall(core_vehicles.getVehicleDetails, id)
@@ -618,15 +618,10 @@ local function otherVehicleSource(vehicle, id, model, metadata, deltaV, peakG)
   local label = modelName and brand and (brand .. ' ' .. modelName) or modelName or model or ('Vehicle ' .. id)
   return {id = id, label = label, model = model, plate = plate,
     config = labelText(config.Configuration, 160) or labelText(current.config_key, 160),
-    evidence = {deltaV = deltaV, peakG = peakG, method = 'Measured vehicle contact; estimated occupant injuries'}}
+    evidence = evidence}
 end
 
--- Only contact evidence from a vehicle VM can add a second vehicle; no proximity guesses.
-function M.recordVehicleContact(value)
-  if settings.racingMode or inReplay() then return false end
-  local data=object(value);local id,other=tonumber(data.vehicleId),tonumber(data.otherId)
-  local pid=playerId()
-  if not id or not other or id==other or id==pid or other~=pid then return false end
+local function addVehicleContact(id, pid, evidence)
   local vehicle=getObjectByID and getObjectByID(id)
   if not vehicle or vehicle:getClassName()~='BeamNGVehicle' then return false end
   local model=vehicle:getJBeamFilename()
@@ -634,16 +629,25 @@ function M.recordVehicleContact(value)
   local metadata=modelInfo and modelInfo.model
   local kind=metadata and metadata.Type
   if kind=='Prop' or kind=='Trailer' or model=='unicycle' or (model and model:match('^pdtd_')) then return false end
-  local dv,g=tonumber(data.deltaV),tonumber(data.peakG)
-  if not dv or dv~=dv or dv<0 or dv>100 or not g or g~=g or g<0 or g>200 then return false end
   if incident then for _,responder in pairs(incident.fleet.vehicles or {}) do if responder.id==id then return false end end end
-  if not incident then M.noticeImpact(pid) end
+  if not incident or not incident.crash then M.noticeImpact(pid) end
   if not incident or incident.vehicleId~=pid then return false end
-  if incident.vehicles[id] then return false end
+  local existing = incident.vehicles[id]
+  if existing then
+    if existing.evidence and existing.evidence.method == 'engine' and evidence.method == 'vehicle' then
+      existing.evidence = evidence
+      for _, patient in pairs(incident.patients) do
+        if patient.otherVehicle and patient.vehicleId == id then patient.evidence = evidence end
+      end
+      emit()
+      return true
+    end
+    return false
+  end
   local count=0;for _ in pairs(incident.vehicles) do count=count+1 end
   if count>=8 then return false end
   local occupants, occupancy = otherVehicleOccupants(id)
-  local source = otherVehicleSource(vehicle, id, model, metadata, dv, g)
+  local source = otherVehicleSource(vehicle, id, model, metadata, evidence)
   source.occupancy, source.occupantCount = occupancy, #occupants
   incident.vehicles[id]=source
   incident.fleet.protectedVehicles=incident.fleet.protectedVehicles or {};incident.fleet.protectedVehicles[id]=true
@@ -656,17 +660,32 @@ function M.recordVehicleContact(value)
   say('Scene', 'Another involved vehicle: ' .. source.label .. '. Its occupant records are available in the vehicle selector.')
   emit();return true
 end
+
+function M.recordVehicleContact(value)
+  if not eligible(getPlayerVehicle(0)) then return false end
+  local data = object(value)
+  local id, other, pid = tonumber(data.vehicleId), tonumber(data.otherId), playerId()
+  if not id or not other or id == pid or other ~= pid then return false end
+  local deltaV, peakG = tonumber(data.deltaV), tonumber(data.peakG)
+  if not deltaV or deltaV ~= deltaV or deltaV < 0 or deltaV > 100
+    or not peakG or peakG ~= peakG or peakG < 0 or peakG > 200 then return false end
+  return addVehicleContact(id, pid, {deltaV = deltaV, peakG = peakG, method = 'vehicle'})
+end
+
+local function recordEngineContact(id, deltaV)
+  addVehicleContact(id, playerId(), {deltaV = deltaV, method = 'engine'})
+end
+
 function M.onVehicleSpawned(id)
   occupantRosters[id] = nil
-  local vehicle=getObjectByID and getObjectByID(id)
-  if vehicle and vehicle.queueLuaCommand then vehicle:queueLuaCommand("extensions.load('auto/crashOtherVehicleCapture')") end
+  extensions.crashVehicleContacts.forget(id)
 end
 function M.onVehicleDestroyed(id)
   occupantRosters[id] = nil
+  extensions.crashVehicleContacts.forget(id)
 end
 function M.onExtensionLoaded()
   M.onRegisterQuickAccessMenus()
-  if be and be.getObjectCount then for i=0,be:getObjectCount()-1 do local v=be:getObject(i);if v then M.onVehicleSpawned(v:getId()) end end end
 end
 
 function M.dispatch(value)
@@ -1202,6 +1221,7 @@ end
 function M.onUpdate(dtReal, dtSim)
   syncMenuCursor(dtReal)
   if inReplay() then
+    extensions.crashVehicleContacts.reset()
     if incident and incident.scene and incident.scene.view ~= 'driver' then
       extensions.crashSceneCommand.leaveView(incident.scene, false)
       emit()
@@ -1212,8 +1232,13 @@ function M.onUpdate(dtReal, dtSim)
   syncGameMasterDriving()
   if not dtSim or dtSim <= 0 then return end
   clock = clock + dtSim
-  if not incident then return end
   local vehicle = getPlayerVehicle(0)
+  if eligible(vehicle) then
+    extensions.crashVehicleContacts.update(vehicle:getId(), map and map.objects, dtSim, recordEngineContact)
+  else
+    extensions.crashVehicleContacts.reset()
+  end
+  if not incident then return end
   if not vehicle or vehicle:getId() ~= incident.vehicleId then
     clear(); emit(); return
   end
@@ -1353,6 +1378,7 @@ function M.retryAccess()
 end
 
 function M.resetForVehicle(id)
+  if playerId() == id then extensions.crashVehicleContacts.reset() end
   if (incident and incident.vehicleId == id) or (latest and latest.vehicleId == id) then clear(); emit() end
 end
 
@@ -1397,6 +1423,7 @@ end
 
 function M.onClientEndMission()
   occupantRosters = {}
+  extensions.crashVehicleContacts.reset()
   cursorRequested = false
   releaseMenuCursor(false)
   M.setGameMasterControls(false)

@@ -15,4 +15,15 @@ capture.updateGFX(0);assert(#packets==1,'Pause cannot generate contact')
 capture.onReset();contact=false;capture.updateGFX(.1);contact=true
 for i=1,8 do capture.updateGFX(.1)end
 assert(#packets==2,'A reset releases old contact bookkeeping')
-print('PASS vehicle-VM contact identity, pre-impact delta velocity, pulse, contact deduplication and reset.')
+
+-- In a running vehicle, mapmgr.sendTracking has already sampled the collision IDs this frame.
+-- The extension must consume that snapshot instead of requesting another native sample.
+capture.onReset();speed=28
+mapmgr={objectCollisionIds={}}
+obj.getObjectCollisionIds=function()error('Stock vehicle already sampled the collision IDs')end
+capture.updateGFX(.1)
+mapmgr.objectCollisionIds[1]=62;speed=3;capture.updateGFX(.1)
+mapmgr.objectCollisionIds[1]=nil;speed=2
+for i=1,6 do capture.updateGFX(.1)end
+assert(#packets==3 and packets[3].vehicleId==71 and packets[3].otherId==62 and packets[3].deltaV==26)
+print('PASS vehicle-VM stock contact snapshot, brief contact, pre-impact delta velocity, pulse, deduplication and reset.')

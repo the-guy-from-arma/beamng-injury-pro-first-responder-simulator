@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.15';
+      ems.uiVersion = '0.5.16';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -495,7 +495,7 @@
         if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
         if(!data.active && !ems.backendUpgraded && emsApi && emsApi.engineLua){
           ems.backendUpgraded=true;
-          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=41 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.unload('crashSecondaryPatients');extensions.load('crashSecondaryPatients','crashEmergencyFleet','crashEmergencyResponse') end");
+          emsApi.engineLua("if extensions.crashEmergencyResponse and extensions.crashEmergencyResponse.version~=42 then extensions.unload('crashEmergencyResponse');extensions.unload('crashEmergencyFleet');extensions.unload('crashSecondaryPatients');extensions.load('crashSecondaryPatients','crashEmergencyFleet','crashEmergencyResponse') end");
         }
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });
         ems.roster = Object.keys(data.patients || {}).map(function (key) { return data.patients[key]; });

@@ -2,6 +2,7 @@ local states={}
 local arrive=true
 extensions={crashMedicalInterventions=dofile('src/crashMedicalInterventions.lua')}
 extensions.crashPatientCare=dofile('src/crashPatientCare.lua')
+extensions.crashVehicleContacts=dofile('src/crashVehicleContacts.lua')
 extensions.crashEmergencyFleet={begin=function()return {trafficCleared=0}end,finish=function()end,
  step=function(_,units)local result={}for key,u in pairs(units)do if u.status=='responding' then u.status='on_scene';result[#result+1]=key end end return result end}
 getPlayerVehicle=function()return {getId=function()return 48 end}end

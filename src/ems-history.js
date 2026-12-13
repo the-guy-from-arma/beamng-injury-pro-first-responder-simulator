@@ -134,7 +134,7 @@
         scene.firstArrival = arrivalTimes.length ? Math.min.apply(null,arrivalTimes) : null;
         scene.lastArrival = arrivalTimes.length ? Math.max.apply(null,arrivalTimes) : null;
         var record = {
-          version: 6, release: '0.5.15',
+          version: 6, release: ems.uiVersion,
           key: key,
           date: old ? old.date : Date.now(),
           updated: Date.now(),

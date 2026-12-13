@@ -103,12 +103,13 @@
       var evidence = vehicle.evidence || {};
       var mph = measured(evidence.deltaVMph);
       if (mph === null && Number.isFinite(evidence.deltaV)) mph = evidence.deltaV * 2.236936;
+      var method = evidence.method === 'engine' ? (mph === null ? 'Contact confirmed by BeamNG.'
+        : 'Contact confirmed by BeamNG. Speed change uses game-engine samples.')
+        : mph !== null || Number.isFinite(evidence.peakG) ? 'Recorded contact telemetry' : '';
       var model = { id: id, label: vehicle.label || vehicle.vehicleLabel || 'Vehicle ' + id,
         model: vehicle.model, config: vehicle.config, plate: vehicle.plate, patients: [],
         occupancy: occupancyLabels[vehicle.occupancy],
-        evidence: { deltaVMph: mph, peakG: measured(evidence.peakG),
-          method: Number.isFinite(evidence.deltaV) || mph !== null || Number.isFinite(evidence.peakG)
-            ? 'Recorded contact telemetry' : '' }
+        evidence: { deltaVMph: mph, peakG: measured(evidence.peakG), method: method }
       };
       group.set(id, model);
       return model;

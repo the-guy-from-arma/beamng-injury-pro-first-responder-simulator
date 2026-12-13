@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.16 — 2026-12-13
+
+- Use BeamNG’s shared vehicle-contact tracking to add involved cars when their vehicle recorder misses a collision. Speed changes can come from game-engine samples when the vehicle recorder is unavailable.
+- Use the native contact sample already collected by BeamNG in the vehicle recorder and keep independently recorded telemetry for each involved car.
+
 ## 0.5.15 — 2026-12-13
 
 - Add **Other vehicles** after **Replay** in live and saved Crash Reports. Select an involved vehicle and a seat to see the recorded profile, estimated injuries, latest vitals, and documented care.

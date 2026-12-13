@@ -23,7 +23,7 @@
             </p>
             <p ng-if="vehicle.occupancy">{{ vehicle.occupancy }}</p>
           </div>
-          <dl class="injury-involved-impact" aria-label="This vehicle’s measured impact">
+          <dl class="injury-involved-impact" aria-label="This vehicle’s impact readings">
             <div><dt>Speed change</dt><dd>{{ historyValue(vehicle.evidence.deltaVMph, 'mph') }}</dd></div>
             <div><dt>Peak acceleration</dt><dd>{{ historyValue(vehicle.evidence.peakG, 'g') }}</dd></div>
           </dl>
