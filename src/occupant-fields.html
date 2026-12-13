@@ -10,12 +10,18 @@
           </button>
         </div>
         <div class="injury-cabin-map" ng-if="injuryCabinLayout" aria-label="Cabin seating">
-          <header><b>Cabin seats</b><span>{{ occupantCount() }} aboard · {{ injuryEffectsSeats.length - 1 }} passenger seats</span></header>
-          <button type="button" class="injury-cabin-driver" ng-click="injuryOccupantEditor.key = 'driver'"
-                  ng-attr-aria-pressed="{{ injuryOccupantEditor.key === 'driver' }}">Driver</button>
+          <header><b>Seat map</b><span>{{ occupantCount() - 1 }} / {{ injuryEffectsSeats.length - 1 }} passenger seats filled</span></header>
+          <div class="injury-cabin-front">
+            <button type="button" class="injury-cabin-driver" ng-click="injuryOccupantEditor.key = 'driver'"
+                    ng-attr-aria-pressed="{{ injuryOccupantEditor.key === 'driver' }}">Driver</button>
+            <div class="injury-cabin-legend" aria-label="Seat status"><span>Empty</span><span>Occupied</span></div>
+          </div>
           <p ng-if="!injuryCabinRows.length">This configuration has no passenger seats installed.</p>
+          <div class="injury-cabin-row injury-cabin-side-labels" ng-if="injuryCabinRows.length" aria-hidden="true">
+            <span>Row</span><div><span>Left</span><span>Right</span></div>
+          </div>
           <div class="injury-cabin-row" ng-repeat="row in injuryCabinRows track by row.number">
-            <span>Row {{ row.number }}</span>
+            <span>{{ row.number }}</span>
             <div class="injury-cabin-row-seats" role="group" ng-attr-aria-label="Row {{ row.number }}">
               <button type="button" ng-repeat="seat in row.seats track by seat.key"
                       ng-style="{'grid-column': seat.column}"
@@ -23,7 +29,7 @@
                       ng-class="{'is-occupied': seatByKey[seat.key].occupied}"
                       ng-attr-aria-label="{{ seat.label }} · {{ seatByKey[seat.key].occupied ? 'Occupied' : 'Empty' }}"
                       ng-click="injuryOccupantEditor.key = seat.key">
-                <b>{{ seat.short }}</b><small>{{ seatByKey[seat.key].occupied ? 'Occupied' : 'Empty' }}</small>
+                {{ seat.short }}
               </button>
             </div>
           </div>
@@ -31,8 +37,11 @@
         <div class="injury-occupant-profile" ng-repeat="seat in injuryEffectsSeats track by seat.key"
              ng-if="injuryOccupantEditor.key === seat.key">
           <div class="injury-occupant-profile-heading">
-            <h3>{{ seat.label }}</h3>
+            <div><h3>{{ seat.label }}</h3>
+              <p ng-if="injuryCabinLayout">{{ seat.key === 'driver' ? 'Driver profile' : (seatByKey[seat.key].occupied ? 'Passenger aboard' : 'Seat empty') }}</p>
+            </div>
             <button type="button" class="injury-ems-button" ng-if="seat.key !== 'driver'"
+                    ng-class="{'is-primary': injuryCabinLayout && !seatByKey[seat.key].occupied}"
                     ng-click="toggleSeatOccupied(seat.key)">
               {{ seatByKey[seat.key].occupied ? 'Remove passenger' : 'Add passenger' }}
             </button>

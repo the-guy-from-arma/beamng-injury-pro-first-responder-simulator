@@ -543,7 +543,9 @@ $oldSeatGrid = '(?ms)^      <div class="cip-seat-car">.*?(?=^      <div class="c
 if ([regex]::Matches($html, $oldSeatGrid).Count -ne 1) { throw 'Unsupported Injury Mod seat layout.' }
 $occupants = Get-Asset 'occupant-fields.html'
 $html = [regex]::Replace($html, $oldSeatGrid, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $occupants })
-$html = $html.Replace('Who is in the car<span class="cip-vehicle-summary"', 'Occupants<span class="cip-vehicle-summary"')
+$html = Replace-Once $html '<div class="cip-seat-panel" ng-click=' '<div class="cip-seat-panel" ng-class="{''injury-cabin-panel'': injuryCabinLayout}" ng-click='
+$html = Replace-Once $html 'Who is in the car<span class="cip-vehicle-summary" ng-if="vehicleSummary()">' '{{ injuryCabinLayout ? "Bus occupants" : "Occupants" }}<span class="cip-vehicle-summary" ng-if="!injuryCabinLayout && vehicleSummary()">'
+$html = Replace-Once $html '<div class="cip-seat-panel-note">' '<div class="cip-seat-panel-note" ng-if="!injuryCabinLayout">'
 $settingsHeaderPattern = '(?ms)^      <div class="cip-settings-header">.*?^      </div>'
 if ([regex]::Matches($html, $settingsHeaderPattern).Count -ne 1) {
     throw 'Unsupported Injury Mod settings header.'
