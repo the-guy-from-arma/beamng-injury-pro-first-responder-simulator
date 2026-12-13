@@ -1,4 +1,4 @@
-local M = {version = 8}
+local M = {version = 9}
 
 local legacyOrder = {police = 1, ems = 2, engine = 3, ladder = 4, tow = 5, coroner = 6}
 local patrolLights = '/vehicles/crownvic/info.json'
@@ -207,6 +207,7 @@ local function isAmbient(data, vehicle, subject)
     not data.hasTrailer and not data.ignoreForceTeleport and (data.damage or 0) < 250 and
     vehicle and vehicle:getId() ~= subject and vehicle:getActive() and not vehicle:isPlayerControlled() and
     (vehicle:getDynDataFieldbyName('injurySceneTraffic', 0) or '') == ''
+    and (vehicle:getDynDataFieldbyName('injuryLaneControl', 0) or '') == ''
 end
 
 local function moveTraffic(fleet, now, sweep)

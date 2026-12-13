@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.17';
+      ems.uiVersion = '0.5.18';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -197,9 +197,10 @@
         emsApi.engineLua([
           "(function()",
           "local response = rawget(extensions, 'crashEmergencyResponse')",
-          "if " + allowUpgrade + " and response and (response.version or 0) < 42 then",
+          "if " + allowUpgrade + " and response and (response.version or 0) < 43 then",
           "extensions.unload('crashEmergencyResponse'); extensions.unload('crashSecondaryPatients');",
-          "extensions.load('crashSecondaryPatients', 'crashEmergencyResponse');",
+          "extensions.unload('crashSceneCommand'); extensions.unload('crashEmergencyFleet');",
+          "extensions.load('crashEmergencyResponse');",
           "response = rawget(extensions, 'crashEmergencyResponse') end",
           "return response and response.version or 0 end)()"
         ].join(' '), function (version) {
@@ -207,7 +208,7 @@
           scope.$evalAsync(function () {
             ems.checkingCollisionRecorder = false;
             ems.collisionRecorderVersion = Number(version) || 0;
-            if (!allowUpgrade && !scope.response.active && ems.collisionRecorderVersion < 42) checkCollisionRecorder(true);
+            if (!allowUpgrade && !scope.response.active && ems.collisionRecorderVersion < 43) checkCollisionRecorder(true);
           });
         });
       }
@@ -515,7 +516,7 @@
         scope.response = data;
         tickSceneExposure(data);
         if(previousTask && previousTask.field && !data.task){scope.fieldRelease();if(previousTask.field.tool==='exam'){var p=data.patients&&data.patients[ems.seat],checks=p&&p.exam||{};if(p&&!p.assessed)ems.field.site=!checks.head?'head':!checks.chest?'chest':'rightArm';}}
-        if (ems.collisionRecorderVersion == null || (wasActive && !data.active && ems.collisionRecorderVersion < 42)) {
+        if (ems.collisionRecorderVersion == null || (wasActive && !data.active && ems.collisionRecorderVersion < 43)) {
           checkCollisionRecorder(!data.active);
         }
         ems.canRetryAccess = Object.keys(data.units || {}).some(function (key) { return data.units[key].status === 'unavailable'; });

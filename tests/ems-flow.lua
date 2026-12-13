@@ -433,6 +433,10 @@ local critical = {key = 'driver', injured = true, unconscious = true, arrest = f
   failingBreathing = true, maxSeverity = 4, bloodShare = .7, vitals = {pulse = 113, systolic = 91, diastolic = 62}}
 extensions.crashSceneCommand.step = function() end
 extensions.crashSceneCommand.leaveView = function(scene) scene.view = 'driver' end
+extensions.crashTrafficPlan = {
+  new = function() return {} end, step = function() end, release = function() end,
+  snapshot = function() return {held = 0, stopping = 0} end
+}
 ems.updatePatients({vehicleId = vehicleId, patients = {critical}})
 ems.dispatch()
 ems.onUpdate(1, 1)

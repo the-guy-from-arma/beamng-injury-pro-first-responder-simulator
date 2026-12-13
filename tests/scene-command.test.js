@@ -86,6 +86,24 @@ function mount() {
   };
 }
 
+test('Dispatch Center sends lane changes and police control to the current incident', () => {
+  const {scope, calls, result} = mount();
+  scope.openDispatchDesk();
+  scope.setSceneLaneClosed('road:2', true);
+  assert.deepEqual(calls.at(-1), {name: 'commandSceneFromHud', action: 'traffic', incidentId: 12,
+    requestId: 1, control: 'lane', laneId: 'road:2', closed: true});
+  scope.setAllSceneLanesClosed(false);
+  assert.equal(calls.length, 1);
+  result(true);
+  scope.setAllSceneLanesClosed(false);
+  assert.equal(calls.at(-1).control, 'all');
+  assert.equal(calls.at(-1).closed, false);
+  result(true);
+  scope.setPoliceLaneControl(true);
+  assert.equal(calls.at(-1).control, 'automatic');
+  assert.equal(calls.at(-1).enabled, true);
+});
+
 test('Dispatch Center sends selected units and Game Master sends placement and ground commands', () => {
   const { scope, calls, publish, result } = mount();
   scope.response.active = false;

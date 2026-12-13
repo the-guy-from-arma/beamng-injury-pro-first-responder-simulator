@@ -48,6 +48,64 @@
         </dl>
       </section>
 
+      <p class="injury-lane-unavailable" ng-if="response.crash && !response.scene.laneControl && ems.collisionRecorderVersion > 0 && ems.collisionRecorderVersion < 43" role="status">
+        Traffic control loads with the updated responder after this scene ends or BeamNG restarts.
+      </p>
+      <section class="injury-dispatch-lanes" aria-labelledby="injury-dispatch-lanes-title"
+               ng-repeat="laneControl in (response.active && response.crash && response.scene.laneControl ? [response.scene.laneControl] : []) track by $index">
+        <header>
+          <div>
+            <h3 id="injury-dispatch-lanes-title">Traffic control</h3>
+            <p ng-if="laneControl.roadLabel">{{ laneControl.roadLabel }}</p>
+          </div>
+          <dl class="injury-dispatch-counts" ng-if="laneControl.available">
+            <div><dt>Slowing</dt><dd>{{ laneControl.stopping || 0 }}</dd></div>
+            <div><dt>Stopped</dt><dd>{{ laneControl.held || 0 }}</dd></div>
+          </dl>
+        </header>
+        <div class="injury-lane-layout" ng-class="{'is-undetermined': !laneControl.available}">
+          <div class="injury-lane-road" ng-if="laneControl.available" role="group" aria-label="Road lanes">
+            <section class="injury-lane-direction" ng-repeat="direction in laneControl.directions track by direction.key"
+                     ng-attr-aria-label="{{ direction.label }}">
+              <h4>{{ direction.label }}</h4>
+              <ul>
+                <li ng-repeat="lane in direction.lanes track by lane.id">
+                  <button type="button" class="injury-ems-button injury-lane-toggle"
+                          ng-class="{'is-closed': lane.closed, 'is-blocked': lane.blocked}"
+                          ng-click="setSceneLaneClosed(lane.id, !lane.closed)" ng-disabled="sceneCommand.pending"
+                          ng-attr-aria-label="{{ (lane.closed ? 'Reopen ' : 'Close ') + direction.label + ' ' + lane.label + (lane.blocked ? ' with obstruction' : '') }}">
+                    <span class="injury-lane-arrow" aria-hidden="true">{{ direction.reverse ? '←' : '→' }}</span>
+                    <span class="injury-lane-label"><b>{{ lane.label }}</b>
+                      <small>{{ lane.closed ? (lane.blocked ? 'Closed · obstruction' : 'Closed') : (lane.blocked ? 'Obstruction' : 'Open') }}<span ng-if="lane.held > 0"> · {{ lane.held }} stopped</span></small>
+                    </span>
+                    <span class="injury-lane-action" aria-hidden="true">{{ lane.closed ? 'Reopen' : 'Close' }}</span>
+                  </button>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <p class="injury-lane-unavailable" ng-if="!laneControl.available">{{ laneControl.reason || 'No mapped lanes at the crash site.' }}</p>
+          <div class="injury-lane-actions">
+            <div ng-if="laneControl.available" role="group" aria-label="All lanes">
+              <button type="button" class="injury-ems-button" ng-click="setAllSceneLanesClosed(true)"
+                      ng-disabled="sceneCommand.pending || !laneControl.hasOpen">Close all</button>
+              <button type="button" class="injury-ems-button" ng-click="setAllSceneLanesClosed(false)"
+                      ng-disabled="sceneCommand.pending || !laneControl.hasClosed">Open all</button>
+            </div>
+            <div class="injury-lane-police" ng-if="laneControl.available">
+              <button type="button" class="injury-ems-button" ng-click="setPoliceLaneControl(!laneControl.auto)"
+                      ng-attr-aria-pressed="{{ !!laneControl.auto }}"
+                      ng-disabled="sceneCommand.pending">Police auto control</button>
+              <small>{{ laneControl.phase }}<span ng-if="laneControl.policeReady"> · {{ laneControl.policeLabel }} on scene</span><span ng-if="laneControl.auto && !laneControl.policeReady"> · Awaiting police</span></small>
+            </div>
+            <div role="group" aria-label="Place traffic equipment in Game Master">
+              <button type="button" class="injury-ems-button" ng-click="openTrafficEquipment('cone')" ng-disabled="sceneCommand.pending">Place cone</button>
+              <button type="button" class="injury-ems-button" ng-click="openTrafficEquipment('flare')" ng-disabled="sceneCommand.pending">Place flare</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="injury-dispatch-assigned" ng-if="dispatchAssignedUnits().length" aria-labelledby="injury-dispatch-assigned-title">
         <h3 id="injury-dispatch-assigned-title">Assigned units</h3>
         <ul>

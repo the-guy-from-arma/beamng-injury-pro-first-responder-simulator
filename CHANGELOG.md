@@ -1,5 +1,11 @@
 # Releases
 
+## 0.5.18 — 2026-12-13
+
+- Add Traffic Control to Dispatch Center. View the crash road by travel direction, see lanes obstructed by wrecks, and close or reopen individual lanes or the entire road.
+- Slow approaching AI and hold it upstream of closed lanes. Police can secure obstructed lanes automatically and put out cones and flares when they stage.
+- Release managed traffic on reopening, scene reset or conclusion, and replay playback.
+
 ## 0.5.17 — 2026-12-13
 
 - Save multi-vehicle reports even when BeamNG sends an empty injury list as a Lua table.

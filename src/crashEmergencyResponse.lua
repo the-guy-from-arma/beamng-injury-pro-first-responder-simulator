@@ -1,4 +1,5 @@
-local M = {version = 42, release = '0.5.16', dependencies = {'crashVehicleContacts', 'crashSecondaryPatients', 'crashEmergencyFleet', 'crashSceneCommand', 'crashPatientCare', 'crashMedicalInterventions'}}
+local M = {version = 43, release = '0.5.18', dependencies = {'crashVehicleContacts', 'crashSecondaryPatients',
+  'crashEmergencyFleet', 'crashSceneCommand', 'crashTrafficPlan', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local occupantRosters = {}
 local say
@@ -368,7 +369,15 @@ local function emit()
     state.arrivedAt = medicKey and incident.units[medicKey].arrivedAt
     state.trafficCleared = incident.fleet.trafficCleared
     state.clearingTraffic = (incident.fleet.sweepUntil or 0) > clock
-    if incident.scene then state.scene = extensions.crashSceneCommand.snapshot(incident.scene, incident) end
+    if incident.scene then
+      state.scene = extensions.crashSceneCommand.snapshot(incident.scene, incident)
+      if incident.trafficPlan then
+        local lanes = extensions.crashTrafficPlan.snapshot(incident.trafficPlan)
+        state.scene.laneControl = lanes
+        state.scene.waiting = (state.scene.waiting or 0) + lanes.held
+        state.scene.slowed = (state.scene.slowed or 0) + lanes.stopping
+      end
+    end
   end
   guihooks.trigger('CrashEmergencyResponse', state)
   if incident and #incident.radio > 0 then
@@ -414,6 +423,7 @@ end
 
 local function clear()
   if incident then
+    if incident.trafficPlan then extensions.crashTrafficPlan.release(incident.trafficPlan) end
     if incident.scene then extensions.crashSceneCommand.finish(incident.scene) end
     extensions.crashEmergencyFleet.finish(incident.fleet)
   end
@@ -1221,6 +1231,7 @@ end
 function M.onUpdate(dtReal, dtSim)
   syncMenuCursor(dtReal)
   if inReplay() then
+    if incident and incident.trafficPlan then extensions.crashTrafficPlan.release(incident.trafficPlan) end
     extensions.crashVehicleContacts.reset()
     if incident and incident.scene and incident.scene.view ~= 'driver' then
       extensions.crashSceneCommand.leaveView(incident.scene, false)
@@ -1241,6 +1252,11 @@ function M.onUpdate(dtReal, dtSim)
   if not incident then return end
   if not vehicle or vehicle:getId() ~= incident.vehicleId then
     clear(); emit(); return
+  end
+  if incident.crash and incident.scene then
+    local police = firstOnScene('police')
+    incident.trafficPlan = incident.trafficPlan or extensions.crashTrafficPlan.new(incident.scene)
+    extensions.crashTrafficPlan.step(incident.trafficPlan, incident, vehicle, clock, dtSim, police and incident.units[police].label)
   end
   local elapsed = clock - incident.startedAt
   for _, patient in pairs(incident.patients) do
@@ -1313,8 +1329,33 @@ function M.onUpdate(dtReal, dtSim)
   if clock >= publishAfter then emit() end
 end
 
+function M.onReplayCoreEvent(event)
+  if event.event == 'playbackStarted' and incident and incident.trafficPlan then
+    extensions.crashTrafficPlan.release(incident.trafficPlan)
+  end
+end
+
+function M.setTrafficControl(value)
+  local data = object(value)
+  local vehicle = getPlayerVehicle(0)
+  if inReplay() or not vehicle or not incident or not incident.crash or not incident.scene
+    or data.incidentId ~= incident.id or vehicle:getId() ~= incident.vehicleId then
+    return 'The crash scene is no longer available.'
+  end
+  local police = firstOnScene('police')
+  incident.trafficPlan = incident.trafficPlan or extensions.crashTrafficPlan.new(incident.scene)
+  local result = extensions.crashTrafficPlan.command(incident.trafficPlan, incident, vehicle, clock,
+    police and incident.units[police].label, data)
+  if result == true then emit() end
+  return result
+end
+
 function M.commandScene(value)
   local data = object(value)
+  if data.action == 'traffic' then
+    data.action = data.control
+    return M.setTrafficControl(data)
+  end
   local vehicle = getPlayerVehicle(0)
   if inReplay() or not incident or not incident.scene or data.incidentId ~= incident.id or
       not vehicle or vehicle:getId() ~= incident.vehicleId then return 'The incident is no longer active.' end

@@ -325,6 +325,23 @@
         refreshCommandMap();
       };
 
+      scope.setSceneLaneClosed = function (laneId, closed) {
+        commandEngine('traffic', {control: 'lane', laneId: laneId, closed: closed});
+      };
+
+      scope.setAllSceneLanesClosed = function (closed) {
+        commandEngine('traffic', {control: 'all', closed: closed});
+      };
+
+      scope.setPoliceLaneControl = function (enabled) {
+        commandEngine('traffic', {control: 'automatic', enabled: enabled});
+      };
+
+      scope.openTrafficEquipment = function (kind) {
+        scope.selectSceneEquipment(kind);
+        scope.openGameMaster();
+      };
+
       scope.toggleSceneCatalog = function () {
         command.catalogOpen = !command.catalogOpen;
         command.catalogPage = 0;

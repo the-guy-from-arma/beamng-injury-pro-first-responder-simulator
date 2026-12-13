@@ -1,4 +1,4 @@
-local M = {version = 12, dependencies = {'crashSceneMouse'}}
+local M = {version = 13, dependencies = {'crashSceneMouse'}}
 local up = vec3(0, 0, 1)
 local mapRange = 84
 local minZoom, maxZoom, maxElevation, maxTilt = .65, 1600, 1600, 180
@@ -239,7 +239,7 @@ local function place(scene, data, pos)
   local id = old and old.id or scene.nextId
   if not old then scene.nextId = id + 1 end
   scene.props[id] = {id = id, kind = kind, pos = pos, angle = angle, heading = heading,
-    road = along, objectId = object:getId()}
+    road = along, objectId = object:getId(), laneMarker = old and old.laneMarker}
   return true
 end
 
@@ -342,7 +342,7 @@ local function desiredTrafficMode(scene, vehicle)
   local speed = vehicle:getVelocity():length()
   for _, prop in pairs(scene.props) do
     local spec = equipment[prop.kind]
-    if prop.road and (spec.blocking or spec.speed) then
+    if not prop.laneMarker and prop.road and (spec.blocking or spec.speed) then
       local offset = prop.pos - pos
       local forward = facing:dot(offset)
       local side = math.abs(facing.x * offset.y - facing.y * offset.x)
@@ -360,17 +360,22 @@ local function releaseTraffic(scene, id)
   local vehicle = getObjectByID(id)
   if vehicle and vehicle:getDynDataFieldbyName(trafficField, 0) == scene.tag then
     vehicle:setDynDataFieldbyName(trafficField, 0, '')
-    if not vehicle:isPlayerControlled() then vehicle:queueLuaCommand(resumeTraffic) end
+    if not vehicle:isPlayerControlled() and (vehicle:getDynDataFieldbyName('injuryLaneControl', 0) or '') == '' then
+      vehicle:queueLuaCommand(resumeTraffic)
+    end
   end
   scene.traffic[id] = nil
 end
 
-local function updateTraffic(scene, subject)
+local function updateTraffic(scene, incident)
   if not gameplay_traffic then return end
   local seen = {}
   for id, data in pairs(gameplay_traffic.getTrafficData()) do
     local vehicle = getObjectByID(id)
-    if eligibleTraffic(vehicle, data, subject) and vehicle:getPosition():squaredDistance(scene.origin) < 155 ^ 2 then
+    if eligibleTraffic(vehicle, data, incident.vehicleId)
+      and not (incident.fleet and incident.fleet.protectedVehicles and incident.fleet.protectedVehicles[id])
+      and (vehicle:getDynDataFieldbyName('injuryLaneControl', 0) or '') == ''
+      and vehicle:getPosition():squaredDistance(scene.origin) < 155 ^ 2 then
       local desired, barrier, limit = desiredTrafficMode(scene, vehicle)
       if desired then
         seen[id] = true
@@ -385,6 +390,32 @@ local function updateTraffic(scene, subject)
     end
   end
   for id in pairs(scene.traffic) do if not seen[id] then releaseTraffic(scene, id) end end
+end
+
+M.releaseTraffic = releaseTraffic
+
+function M.placeLaneMarkers(scene, pos, along, right, width)
+  local props = {}
+  local function placeMarker(kind, point)
+    local id = scene.nextId
+    local start = point + up * 1.3
+    local distance = castRayStatic(start, -up, 3.6)
+    if distance and distance < 3.6 and place(scene, {kind = kind}, start - up * distance) == true then
+      scene.props[id].laneMarker = true
+      props[#props + 1] = id
+    end
+  end
+  local offset = math.max(.6, width * .32)
+  placeMarker('cone', pos - right * offset)
+  placeMarker('cone', pos + right * offset)
+  placeMarker('flare', pos - along * 2)
+  return props
+end
+
+function M.removeLaneMarkers(scene, props)
+  for _, id in ipairs(props) do
+    if scene.props[id] and scene.props[id].laneMarker then removeProp(scene, id) end
+  end
 end
 
 local function operate(scene, incident, vehicle, data, now, say)
@@ -480,7 +511,7 @@ function M.command(scene, incident, vehicle, data, now, say)
       local old = scene.props[data.item]
       result = old and place(scene, data, old.pos) or 'Select an item to rotate.'
     else result = removeProp(scene, data.item) end
-    if result == true then updateTraffic(scene, incident.vehicleId) end
+    if result == true then updateTraffic(scene, incident) end
     return result
   end
   if data.action == 'stabilize' or data.action == 'extricate' then
@@ -503,7 +534,7 @@ end
 function M.step(scene, incident, vehicle, now, say)
   if now >= scene.trafficAt and (next(scene.props) or next(scene.traffic)) then
     scene.trafficAt = now + .4
-    updateTraffic(scene, incident.vehicleId)
+    updateTraffic(scene, incident)
   end
   if scene.anchor and vehicle:getPosition():distance(scene.anchor) > 1.5 then scene.anchor = nil end
   local task = scene.task

@@ -1,0 +1,139 @@
+local vehicles, traffic = {}, {}
+local replay = {state = 'inactive'}
+core_replay = {getState = function() return replay.state end}
+gameplay_traffic = {getTrafficData = function() return traffic end}
+getObjectByID = function(id) return vehicles[id] end
+
+-- Geometry has its own tests. Give this test a deterministic lane match to
+-- exercise traffic eligibility, speed changes, and VE command restoration.
+local lane = {id = 'travel-right', center = {x = 100, y = 0, z = 0}}
+extensions = {crashLaneGeometry = {matchApproach = function(selected, pos, direction, range)
+  local distance = selected.center.x - pos.x
+  if math.abs(pos.y - selected.center.y) < 1.5 and math.abs(pos.z - selected.center.z) < 2
+      and direction.x > .8 and distance >= -6 and distance <= range then
+    return distance
+  end
+end}}
+
+local function addVehicle(id, x, y, speed, options)
+  options = options or {}
+  local vehicle = {
+    pos = {x = x, y = y, z = options.z or 0}, direction = {x = options.direction or 1},
+    speed = speed, fields = {}, commands = 0,
+    state = {mode = options.mode or 'traffic', speedMode = options.speedMode or 'legal',
+      routeSpeed = options.routeSpeed, aggression = .6, avoidCars = 'on'},
+  }
+  local env = setmetatable({
+    playerInfo = {anyPlayerSeated = options.player == true},
+    ai = {
+      getState = function() return vehicle.state end,
+      setSpeed = function(value) vehicle.state.routeSpeed = value end,
+      setSpeedMode = function(value) vehicle.state.speedMode = value end,
+      setMode = function() error('Lane control must not change AI mode or reset routes') end,
+    },
+  }, {__index = _G})
+  env._G = env
+  function vehicle:getActive() return self.active ~= false end
+  function vehicle:isPlayerControlled() return env.playerInfo.anyPlayerSeated end
+  function vehicle:getPosition() return self.pos end
+  function vehicle:getDirectionVector() return self.direction end
+  function vehicle:getVelocity() return {length = function() return self.speed end} end
+  function vehicle:getDynDataFieldbyName(field) return self.fields[field] or '' end
+  function vehicle:setDynDataFieldbyName(field, _, value) self.fields[field] = value end
+  function vehicle:queueLuaCommand(command)
+    self.commands = self.commands + 1
+    local apply
+    if setfenv then apply = setfenv(assert(loadstring(command)), env)
+    else apply = assert(load(command, nil, 't', env)) end
+    apply()
+  end
+  vehicles[id] = vehicle
+  traffic[id] = {isAi = options.isAi ~= false, reserved = options.reserved, hasTrailer = options.trailer,
+    role = {name = options.role or 'standard'}}
+  return vehicle
+end
+
+local controller = dofile('src/crashLaneControl.lua')
+local state = controller.new('test-incident')
+local approaching = addVehicle(1, 73, 0, 16, {routeSpeed = 17})
+local stopped = addVehicle(2, 91, 0, .1, {mode = 'random', speedMode = 'off'})
+local parallel = addVehicle(3, 90, 3.5, 20)
+local opposing = addVehicle(4, 96, 0, 18, {direction = -1})
+local player = addVehicle(5, 91, 0, .1, {player = true})
+local responder = addVehicle(6, 92, 0, 22)
+local reserved = addVehicle(7, 92, 0, 22, {reserved = 'police'})
+local beyond = addVehicle(8, 103, 0, 22)
+local bridge = addVehicle(9, 91, 0, 22, {z = 8})
+local manual = addVehicle(10, 91, 0, 10)
+local differentScene = addVehicle(11, 91, 0, 10)
+local buffered = addVehicle(12, 40, 0, 9)
+local trailer = addVehicle(13, 91, 0, 14, {trailer = true})
+local parked = addVehicle(14, 91, 0, 14, {isAi = false})
+local police = addVehicle(15, 91, 0, 14, {role = 'police'})
+manual.fields.injurySceneTraffic = state.tag
+differentScene.fields.injurySceneTraffic = 'a-different-incident'
+local equipmentReleases = 0
+local function releaseEquipment(id)
+  assert(id == 10)
+  equipmentReleases = equipmentReleases + 1
+  manual.fields.injurySceneTraffic = ''
+end
+
+local counts = controller.update(state, {lane}, .2, {[6] = true}, releaseEquipment)
+assert(counts.stopping == 2 and counts.held == 1)
+assert(counts.byLane[lane.id].stopping == 2 and counts.byLane[lane.id].held == 1)
+assert(approaching.state.speedMode == 'limit' and approaching.state.routeSpeed < 16)
+assert(stopped.state.speedMode == 'limit' and stopped.state.routeSpeed == 0)
+assert(approaching.fields.injuryLaneControl == state.tag)
+assert(manual.fields.injuryLaneControl == state.tag and equipmentReleases == 1)
+for _, untouched in ipairs({parallel, opposing, player, responder, reserved, beyond, bridge, differentScene,
+    buffered, trailer, parked, police}) do
+  assert(untouched.commands == 0, 'Only approaching traffic in the covered lane should be controlled')
+end
+
+approaching.pos.x, approaching.speed = 90, .2
+counts = controller.update(state, {lane}, .2, {[6] = true}, releaseEquipment)
+assert(counts.held == 2 and approaching.state.routeSpeed == 0)
+approaching.pos.x = 104
+controller.update(state, {lane}, .2, {[6] = true}, releaseEquipment)
+assert(approaching.state.routeSpeed == 0, 'A short overshoot must not release a vehicle into the crash')
+approaching.pos.y = 3.5
+controller.update(state, {lane}, .2, {[6] = true}, releaseEquipment)
+assert(approaching.state.speedMode == 'legal' and approaching.state.routeSpeed == 17)
+assert(approaching.fields.injuryLaneControl == '')
+assert(approaching.state.mode == 'traffic' and approaching.state.aggression == .6 and approaching.state.avoidCars == 'on')
+
+manual.state.speedMode, manual.state.routeSpeed = 'set', 7
+controller.update(state, {lane}, 1.2, {[6] = true}, releaseEquipment)
+assert(manual.state.speedMode == 'limit' and manual.state.routeSpeed == 0, 'Closure should survive a separate speed update')
+stopped.state.speedMode, stopped.state.routeSpeed = 'set', 5
+counts = controller.update(state, {}, 0)
+assert(counts.held == 0 and counts.stopping == 0)
+assert(manual.state.speedMode == 'set' and manual.state.routeSpeed == 7, 'Resume the latest pre-limit speed setting')
+assert(stopped.state.mode == 'random' and stopped.state.speedMode == 'set' and stopped.state.routeSpeed == 5,
+  'Do not overwrite an external setting changed after the last closure update')
+
+counts = controller.update(state, {lane}, .2, {[6] = true})
+assert(counts.held > 0)
+controller.onReplayStateChanged({state = 'playback'})
+assert(not next(state.vehicles) and stopped.fields.injuryLaneControl == '')
+replay.state = 'playback'
+counts = controller.update(state, {lane}, 1)
+assert(counts.held == 0 and counts.stopping == 0)
+replay.state = 'inactive'
+controller.update(state, {lane}, .2, {[6] = true})
+controller.onVehicleResetted(2)
+assert(stopped.fields.injuryLaneControl == '' and state.vehicles[2] == nil)
+controller.onClientEndMission()
+assert(not next(state.vehicles) and manual.fields.injuryLaneControl == '')
+
+local parkedAtMarker = addVehicle(16, 68, 0, .2)
+lane.stopOffset = 32
+controller.update(state, {lane}, .2, {[6] = true})
+assert(parkedAtMarker.state.routeSpeed == 0, 'Stop upstream of physical equipment placed ahead of a wreck')
+lane.stopOffset = nil
+controller.update(state, {lane}, .2, {[6] = true})
+assert(parkedAtMarker.state.routeSpeed > 0, 'A removed physical marker must release its earlier stopping point')
+controller.clear(state)
+
+print('PASS lane traffic filtering, gradual speed control, manual ownership, and safe release.')
