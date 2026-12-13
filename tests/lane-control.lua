@@ -29,7 +29,14 @@ local function addVehicle(id, x, y, speed, options)
       getState = function() return vehicle.state end,
       setSpeed = function(value) vehicle.state.routeSpeed = value end,
       setSpeedMode = function(value) vehicle.state.speedMode = value end,
-      setMode = function() error('Lane control must not change AI mode or reset routes') end,
+      setMode = function(value)
+        assert(options.allowDetour, 'Only an explicit detour may switch AI mode')
+        vehicle.state.mode = value
+      end,
+      setPath = function(path) vehicle.path = path end,
+      setAvoidCars = function(value) vehicle.state.extAvoidCars = value end,
+      driveInLane = function(value) vehicle.state.driveInLaneFlag = value end,
+      laneChange = function(_, distance, lateral) vehicle.merge = {distance, lateral} end,
     },
   }, {__index = _G})
   env._G = env
@@ -136,4 +143,64 @@ controller.update(state, {lane}, .2, {[6] = true})
 assert(parkedAtMarker.state.routeSpeed > 0, 'A removed physical marker must release its earlier stopping point')
 controller.clear(state)
 
-print('PASS lane traffic filtering, gradual speed control, manual ownership, and safe release.')
+local vector = {}
+vector.__index = vector
+function vec3(x, y, z) return setmetatable({x = x, y = y, z = z or 0}, vector) end
+function vector.__sub(a, b) return vec3(a.x - b.x, a.y - b.y, a.z - b.z) end
+function vector:dot(other) return self.x * other.x + self.y * other.y + self.z * other.z end
+function vector:distance(other) local delta = self - other return math.sqrt(delta:dot(delta)) end
+function vector:cross() return vec3(0, 1, 0) end
+function vector:normalized() return self end
+local function movingVehicle(id, x, y, speed, allowDetour)
+  local vehicle = addVehicle(id, x, y, speed, {allowDetour = allowDetour, routeSpeed = 14, speedMode = 'set'})
+  vehicle.pos = vec3(x, y, 0)
+  function vehicle:getId() return id end
+  function vehicle:getVelocity()
+    return {length = function() return self.speed end, dot = function(_, axis) return self.speed * axis.x end}
+  end
+  return vehicle
+end
+vehicles, traffic = {}, {}
+local openLane = {id = 'open', center = {x = 100, y = 3.5, z = 0}}
+local sourceCar = movingVehicle(21, 61, 0, 10)
+local beside = movingVehicle(22, 58, 3.5, 13)
+function getAllVehicles() return {sourceCar, beside} end
+extensions.crashLaneGeometry.mergeWaypoint = function(_, _, remaining, advance)
+  return vec3(100 - remaining + advance, 3.5, 0), vec3(1, 0, 0), 3.5, 3.5
+end
+extensions.crashLaneGeometry.pointUpstream = function(_, remaining)
+  return vec3(100 - remaining, 3.5, 0), nil, nil, 3.5
+end
+local flow = {key = 'partial', merges = {[lane.id] = openLane}, diversions = {}}
+sourceCar.speed, beside.pos.x = .1, 130
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.merging == 0 and not sourceCar.merge, 'A newly moving car needs time to initialize its native route')
+sourceCar.speed, beside.pos.x = 10, 58
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.merging == 0 and not sourceCar.merge, 'Yield to a car in the adjacent lane')
+beside.pos.x = 130
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.merging == 1 and sourceCar.merge[2] == 3.5 and sourceCar.state.mode == 'traffic')
+sourceCar.pos.x, sourceCar.pos.y = 76, 3.5
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.merging == 0 and sourceCar.state.routeSpeed == 14 and sourceCar.fields.injuryLaneControl == '')
+
+vehicles, traffic = {}, {}
+local routed = movingVehicle(23, 58, 0, 10, true)
+routed.state.driveInLaneFlag = 'on'
+flow = {key = 'full', merges = {}, diversions = {[lane.id] = true}, closed = {lane}}
+extensions.crashTrafficDetour = {find = function(_, position)
+  if position.x < 80 then return {waypoints = {'A', 'B', 'open side street'}, position = vec3(180, 12), length = 130} end
+end}
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.detouring == 1 and routed.path[1] == 'B' and routed.path[2] == 'open side street' and routed.state.mode == 'manual')
+assert(routed.state.extAvoidCars == 'on' and routed.state.routeSpeed == 12)
+counts = controller.update(state, {}, 0, nil, nil)
+assert(counts.detouring == 0 and routed.state.mode == 'traffic' and routed.state.speedMode == 'set' and routed.state.routeSpeed == 14)
+routed.pos.x, routed.speed = 89, .2
+counts = controller.update(state, {lane}, .2, nil, nil, flow)
+assert(counts.held == 1 and counts.detouring == 0 and routed.state.routeSpeed == 0,
+  'Traffic waits if a safe detour cannot be found')
+controller.clear(state)
+
+print('PASS traffic holds, merge gaps, native lane changes, detour ownership, speed restoration and cleanup.')

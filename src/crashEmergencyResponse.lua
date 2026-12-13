@@ -1,4 +1,4 @@
-local M = {version = 43, release = '0.5.18', dependencies = {'crashVehicleContacts', 'crashSecondaryPatients',
+local M = {version = 44, release = '0.5.19', dependencies = {'crashVehicleContacts', 'crashSecondaryPatients',
   'crashEmergencyFleet', 'crashSceneCommand', 'crashTrafficPlan', 'crashPatientCare', 'crashMedicalInterventions'}}
 local incident, latest, minimapUpdate
 local occupantRosters = {}

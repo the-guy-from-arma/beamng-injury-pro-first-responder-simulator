@@ -2136,6 +2136,8 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   margin: 2px 0 0;
   color: var(--ems-muted);
 }
+.injury-dispatch-lanes > header strong { color: var(--ems-text); }
+.injury-lane-counts { flex-wrap: wrap; gap: 5px 11px; }
 .injury-lane-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(190px, .42fr);
@@ -2216,6 +2218,11 @@ body:has(.cip-portal-root.injury-treatment-open) [data-app-name="navigation"] { 
   .injury-lane-layout { grid-template-columns: 1fr; }
 }
 @media (max-width: 380px) {
+  .injury-lane-counts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
   .injury-lane-direction { grid-template-columns: 1fr; }
 }
 .injury-dispatch-assignment, .injury-dispatch-assigned { padding: 12px 0; border-bottom: 1px solid var(--ems-line); }

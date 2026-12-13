@@ -52,6 +52,30 @@ local function activeLanes(plan)
   return closed
 end
 
+local function trafficFlow(plan, closed)
+  local layout = plan.layout and plan.layout.lanes
+  if not layout or #closed == 0 then return end
+  local closedIds, available, keys = {}, {}, {}
+  for _, lane in ipairs(closed) do
+    closedIds[lane.id] = true
+    keys[#keys + 1] = lane.id
+  end
+  for _, lane in ipairs(layout) do
+    if not closedIds[lane.id] and not lane.blocked then available[lane.direction] = true end
+  end
+  local key = table.concat(keys, '|')
+  local detourCache = plan.flow and plan.flow.key == key and plan.flow.detourCache or {}
+  local flow = {key = key, closed = closed, merges = {}, diversions = {}, detourCache = detourCache}
+  for _, lane in ipairs(closed) do
+    if available[lane.direction] then
+      flow.merges[lane.id] = extensions.crashLaneGeometry.adjacentOpenLane(lane, layout, closedIds)
+    else
+      flow.diversions[lane.id] = true
+    end
+  end
+  return flow
+end
+
 local function setMarkers(plan, scene, closed)
   local wanted = {}
   if plan.policeLabel then
@@ -88,16 +112,17 @@ function M.step(plan, incident, vehicle, now, dt, policeLabel)
     for _, lane in ipairs(plan.closed) do
       lane.stopOffset = plan.marks[lane.id] and 32 or nil
     end
+    plan.flow = trafficFlow(plan, plan.closed)
     plan.markerDirty = false
   end
   plan.counts = extensions.crashLaneControl.update(plan.control, plan.closed, dt, plan.excluded, function (id)
     extensions.crashSceneCommand.releaseTraffic(incident.scene, id)
-  end)
+  end, plan.flow)
 end
 
 function M.snapshot(plan)
   local result = {available = false, roadLabel = 'Crash road', auto = plan.auto, policeReady = plan.policeLabel ~= nil,
-    policeLabel = plan.policeLabel, directions = {}, stopping = 0, held = 0}
+    policeLabel = plan.policeLabel, directions = {}, stopping = 0, held = 0, merging = 0, detouring = 0}
   if not plan.layout or #plan.layout.lanes == 0 then
     result.reason = 'BeamNG could not identify travel lanes at this crash. Use Game Master to place traffic equipment.'
     return result
@@ -107,6 +132,7 @@ function M.snapshot(plan)
   local counts = plan.counts or {}
   local groups = {}
   result.stopping, result.held = counts.stopping or 0, counts.held or 0
+  result.merging, result.detouring = counts.merging or 0, counts.detouring or 0
   local blocked = 0
   for _, lane in ipairs(plan.layout.lanes) do
     local key = tostring(lane.direction)
@@ -118,7 +144,8 @@ function M.snapshot(plan)
     local count = counts.byLane and counts.byLane[lane.id] or {}
     local lanes = groups[key].lanes
     lanes[#lanes + 1] = {id = lane.id, label = 'Lane ' .. lane.number, closed = closed, blocked = lane.blocked,
-      held = count.held or 0, stopping = count.stopping or 0}
+      held = count.held or 0, stopping = count.stopping or 0,
+      merging = count.merging or 0, detouring = count.detouring or 0}
     if lane.blocked then blocked = blocked + 1 end
     result.hasClosed = result.hasClosed or closed
     result.hasOpen = result.hasOpen or not closed
@@ -156,6 +183,7 @@ end
 function M.release(plan)
   extensions.crashLaneControl.clear(plan.control)
   plan.counts = nil
+  plan.flow = nil
 end
 
 return M

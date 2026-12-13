@@ -29,6 +29,7 @@ $fleetName = 'crashEmergencyFleet.lua'
 $sceneName = 'crashSceneCommand.lua'
 $laneGeometryName = 'crashLaneGeometry.lua'
 $laneControlName = 'crashLaneControl.lua'
+$trafficDetourName = 'crashTrafficDetour.lua'
 $trafficPlanName = 'crashTrafficPlan.lua'
 $sceneCameraName = 'injurySceneCamera.lua'
 $captureName = 'crashInjuryProCapture.lua'
@@ -39,7 +40,7 @@ $vehicleContactsName = 'crashVehicleContacts.lua'
 $contactName = 'crashOtherVehicleCapture.lua'
 $luaNames = @($radioName, $secondaryName, $vehicleContactsName, $contactName, $medicalName, $mouseName, $repairName,
     $passengerName, $replayName, $responseName, $patientCareName, $fleetName, $sceneName, $sceneCameraName,
-    $laneGeometryName, $laneControlName, $trafficPlanName)
+    $laneGeometryName, $laneControlName, $trafficDetourName, $trafficPlanName)
 $brandName = 'thunderlink-mark.png'
 $names = $uiNames + $luaNames
 $voiceFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'radio/thunderlink-radio.json') | ConvertFrom-Json -AsHashtable
@@ -69,6 +70,7 @@ $destinations = @{
     $sceneName = Join-Path $userPath "lua/ge/extensions/$sceneName"
     $laneGeometryName = Join-Path $userPath "lua/ge/extensions/$laneGeometryName"
     $laneControlName = Join-Path $userPath "lua/ge/extensions/$laneControlName"
+    $trafficDetourName = Join-Path $userPath "lua/ge/extensions/$trafficDetourName"
     $trafficPlanName = Join-Path $userPath "lua/ge/extensions/$trafficPlanName"
     $sceneCameraName = Join-Path $userPath "lua/ge/extensions/core/cameraModes/$sceneCameraName"
     $captureName = Join-Path $userPath $captureRelative

@@ -1,5 +1,11 @@
 # Releases
 
+## 0.5.19 — 2026-12-13
+
+- Direct traffic into an unobstructed adjacent lane when there is a safe gap to merge.
+- Send traffic along alternate mapped roads or away from a full closure at a suitable junction. Traffic waits upstream when there is no safe route.
+- Show merging, detouring, slowing, and waiting traffic in Dispatch Center.
+
 ## 0.5.18 — 2026-12-13
 
 - Add Traffic Control to Dispatch Center. View the crash road by travel direction, see lanes obstructed by wrecks, and close or reopen individual lanes or the entire road.

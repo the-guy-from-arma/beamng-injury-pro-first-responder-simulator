@@ -210,6 +210,35 @@ function M.pointUpstream(lane, meters)
   if position and sectionMatches(section, position) then return position, section.forward, section.right, width end
 end
 
+local function adjacentForMerge(fromLane, toLane)
+  return fromLane and toLane and fromLane.roadKey == toLane.roadKey and fromLane.direction == toLane.direction
+    and fromLane.path == toLane.path and math.abs(fromLane.number - toLane.number) == 1 and not toLane.blocked
+end
+
+function M.adjacentOpenLane(fromLane, lanes, closedIds)
+  local target
+  for _, lane in ipairs(lanes or {}) do
+    if adjacentForMerge(fromLane, lane) and not (closedIds and closedIds[lane.id])
+      and (not target or lane.travelIndex < target.travelIndex) then
+      target = lane
+    end
+  end
+  return target
+end
+
+function M.mergeWaypoint(fromLane, toLane, remaining, advance)
+  if not adjacentForMerge(fromLane, toLane) or type(remaining) ~= 'number' or type(advance) ~= 'number'
+    or not (advance >= 0 and advance < remaining and remaining <= approachRange) then return end
+  local startStation = fromLane.station - remaining
+  local start, startSection = locate(fromLane, startStation)
+  if not start or not sectionMatches(startSection, start) then return end
+  local targetStation = startStation + advance
+  local target, targetSection, width = locate(toLane, targetStation)
+  if not target or not sectionMatches(targetSection, target) then return end
+  local sourceAtTarget = worldLane(targetSection, fromLane.travelIndex, targetStation - targetSection.station)
+  return target, targetSection.forward, width, targetSection.right:dot(target - sourceAtTarget)
+end
+
 function M.matchApproach(lane, position, direction, range)
   if not lane or not position or not direction then return end
   local first, last = closestRoad(position)

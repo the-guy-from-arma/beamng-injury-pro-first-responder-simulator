@@ -56,11 +56,17 @@
         <header>
           <div>
             <h3 id="injury-dispatch-lanes-title">Traffic control</h3>
-            <p ng-if="laneControl.roadLabel">{{ laneControl.roadLabel }}</p>
+            <p ng-if="laneControl.roadLabel || laneControl.phase">
+              <span ng-if="laneControl.roadLabel">{{ laneControl.roadLabel }}</span>
+              <span ng-if="laneControl.roadLabel && laneControl.phase"> · </span>
+              <strong ng-if="laneControl.phase">{{ laneControl.phase }}</strong>
+            </p>
           </div>
-          <dl class="injury-dispatch-counts" ng-if="laneControl.available">
+          <dl class="injury-dispatch-counts injury-lane-counts" ng-if="laneControl.available" aria-label="Traffic near the crash">
+            <div><dt>Merging</dt><dd>{{ laneControl.merging || 0 }}</dd></div>
+            <div><dt>Detouring</dt><dd>{{ laneControl.detouring || 0 }}</dd></div>
             <div><dt>Slowing</dt><dd>{{ laneControl.stopping || 0 }}</dd></div>
-            <div><dt>Stopped</dt><dd>{{ laneControl.held || 0 }}</dd></div>
+            <div><dt>Waiting</dt><dd>{{ laneControl.held || 0 }}</dd></div>
           </dl>
         </header>
         <div class="injury-lane-layout" ng-class="{'is-undetermined': !laneControl.available}">
@@ -73,10 +79,18 @@
                   <button type="button" class="injury-ems-button injury-lane-toggle"
                           ng-class="{'is-closed': lane.closed, 'is-blocked': lane.blocked}"
                           ng-click="setSceneLaneClosed(lane.id, !lane.closed)" ng-disabled="sceneCommand.pending"
-                          ng-attr-aria-label="{{ (lane.closed ? 'Reopen ' : 'Close ') + direction.label + ' ' + lane.label + (lane.blocked ? ' with obstruction' : '') }}">
+                          ng-attr-aria-label="{{ (lane.closed ? 'Reopen ' : 'Close ') + direction.label + ' ' + lane.label }}"
+                          ng-attr-aria-describedby="{{ 'injury-lane-status-' + lane.id }}">
                     <span class="injury-lane-arrow" aria-hidden="true">{{ direction.reverse ? '←' : '→' }}</span>
                     <span class="injury-lane-label"><b>{{ lane.label }}</b>
-                      <small>{{ lane.closed ? (lane.blocked ? 'Closed · obstruction' : 'Closed') : (lane.blocked ? 'Obstruction' : 'Open') }}<span ng-if="lane.held > 0"> · {{ lane.held }} stopped</span></small>
+                      <small ng-attr-id="{{ 'injury-lane-status-' + lane.id }}">
+                        {{ lane.closed ? 'Closed' : 'Open' }}
+                        <span ng-if="lane.blocked"> · Obstructed</span>
+                        <span ng-if="lane.merging > 0"> · {{ lane.merging }} merging</span>
+                        <span ng-if="lane.detouring > 0"> · {{ lane.detouring }} detouring</span>
+                        <span ng-if="lane.stopping > 0"> · {{ lane.stopping }} slowing</span>
+                        <span ng-if="lane.held > 0"> · {{ lane.held }} waiting</span>
+                      </small>
                     </span>
                     <span class="injury-lane-action" aria-hidden="true">{{ lane.closed ? 'Reopen' : 'Close' }}</span>
                   </button>
@@ -96,7 +110,7 @@
               <button type="button" class="injury-ems-button" ng-click="setPoliceLaneControl(!laneControl.auto)"
                       ng-attr-aria-pressed="{{ !!laneControl.auto }}"
                       ng-disabled="sceneCommand.pending">Police auto control</button>
-              <small>{{ laneControl.phase }}<span ng-if="laneControl.policeReady"> · {{ laneControl.policeLabel }} on scene</span><span ng-if="laneControl.auto && !laneControl.policeReady"> · Awaiting police</span></small>
+              <small ng-if="laneControl.policeReady || laneControl.auto">{{ laneControl.policeReady ? (laneControl.policeLabel || 'Police') + ' on scene' : 'Awaiting police' }}</small>
             </div>
             <div role="group" aria-label="Place traffic equipment in Game Master">
               <button type="button" class="injury-ems-button" ng-click="openTrafficEquipment('cone')" ng-disabled="sceneCommand.pending">Place cone</button>
