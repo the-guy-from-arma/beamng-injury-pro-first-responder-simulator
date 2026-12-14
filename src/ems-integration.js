@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.20';
+      ems.uiVersion = '0.5.21';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -72,6 +72,11 @@
       scope.$on('$destroy',function(){window.removeEventListener('resize',resizeCare);});
       var emsOptionsKey = 'cipResponseSettings';
       var emsConfigured = false;
+      function loadEmsOptions(settings) {
+        var saved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsOptionsKey, {}) || {};
+        return Object.assign({ arrivalPopup: true, autoGameMaster: true }, settings, saved);
+      }
+      ems.options = loadEmsOptions();
       var emptyFieldPatient={};
       ems.field={enabled:true,tool:'exam',site:'head',control:.65,dose:2,route:'iv',category:'equipment',page:0,destination:'trauma'};
       var fieldTools=[
@@ -154,7 +159,7 @@
       scope.saveInjuryPassengerVisuals = function () {
         injuryEffectsApi.savePreference(injuryEffectsStorage, passengerVisualsKey, scope.injuryPassengerVisuals === true);
       };
-      scope.response = { active: false, settings: { racingMode: false, autoGameMaster: true, delay: 0 } };
+      scope.response = { active: false, settings: { racingMode: false, autoGameMaster: ems.options.autoGameMaster, delay: 0 } };
       scope.emsSeatCondition = function (seat) {
         return seat.dead ? 'Deceased' : (shortStateText(seat.stateText) || 'Fine');
       };
@@ -202,7 +207,8 @@
           "extensions.unload('crashSceneCommand'); extensions.unload('crashEmergencyFleet');",
           "extensions.unload('crashTrafficPlan'); extensions.unload('crashLaneControl'); extensions.unload('crashLaneGeometry');",
           "extensions.load('crashEmergencyResponse');",
-          "response = rawget(extensions, 'crashEmergencyResponse') end",
+          "response = rawget(extensions, 'crashEmergencyResponse');",
+          "if response then response.setSettings(" + emsApi.serializeToLua(JSON.stringify(ems.options)) + ") end end",
           "return response and response.version or 0 end)()"
         ].join(' '), function (version) {
           if (staleInstance()) return;
@@ -402,10 +408,17 @@
           (scope.injuryReplay && scope.injuryReplay.mini) ||
           (scope.injuryFatalityVisible && scope.injuryFatalityVisible()));
       }, setInjuryMenuCursor);
-      scope.emsOpen = function () {
-        if (!scope.response.active || !scope.response.atScene || scope.injuryReplayPlayback) return;
-        ems.patientAssignments=careWorkspace.assignments(scope.response);
-        if(!ems.seat || (ems.patientAssignments[ems.seat]||{}).locked){var available=scope.emsAvailablePatient();if(available)scope.emsSelectSeat(available);}
+      scope.emsOpen = function (key) {
+        if (!scope.response.active || !scope.response.atScene || scope.injuryReplayPlayback) return false;
+        ems.patientAssignments = careWorkspace.assignments(scope.response);
+        if (key) {
+          var assignment = ems.patientAssignments[key];
+          if (!assignment || assignment.locked) return false;
+          scope.emsSelectSeat(key);
+        } else if (!ems.seat || (ems.patientAssignments[ems.seat] || {}).locked) {
+          var available = scope.emsAvailablePatient();
+          if (available) scope.emsSelectSeat(available);
+        }
         ems.previousFocus = document.activeElement;
         ems.open = true;
         ems.offered = scope.response.incidentId;
@@ -413,6 +426,7 @@
           var heading = portalRoot.querySelector('.injury-ems-dialog h2');
           if (heading && ems.open) heading.focus();
         }, 0, false);
+        return true;
       };
       scope.emsClose = function () {
         ems.open = false;
@@ -424,11 +438,19 @@
         scope.emsClose();
         scope.openReport(key);
       };
+      scope.emsOpenOtherDriver = function (vehicleId) {
+        var key = 'vehicle:' + vehicleId + ':driver';
+        if (!scope.emsOpen(key)) scope.emsOpenOccupant(key);
+      };
       scope.emsClearTraffic = function () { if (scope.response.active) emsCommand('clearNearbyTraffic'); };
       scope.emsRetryAccess = function () { if (scope.response.active) emsCommand('retryAccess'); };
       scope.emsSaveSettings = function () {
         injuryEffectsApi.savePreference(injuryEffectsStorage, emsOptionsKey, ems.options);
         emsCommand('setSettings', ems.options);
+      };
+      scope.toggleGameMasterAutoOpen = function () {
+        ems.options.autoGameMaster = ems.options.autoGameMaster === false;
+        scope.emsSaveSettings();
       };
       function emsInteraction(command, fields, accepted) {
         if (!scope.response.atScene || scope.injuryReviewPaused || ems.pending) return;
@@ -504,8 +526,7 @@
         if (staleInstance() || !data) return;
         if (!emsConfigured) {
           emsConfigured = true;
-          var saved = injuryEffectsApi.readPreference(injuryEffectsStorage, emsOptionsKey, {}) || {};
-          ems.options = Object.assign({ arrivalPopup: true }, data.settings, saved);
+          ems.options = loadEmsOptions(data.settings);
           emsCommand('setSettings', ems.options);
         } else angular.extend(ems.options, data.settings);
         if (data.incidentId !== scope.response.incidentId) {
@@ -595,6 +616,7 @@
           "local oldCare = care and care.version ~= 2",
           "extensions.load('crashSecondaryPatients','crashSceneRadio')",
           "if not response then extensions.load('crashMedicalInterventions','crashPatientCare','crashEmergencyFleet','crashSceneCommand','crashEmergencyResponse') end",
-          "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.requestState() end"
+          "if extensions.crashEmergencyResponse then extensions.crashEmergencyResponse.setSettings(" +
+            emsApi.serializeToLua(JSON.stringify(ems.options)) + ") end"
         ].join('; '));
       }

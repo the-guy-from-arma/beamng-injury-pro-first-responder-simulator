@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.21 — 2026-12-13
+
+- Make the Other involved vehicles shortcuts open the selected driver's crash report or treatment when Medic 1 can provide care.
+- Put the Game Master auto-open switch directly in Settings. Turning it off keeps the third-person view after a crash that starts in that camera, and the preference is applied when the HUD loads.
+
 ## 0.5.20 — 2026-12-13
 
 - Detect original ThunderLink recordings in BeamNG at startup when the UI was built without them. Restore recorded dispatch and unit calls while keeping existing audio preferences.

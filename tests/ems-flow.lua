@@ -387,6 +387,15 @@ ems.openGameMaster()
 assert(overhead == 2, 'Manual Game Master remains available from the cockpit')
 ems.resetForVehicle(vehicleId)
 assert(not next(actionMasks), 'Repair or reset must release the native camera lock')
+camera, globalCamera = 'orbit', nil
+ems.setSettings({autoGameMaster = false})
+ems.noticeImpact(vehicleId)
+assert(current().crash and not current().settings.autoGameMaster and overhead == 2 and not globalCamera,
+  'A crash with auto-open disabled must keep the native third-person camera')
+assert(not next(actionMasks), 'An automatic camera opt-out must leave Game Master driving filters inactive')
+ems.openGameMaster()
+assert(overhead == 3, 'Game Master can still be opened manually with auto-open disabled')
+ems.resetForVehicle(vehicleId)
 print('EMS dispatch, arrival, assessment, treatment, transport, death, replay, reset, and controller ownership passed.')
 
 local filterGroups, filters, vehicleCommands = {}, {}, {}

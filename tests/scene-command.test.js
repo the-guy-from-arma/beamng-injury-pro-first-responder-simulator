@@ -86,6 +86,38 @@ function mount() {
   };
 }
 
+test('the Game Master auto-open switch saves and reapplies the third-person preference', () => {
+  const source = readFileSync(require.resolve('../src/ems-integration.js'), 'utf8');
+  const saved = new Map([['cipResponseSettings', {arrivalPopup: false}]]);
+  const calls = [];
+  function mountPreference() {
+    const scope = {};
+    const ems = {};
+    const bootSettings = source.slice(source.indexOf('var emsOptionsKey ='), source.indexOf('var emptyFieldPatient='));
+    const changeSettings = source.slice(source.indexOf('scope.emsSaveSettings ='), source.indexOf('function emsInteraction('));
+    runInNewContext(bootSettings + changeSettings, {
+      scope, ems, injuryEffectsStorage: {},
+      injuryEffectsApi: {
+        readPreference: (_, key) => saved.get(key),
+        savePreference: (_, key, value) => saved.set(key, {...value})
+      },
+      emsCommand: (command, options) => calls.push({command, ...options})
+    });
+    return {scope, ems};
+  }
+  const first = mountPreference();
+  assert.equal(first.ems.options.autoGameMaster, true);
+  first.scope.toggleGameMasterAutoOpen();
+  assert.deepEqual(calls.at(-1), {command: 'setSettings', autoGameMaster: false, arrivalPopup: false});
+
+  const reloaded = mountPreference();
+  assert.equal(reloaded.ems.options.autoGameMaster, false);
+  reloaded.scope.toggleGameMasterAutoOpen();
+  assert.equal(calls.at(-1).autoGameMaster, true);
+  const hud = readFileSync(require.resolve('../src/ems-mini.html'), 'utf8');
+  assert.match(hud, /ems\.miniSettings[^>]*>\s*<button[^>]*ng-click="toggleGameMasterAutoOpen\(\)"/);
+});
+
 test('Dispatch Center sends lane changes and police control to the current incident', () => {
   const {scope, calls, result} = mount();
   scope.openDispatchDesk();

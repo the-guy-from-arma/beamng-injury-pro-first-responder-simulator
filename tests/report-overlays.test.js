@@ -178,3 +178,48 @@ test('the current report retains its matched archived secondary records after re
   scope.selectFullReportTab('otherVehicles');
   assert.equal(scope.reportOtherVehicles.vehicle.label, 'Capsule');
 });
+
+function otherDriverShortcut(atScene, driverFields = {}, aiTasks = {}) {
+  const key = 'vehicle:15:driver';
+  const patients = {
+    'vehicle:15:rearRight': {key: 'vehicle:15:rearRight', label: 'Rear right', vehicleId: 15, otherVehicle: true},
+    'vehicle:9:driver': {key: 'vehicle:9:driver', label: 'Driver', vehicleId: 9, otherVehicle: true},
+    [key]: {key, label: 'Driver', vehicleId: 15, otherVehicle: true, ...driverFields}
+  };
+  const live = {vehicleId: 2, incidentId: 5, atScene, patients, aiTasks,
+    vehicles: {2: {id: 2, label: 'Your vehicle'}, 9: {id: 9, label: 'Covet'}, 15: {id: 15, label: 'Capsule'}}};
+  const {scope} = reportEntry({scene: true, live});
+  scope.emsAvailablePatient = () => 'vehicle:15:rearRight';
+  scope.emsSelectSeat = seat => { scope.ems.seat = seat; };
+  const source = fs.readFileSync(require.resolve('../src/ems-integration.js'), 'utf8');
+  const shortcutHandlers = source.slice(source.indexOf('      scope.emsOpen ='), source.indexOf('      scope.emsClearTraffic ='));
+  vm.runInNewContext(shortcutHandlers, {scope, ems: scope.ems, careWorkspace: require('../src/care-workspace.js'),
+    document: {activeElement: null}, $timeout() {}});
+  scope.emsOpenOtherDriver(15);
+  return {scope, key};
+}
+
+test('the other-driver shortcut opens that driver’s report before Medics arrive', () => {
+  const {scope, key} = otherDriverShortcut(false);
+  assert.equal(scope.fullscreen, true);
+  assert.equal(scope.ems.open, false);
+  assert.equal(scope.injuryReport.tab, 'otherVehicles');
+  assert.equal(scope.reportOtherVehicles.vehicle.id, '15');
+  assert.equal(scope.reportOtherVehicles.patient.key, key);
+});
+
+test('the other-driver shortcut treats the driver when available and views their report when treatment is locked', () => {
+  const {scope, key} = otherDriverShortcut(true);
+  assert.equal(scope.ems.open, true);
+  assert.equal(scope.ems.seat, key);
+  assert.equal(scope.fullscreen, false);
+
+  for (const locked of [
+    otherDriverShortcut(true, {state: 'handed_off'}),
+    otherDriverShortcut(true, {}, {medic2: {key, medicName: 'Medic 2'}})
+  ]) {
+    assert.equal(locked.scope.ems.open, false);
+    assert.equal(locked.scope.fullscreen, true);
+    assert.equal(locked.scope.reportOtherVehicles.patient.key, key);
+  }
+});
