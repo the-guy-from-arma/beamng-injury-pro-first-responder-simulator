@@ -95,8 +95,10 @@ test('the Game Master auto-open switch saves and reapplies the third-person pref
     const ems = {};
     const bootSettings = source.slice(source.indexOf('var emsOptionsKey ='), source.indexOf('var emptyFieldPatient='));
     const changeSettings = source.slice(source.indexOf('scope.emsSaveSettings ='), source.indexOf('function emsInteraction('));
-    runInNewContext(bootSettings + changeSettings, {
-      scope, ems, injuryEffectsStorage: {},
+    const settingsStart = source.indexOf('if (!emsConfigured) {');
+    const receiveSettings = source.slice(settingsStart, source.indexOf('if (data.incidentId !==', settingsStart));
+    runInNewContext(bootSettings + changeSettings + 'scope.receiveSettings = function (data) {' + receiveSettings + '};', {
+      scope, ems, injuryEffectsStorage: {}, angular: {extend: Object.assign},
       injuryEffectsApi: {
         readPreference: (_, key) => saved.get(key),
         savePreference: (_, key, value) => saved.set(key, {...value})
@@ -106,9 +108,12 @@ test('the Game Master auto-open switch saves and reapplies the third-person pref
     return {scope, ems};
   }
   const first = mountPreference();
+  first.scope.receiveSettings({settings: {autoGameMaster: true}});
   assert.equal(first.ems.options.autoGameMaster, true);
   first.scope.toggleGameMasterAutoOpen();
   assert.deepEqual(calls.at(-1), {command: 'setSettings', autoGameMaster: false, arrivalPopup: false});
+  first.scope.receiveSettings({settings: {autoGameMaster: true}});
+  assert.equal(first.ems.options.autoGameMaster, false, 'A stale scene update cannot undo the selected preference');
 
   const reloaded = mountPreference();
   assert.equal(reloaded.ems.options.autoGameMaster, false);
@@ -116,6 +121,19 @@ test('the Game Master auto-open switch saves and reapplies the third-person pref
   assert.equal(calls.at(-1).autoGameMaster, true);
   const hud = readFileSync(require.resolve('../src/ems-mini.html'), 'utf8');
   assert.match(hud, /ems\.miniSettings[^>]*>\s*<button[^>]*ng-click="toggleGameMasterAutoOpen\(\)"/);
+});
+
+test('the minimized HUD can open Game Master manually with auto-open disabled', () => {
+  const {scope, calls} = mount();
+  scope.damagePanelOpen = false;
+  scope.response.active = false;
+  scope.response.settings.autoGameMaster = false;
+  assert.equal(scope.gameMasterAvailable(), true);
+  const hud = readFileSync(require.resolve('../src/ems-mini.html'), 'utf8');
+  const primaryActions = hud.match(/<div class="injury-ems-mini-actions">([\s\S]*?)<\/div>/)?.[1];
+  assert.match(primaryActions, /ng-if="gameMasterAvailable\(\) && !ems.resetPrompt"[^>]*ng-click="toggleGameMasterView\(\)"/);
+  scope.toggleGameMasterView();
+  assert.equal(calls.at(-1).name, 'openGameMaster');
 });
 
 test('Dispatch Center sends lane changes and police control to the current incident', () => {

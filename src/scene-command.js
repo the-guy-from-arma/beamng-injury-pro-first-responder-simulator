@@ -95,10 +95,12 @@
         });
       }
 
-      scope.dispatchDeskAvailable = function () {
+      function sceneToolsAvailable() {
         return !scope.injuryReplayPlayback && !scope.fullscreen && !command.gameMenu &&
           scope.injuryEffectsInGame !== false && !scope.response.settings.racingMode;
-      };
+      }
+      scope.dispatchDeskAvailable = sceneToolsAvailable;
+      scope.gameMasterAvailable = sceneToolsAvailable;
       scope.dispatchDeskVisible = function () {
         return command.mode === 'dispatch' && scope.dispatchDeskAvailable() && !ems.open && !ems.historyOpen;
       };
@@ -236,8 +238,7 @@
       }
 
       scope.openGameMaster = function () {
-        if (command.gameMenu || scope.injuryReplayPlayback || scope.fullscreen ||
-            scope.injuryEffectsInGame === false || scope.response.settings.racingMode) return;
+        if (!scope.gameMasterAvailable()) return;
         scope.emsClose();
         if (!scope.response.active || !scope.response.scene) {
           commandMode('');

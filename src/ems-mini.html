@@ -1,5 +1,5 @@
   <section class="injury-ems-mini" ng-if="!fullscreen && !ems.historyOpen && !injuryReplayPlayback && !sceneCommand.mode &&
-        (damagePanelOpen !== false || dispatchDeskAvailable() || canResetEmsVehicle())" aria-label="Emergency response">
+        (damagePanelOpen !== false || dispatchDeskAvailable() || gameMasterAvailable() || canResetEmsVehicle())" aria-label="Emergency response">
     <header>
       <strong>EMS response</strong>
       <span ng-class="{ 'is-on-scene': response.atScene && !response.settings.racingMode }">{{ response.settings.racingMode ? 'Disabled in racing mode' :
@@ -8,6 +8,8 @@
     <div class="injury-ems-mini-actions">
       <button type="button" class="injury-ems-button is-primary" ng-if="dispatchDeskAvailable()"
               ng-click="openDispatchDesk()">Dispatch Center <span aria-hidden="true">→</span></button>
+      <button type="button" class="injury-ems-button" ng-if="gameMasterAvailable() && !ems.resetPrompt"
+              ng-click="toggleGameMasterView()" ng-disabled="sceneCommand.pending">Game Master</button>
       <button type="button" class="injury-ems-button is-primary" ng-if="response.active && response.atScene" ng-click="emsOpen()">Open treatment <span aria-hidden="true">→</span></button>
       <button type="button" class="injury-ems-button injury-scene-reset" ng-if="canResetEmsVehicle() && !ems.resetPrompt"
               ng-disabled="ems.resetting || ems.concluding" ng-click="offerEmsSceneReset()">{{ canResetEmsScene() ? 'Reset scene' : 'Reset vehicle' }}</button>
@@ -20,8 +22,6 @@
       <small ng-if="ems.resetError" role="status">{{ ems.resetError }}</small>
     </div>
     <div class="injury-ems-mini-actions" ng-if="damagePanelOpen !== false && !ems.resetPrompt">
-      <button type="button" class="injury-ems-button" ng-if="dispatchDeskAvailable()"
-              ng-click="toggleGameMasterView()" ng-disabled="sceneCommand.pending">Game Master view</button>
       <button type="button" class="injury-ems-button" ng-click="ems.miniSettings = !ems.miniSettings; ems.showOptions = false"
               ng-attr-aria-expanded="{{ !!ems.miniSettings }}">Settings</button>
     </div>

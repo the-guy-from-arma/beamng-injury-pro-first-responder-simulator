@@ -1,6 +1,6 @@
       var emsApi = window.bngApi;
       var ems = scope.ems = { open: false, seat: null, roster: [], offered: null, options: {}, coronerNotes: {}, careNotes: {} };
-      ems.uiVersion = '0.5.21';
+      ems.uiVersion = '0.5.22';
       scope.damagePanelOpen = true;
       scope.toggleDamagePanel = function(){ scope.damagePanelOpen = !scope.damagePanelOpen; };
       ems.theme = 'dark';
@@ -528,7 +528,7 @@
           emsConfigured = true;
           ems.options = loadEmsOptions(data.settings);
           emsCommand('setSettings', ems.options);
-        } else angular.extend(ems.options, data.settings);
+        } else angular.extend(ems.options, data.settings, { autoGameMaster: ems.options.autoGameMaster });
         if (data.incidentId !== scope.response.incidentId) {
           ems.coronerNotes = {};
           ems.careNotes = {};

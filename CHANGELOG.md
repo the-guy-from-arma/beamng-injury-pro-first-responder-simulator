@@ -1,5 +1,10 @@
 # Releases
 
+## 0.5.22 — 2026-12-13
+
+- Keep the manual Game Master button next to Dispatch Center in the minimized HUD.
+- Keep the Game Master auto-open setting in sync with the player's selection when scene updates arrive.
+
 ## 0.5.21 — 2026-12-13
 
 - Make the Other involved vehicles shortcuts open the selected driver's crash report or treatment when Medic 1 can provide care.
