@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 
-function audioInterface(thunderLink = true, requireGesture = false, emsClips = [], preferences = {}) {
+function audioInterface(thunderLink = true, requireGesture = false, emsClips = [], preferences = {}, installedRecordings) {
   const listeners = new Map();
   const sounds = [];
   const nativeCalls = [];
-  let updateFatality;
+  let updateFatality, finishRecordingLookup, expireRecordingLookup;
   const scope = {
     response: { active: true, incidentId: 1, settings: {}, units: {} },
     $on: (name, fn) => listeners.set(name, fn),
@@ -30,11 +30,17 @@ function audioInterface(thunderLink = true, requireGesture = false, emsClips = [
     window: { bngApi: {
       engineLua(command, callback) {
         nativeCalls.push(command);
-        if (callback) callback(command.includes('crashSceneRadio.play')?{ok:true,duration:2}:true);
+        if (command.includes('FS:fileExists')) {
+          if (installedRecordings) finishRecordingLookup = () => callback(installedRecordings);
+          else callback([]);
+        } else if (callback) callback(command.includes('crashSceneRadio.play')?{ok:true,duration:2}:true);
       }
     } },
     gameMasterVolume: 1,
-    setTimeout: () => 1,
+    setTimeout: (callback, delay) => {
+      if (delay === 2000) expireRecordingLookup = callback;
+      return 1;
+    },
     clearTimeout() {},
     Audio: class {
       constructor(path) { this.filename = path.split('/').at(-1); sounds.push(this); }
@@ -55,7 +61,8 @@ function audioInterface(thunderLink = true, requireGesture = false, emsClips = [
   function fatality(clip, voice) {
     listeners.get('CrashEmergencyRadio')(null, { incidentId: 1, clip, voice, text: 'Fatal outcome' });
   }
-  return { scope, sounds, send, fatality, updateFatality, nativeCalls, responseChanged:()=>listeners.get('CrashEmergencyResponse')() };
+  return { scope, sounds, send, fatality, updateFatality, nativeCalls, finishRecordingLookup, expireRecordingLookup,
+    responseChanged:()=>listeners.get('CrashEmergencyResponse')() };
 }
 
 test('independent turnout calls play the corresponding ThunderLink recording', () => {
@@ -108,6 +115,34 @@ test('generated turnout remains available for an installation without ThunderLin
   scope.emsAudio.sceneVoice = true;
   send('engine', 'responding', 'scene_engine_responding');
   assert.equal(sounds[0].filename, 'scene_engine_responding.wav');
+});
+
+test('a UI built without recordings discovers existing ThunderLink files and keeps the first call', () => {
+  const clips = ['thunderlink_medic_turnout', 'thunderlink_ems_injured_civilian'];
+  const { scope, sounds, fatality: dispatch, finishRecordingLookup, nativeCalls } = audioInterface(false, false, [], {}, clips);
+  dispatch('dispatch_ems_collision');
+  assert.equal(sounds.length, 0);
+  assert.match(nativeCalls[0], /FS:fileExists\("\/ui\/modules\/apps\/CrashInjuryPro\/audio\/dispatch\/"/);
+  finishRecordingLookup();
+  assert.equal(scope.emsAudio.hasThunderLink, true);
+  assert.equal(sounds[0].filename, 'ems_dispatch_tones.wav');
+  sounds[0].onended();
+  assert.equal(sounds[1].filename, 'thunderlink_ems_injured_civilian.wav');
+  sounds[1].onended();
+  scope.previewEmsAudio('ems_responding');
+  assert.equal(sounds[2].filename, 'thunderlink_medic_turnout.wav');
+});
+
+test('late recording discovery enables the original voice without replaying an earlier call', () => {
+  const { scope, sounds, send, finishRecordingLookup, expireRecordingLookup } = audioInterface(false, false, [], {}, ['thunderlink_medic_turnout']);
+  send('ems', 'responding');
+  expireRecordingLookup();
+  assert.equal(sounds.length, 0);
+  finishRecordingLookup();
+  assert.equal(scope.emsAudio.hasThunderLink, true);
+  assert.equal(sounds.length, 0);
+  send('ems', 'responding');
+  assert.equal(sounds[0].filename, 'thunderlink_medic_turnout.wav');
 });
 
 test('ThunderLink mode keeps unmatched assessment dialogue out of the audio queue', () => {

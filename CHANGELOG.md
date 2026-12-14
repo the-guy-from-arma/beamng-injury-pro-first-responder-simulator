@@ -1,5 +1,9 @@
 # Releases
 
+## 0.5.20 — 2026-12-13
+
+- Detect original ThunderLink recordings in BeamNG at startup when the UI was built without them. Restore recorded dispatch and unit calls while keeping existing audio preferences.
+
 ## 0.5.19 — 2026-12-13
 
 - Direct traffic into an unobstructed adjacent lane when there is a safe gap to merge.

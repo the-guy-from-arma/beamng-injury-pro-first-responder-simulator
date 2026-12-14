@@ -22,12 +22,16 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
       var nativeRadioSerial = 0;
       var deathAudio = null;
       var deathMonitorPlayed = false;
-      var optionalEmsClips = __THUNDERLINK_EMS_CLIPS__;
+      var recordingLookup = null;
+      var optionalThunderLinkCalls = {
+        dispatch_ems_collision: 'thunderlink_ems_injured_civilian',
+        dispatch_ems_assistance: 'thunderlink_ems_medical_emergency'
+      };
       var thunderLinkCalls = {
         dispatch: 'thunderlink_crash_one',
         dispatch_assistance: 'thunderlink_medical_request',
-        dispatch_ems_collision: optionalEmsClips.includes('thunderlink_ems_injured_civilian') ? 'thunderlink_ems_injured_civilian' : 'thunderlink_crash_one',
-        dispatch_ems_assistance: optionalEmsClips.includes('thunderlink_ems_medical_emergency') ? 'thunderlink_ems_medical_emergency' : 'thunderlink_medical_request',
+        dispatch_ems_collision: 'thunderlink_crash_one',
+        dispatch_ems_assistance: 'thunderlink_medical_request',
         engine_responding: 'thunderlink_engine_turnout',
         ladder_responding: 'thunderlink_ladder_turnout',
         police_responding: 'thunderlink_police_turnout',
@@ -41,6 +45,46 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
         assessed_fatality: 'thunderlink_fatality_confirmed',
         confirmed_death: 'thunderlink_fatality_confirmed'
       };
+
+      function includeOptionalRecordings(clips) {
+        Object.keys(optionalThunderLinkCalls).forEach(function (call) {
+          var clip = optionalThunderLinkCalls[call];
+          if (clips.includes(clip)) thunderLinkCalls[call] = clip;
+        });
+      }
+
+      includeOptionalRecordings(__THUNDERLINK_EMS_CLIPS__);
+
+      function discoverThunderLinkRecordings() {
+        var api = window.bngApi;
+        if (emsAudio.hasThunderLink || !api || !api.engineLua) return;
+
+        // A UI built in a clean profile can run alongside an existing voice pack.
+        var clips = Array.from(new Set(Object.values(thunderLinkCalls).concat(Object.values(optionalThunderLinkCalls))));
+        var names = clips.map(function (clip) { return JSON.stringify(clip); }).join(',');
+        var lookup = recordingLookup = { messages: [] };
+        function finish(available) {
+          clearTimeout(lookup.timer);
+          if (scope.$$destroyed || staleInstance()) return;
+          scope.$evalAsync(function () {
+            if (scope.$$destroyed || staleInstance()) return;
+            if (Array.isArray(available) && available.length) {
+              emsAudio.hasThunderLink = true;
+              includeOptionalRecordings(available);
+            }
+            if (recordingLookup !== lookup) return;
+            recordingLookup = null;
+            if (emsAudio.previewStatus === 'Checking for installed recordings…') emsAudio.previewStatus = '';
+            lookup.messages.forEach(function (message) {
+              if (emsAudioAllowed(message, false)) queueEmsVoice(message);
+            });
+          });
+        }
+        lookup.timer = setTimeout(finish, 2000);
+        api.engineLua('(function() local available = {}; for _, clip in ipairs({' + names + '}) do ' +
+          'if FS:fileExists(' + JSON.stringify(emsAudioPath) + ' .. clip .. ".wav") then ' +
+          'available[#available + 1] = clip end end; return available end)()', finish);
+      }
 
       scope.responseSettingsOpen = false;
       scope.toggleResponseSettings = function () {
@@ -179,6 +223,7 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
 
       function stopEmsAudio() {
         emsAudioQueue.length = 0;
+        if (recordingLookup) recordingLookup.messages.length = 0;
         if (emsAudioCurrent) finishEmsAudio(emsAudioCurrent);
       }
 
@@ -271,6 +316,10 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
           emsAudio.previewStatus = 'Enable scanner audio and raise its volume.';
           return;
         }
+        if (recordingLookup) {
+          emsAudio.previewStatus = 'Checking for installed recordings…';
+          return;
+        }
         if (emsAudioCurrent || emsAudioQueue.length) {
           emsAudio.previewStatus = 'Wait for the current radio call to finish.';
           return;
@@ -285,11 +334,19 @@ var emsAudioKey = 'beamngInjuryEffects.emsAudio.v1';
       scope.$on('CrashEmergencyRadio', function (event, message) {
         if (!message || !emsAudioAllowed(message, false)) return;
         scope.radioLog = [message.text].concat(scope.radioLog || []).slice(0, 8);
-        queueEmsVoice(message);
+        if (recordingLookup) {
+          if (recordingLookup.messages.length < 18) recordingLookup.messages.push(message);
+        } else queueEmsVoice(message);
       });
       scope.$on('CrashEmergencyResponse', function () {
         if (emsAudioCurrent && !emsAudioAllowed(emsAudioCurrent.entry, true)) finishEmsAudio(emsAudioCurrent);
       });
       scope.$watch('injuryReviewPaused', function (paused) { if (paused) stopEmsAudio(); });
       scope.$watchGroup(['deathFadeActive', scope.injuryFatalityVisible], updateDeathMonitor);
-      scope.$on('$destroy', function () { stopEmsAudio(); stopDeathMonitor(); });
+      scope.$on('$destroy', function () {
+        if (recordingLookup) clearTimeout(recordingLookup.timer);
+        recordingLookup = null;
+        stopEmsAudio();
+        stopDeathMonitor();
+      });
+      discoverThunderLinkRecordings();
